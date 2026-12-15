@@ -154,6 +154,26 @@ describe("playing", () => {
     expect(await second.next("rejected")).toMatchObject({ code: "finished" });
   });
 
+  it("gives out a match's record only once it is over", async () => {
+    const { code, first, second } = await startMatch();
+    expect((await api(`/api/matches/${code}/record`)).status).toBe(409);
+    let moveNumber = 0;
+    for (const player of [first, second, first, second, first]) {
+      player.send({ type: "action", action: { type: "step" }, moveNumber });
+      const expected = moveNumber + 1;
+      moveNumber = (await player.next("state", (m) => m.moveNumber === expected)).moveNumber;
+    }
+    const response = await api(`/api/matches/${code}/record`);
+    expect(response.status).toBe(200);
+    const record = (await response.json()) as Record<string, unknown>;
+    expect(record).toMatchObject({ code, config: { stepsToWin: 3 }, status: { kind: "finished" } });
+    expect(typeof record.seed).toBe("string");
+    expect(record.actions).toHaveLength(5);
+    expect((record.actions as { action: unknown }[])[0]).toMatchObject({ action: { type: "step" } });
+    expect((await api("/api/matches/ZZZZZZ/record")).status).toBe(404);
+    expect((await api(`/api/matches/${code}/record`, { method: "POST" })).status).toBe(405);
+  });
+
   it("tells the other player when someone disconnects", async () => {
     const { first, second } = await startMatch();
     second.close();

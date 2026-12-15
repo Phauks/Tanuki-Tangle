@@ -22,6 +22,7 @@ import {
   type ChatSendMessage,
   type JoinMessage,
   type MatchPhase,
+  type MatchRecordResponse,
   type MatchSummary,
   type PlayersInfo,
   type RejectionCode,
@@ -212,6 +213,32 @@ export class Match extends DurableObject<Env> {
       public: row.listing === "public",
       phase: this.phase(row),
       players: this.players(),
+    };
+  }
+
+  /**
+   * The seed, config and every move of a finished match, for a replay. Null when
+   * there is no match; "not-finished" while it is being played, because the
+   * seed would give away the deck and any hidden choices.
+   */
+  async record(): Promise<MatchRecordResponse | "not-finished" | null> {
+    const row = this.loadMatch();
+    if (!row) return null;
+    if (!row.finished) return "not-finished";
+    const actions = this.sql
+      .exec<{ seat: string; action: string }>("SELECT seat, action FROM moves ORDER BY move_number")
+      .toArray()
+      .map((move) => ({ seat: move.seat as Seat, action: JSON.parse(move.action) as unknown }));
+    const names = this.players();
+    return {
+      code: row.code,
+      config: JSON.parse(row.config) as unknown,
+      seed: row.seed,
+      actions,
+      status: rules.getStatus(JSON.parse(row.state)),
+      startedAt: row.created_at,
+      updatedAt: row.updated_at,
+      names: { red: names.red.name, blue: names.blue.name },
     };
   }
 

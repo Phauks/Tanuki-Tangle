@@ -23,6 +23,7 @@ import {
   type ClientMessage,
   type CreateMatchRequest,
   type CreateMatchResponse,
+  type MatchRecordResponse,
   type MatchSummary,
   type MatchmakingRequest,
   type MatchmakingResponse,
@@ -193,6 +194,20 @@ export async function getMatch(code: string, baseUrl = location.origin): Promise
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(await errorText(response));
   return (await response.json()) as MatchSummary;
+}
+
+/**
+ * Fetches a finished match's record for a replay. Returns null when there is no
+ * such match or it isn't over yet (its seed stays secret until then).
+ */
+export async function getMatchRecord<Config = unknown, Action = unknown, Status = unknown>(
+  code: string,
+  baseUrl = location.origin,
+): Promise<MatchRecordResponse<Config, Action, Status> | null> {
+  const response = await fetch(new URL(paths.record(code), baseUrl));
+  if (response.status === 404 || response.status === 409) return null;
+  if (!response.ok) throw new Error(await errorText(response));
+  return (await response.json()) as MatchRecordResponse<Config, Action, Status>;
 }
 
 async function errorText(response: Response): Promise<string> {

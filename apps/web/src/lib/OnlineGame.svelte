@@ -6,10 +6,13 @@
    * with the same rules engine.
    */
   import { paths, type ChatLine, type ChatPhrase, type PlayersInfo, type ServerMessage } from "@game/protocol";
-  import { MatchConnection, getMatch, type ConnectionStatus } from "@game/protocol/client";
-  import type { Action, GameState, Seat } from "@game/rules";
+  import { MatchConnection, getMatch, getMatchRecord, type ConnectionStatus } from "@game/protocol/client";
+  import { RULES_VERSION } from "@game/rules";
+  import type { Action, GameRecord, GameState, MatchConfig, Seat } from "@game/rules";
   import { onMount } from "svelte";
   import ChatPanel from "./ChatPanel.svelte";
+  import ShareGame from "./ShareGame.svelte";
+  import type { SharedGame } from "./share";
   import { t } from "./i18n/index.svelte";
   import { cuesForEvents, moodFor, sound } from "./sound";
   import Table from "./Table.svelte";
@@ -222,6 +225,30 @@
     }
   }
 
+  /** Once the game is over the server gives out its seed and moves, so it can be shared as a replay. */
+  let finishedGame: SharedGame | null = null;
+  async function loadFinished(): Promise<SharedGame | null> {
+    if (finishedGame) return finishedGame;
+    const found = await getMatchRecord<MatchConfig, Action, GameState["status"]>(code);
+    if (!found) return null;
+    const record: GameRecord = {
+      rulesVersion: RULES_VERSION,
+      config: found.config,
+      seed: found.seed,
+      actions: found.actions,
+      status: found.status,
+      startedAt: new Date(found.startedAt).toISOString(),
+      updatedAt: new Date(found.updatedAt).toISOString(),
+    };
+    const names: SharedGame["names"] = {};
+    for (const each of ["red", "blue"] as const) {
+      const given = found.names[each];
+      if (given) names[each] = given;
+    }
+    finishedGame = { record, names };
+    return finishedGame;
+  }
+
   function leave() {
     connection?.close();
     onexit();
@@ -286,6 +313,9 @@
         {chatUnread}
         onchatshown={showChat}
       >
+        {#snippet controls()}
+          {#if game?.status.kind === "finished"}<ShareGame variant="primary" load={loadFinished} />{/if}
+        {/snippet}
         {#snippet aside()}
           {#if players}
             <ul class="players">
