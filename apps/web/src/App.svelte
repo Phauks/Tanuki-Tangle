@@ -221,6 +221,11 @@
           computerSeat={prefs.computerSeat}
           level={prefs.level}
           onexit={() => (match = null)}
+          onreview={(game) => {
+            match = null;
+            screen = "history";
+            watching = game;
+          }}
         />
       {/key}
     {:else}

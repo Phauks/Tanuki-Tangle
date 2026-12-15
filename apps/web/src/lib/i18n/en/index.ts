@@ -11,6 +11,7 @@ import makers from "./makers";
 import menu from "./menu";
 import online from "./online";
 import opponent from "./opponent";
+import review from "./review";
 import scene from "./scene";
 import setup from "./setup";
 import share from "./share";
@@ -26,6 +27,7 @@ export default {
   ...install,
   ...online,
   ...opponent,
+  ...review,
   ...scene,
   ...share,
   ...undo,

@@ -35,6 +35,10 @@
     /** Hill cells to mark, when the Hold the hill rule is on. */
     hills?: CellId[];
     oncell: (cell: CellId) => void;
+    /** Arrows over the board, such as a game review's better move. */
+    arrows?: { from: CellId; to: CellId }[];
+    /** A review label's mark on a cell's corner. */
+    badge?: { cell: CellId; mark: string; color: string; label: string } | null;
   }
 
   let {
@@ -55,6 +59,8 @@
     lastMove,
     hills = [],
     oncell,
+    arrows = [],
+    badge = null,
   }: Props = $props();
 
   let host = $state<HTMLDivElement | null>(null);
@@ -157,6 +163,8 @@
       {lastMove}
       {hills}
       {oncell}
+      {arrows}
+      {badge}
       overlay={!!scene}
       bind:element={svg}
     />

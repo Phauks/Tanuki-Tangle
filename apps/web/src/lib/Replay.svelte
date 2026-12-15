@@ -1,13 +1,19 @@
 <script lang="ts">
   import { hillsOf, replayRecord, viewFor } from "@game/rules";
-  import type { CellId, GameState } from "@game/rules";
+  import type { CellId, GameState, Seat } from "@game/rules";
+  import type { MoveReview } from "@game/opponent";
   import SceneBoard from "./scene/SceneBoard.svelte";
   import Card from "./Card.svelte";
   import ShareGame from "./ShareGame.svelte";
+  import PlayerBar from "./review/PlayerBar.svelte";
+  import ReviewPanel from "./review/ReviewPanel.svelte";
+  import { reviewGame } from "./review";
+  import { winCurve } from "@game/opponent";
+  import { KIND_MARK, kindColor } from "./review/marks";
   import { t } from "./i18n/index.svelte";
   import { cuesForEvents, moodFor, sound } from "./sound";
   import type { SavedGame } from "./storage";
-  import { describe, seatName } from "./words";
+  import { seatName } from "./words";
 
   interface Props {
     game: SavedGame;
@@ -27,7 +33,7 @@
   }
 
   /** A seat's name, with the player's own name after it when the game carried one. */
-  function seatLabel(seat: "red" | "blue"): string {
+  function seatLabel(seat: Seat): string {
     const given = game.names?.[seat];
     return given ? `${seatName(seat)} · ${given}` : seatName(seat);
   }
@@ -37,12 +43,37 @@
   const replay = replayRecord(game.record);
   const states: GameState[] = replay.states;
   const total = Math.max(0, states.length - 1);
+  // Only the actions that replayed are reviewed.
+  // svelte-ignore state_referenced_locally
+  const record = { ...game.record, actions: game.record.actions.slice(0, total) };
 
   let step = $state(0);
   let playing = $state(false);
+  const SPEEDS = [0.5, 1, 2, 4];
   let speed = $state(1);
   /** True when the last step went one move forward, so the scene acts it out instead of jumping. */
   let forward = $state(false);
+  let showBest = $state(true);
+
+  // The review: worked out move by move in the background as soon as the replay opens.
+  let reviews = $state.raw<(MoveReview | undefined)[]>([]);
+  let working = $state(total > 0);
+  let failed = $state(false);
+  $effect(() => {
+    const found: (MoveReview | undefined)[] = [];
+    const job = reviewGame(
+      record,
+      (review) => {
+        found[review.index] = review;
+        reviews = [...found];
+      },
+      (ok) => {
+        working = false;
+        failed = !ok;
+      },
+    );
+    return () => job.cancel();
+  });
 
   const EMPTY = new Set<CellId>();
   const current = $derived(states[step] as GameState | undefined);
@@ -54,7 +85,23 @@
     if (moved?.type === "spirit-swapped") return { from: moved.studentTo, to: moved.spiritTo };
     return null;
   });
-  const lines = $derived(current ? describe(current.lastEvents, current) : []);
+
+  /** The review of the move that led to the position on the board. */
+  const shownReview = $derived(step > 0 ? reviews[step - 1] : undefined);
+  const badge = $derived.by(() => {
+    const kind = shownReview?.kind;
+    const action = record.actions[step - 1]?.action;
+    if (!kind || !action || action.type !== "move") return null;
+    return { cell: action.to, mark: KIND_MARK[kind], color: kindColor(kind), label: t(`review.kinds.${kind}`) };
+  });
+  const arrows = $derived.by(() => {
+    const best = shownReview?.best;
+    return showBest && best?.type === "move" ? [{ from: best.from, to: best.to }] : [];
+  });
+
+  /** Red's win chance in the position on the board, for the bar beside it, once the review gets there. */
+  const curve = $derived(winCurve(reviews));
+  const redChance = $derived(reviews[Math.max(0, step - 1)] ? (curve[step] ?? null) : null);
 
   function goTo(next: number, withSound = false) {
     const target = Math.max(0, Math.min(total, next));
@@ -62,6 +109,10 @@
     step = target;
     const s = states[step];
     if (withSound && s) sound.playAll(cuesForEvents(s.lastEvents, s, null));
+  }
+
+  function seek(next: number) {
+    goTo(next, next === step + 1);
   }
 
   $effect(() => {
@@ -83,14 +134,21 @@
     playing = !playing;
   }
 
+  function nextSpeed() {
+    speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] as number;
+  }
+
   function onkey(e: KeyboardEvent) {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    const target = e.target;
+    if (target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return;
+    if (target instanceof HTMLInputElement && target.type !== "range") return;
     if (e.key === "ArrowRight") goTo(step + 1, true);
     else if (e.key === "ArrowLeft") goTo(step - 1);
-    else if (e.key === " ") {
-      e.preventDefault();
-      togglePlay();
-    }
+    else if (e.key === "Home") goTo(0);
+    else if (e.key === "End") goTo(total);
+    else if (e.key === " " && !(target instanceof HTMLButtonElement)) togglePlay();
+    else return;
+    e.preventDefault();
   }
 </script>
 
@@ -106,75 +164,75 @@
     {/if}
     {#if replay.ok}<ShareGame load={() => ({ record: game.record, ...(game.names ? { names: game.names } : {}) })} />{/if}
   </div>
-  {#if game.names?.red || game.names?.blue}
-    <p class="note">{t("share.players", { red: game.names?.red ?? seatName("red"), blue: game.names?.blue ?? seatName("blue") })}</p>
-  {/if}
 
   {#if !replay.ok}<p class="problem">{game.shared ? t("share.olderRules") : t("replay.broken", { step: total })}</p>{/if}
 
   {#if view && current}
-    <div class="transport" role="group" aria-label={t("replay.title")}>
-      <button type="button" onclick={() => goTo(0)} disabled={step === 0}>{t("replay.first")}</button>
-      <button type="button" onclick={() => goTo(step - 1)} disabled={step === 0}>{t("replay.previous")}</button>
-      <button type="button" class="primary" onclick={togglePlay} disabled={total === 0}>{playing ? t("replay.pause") : t("replay.play")}</button>
-      <button type="button" onclick={() => goTo(step + 1, true)} disabled={step >= total}>{t("replay.next")}</button>
-      <button type="button" onclick={() => goTo(total)} disabled={step >= total}>{t("replay.last")}</button>
-      <label class="speed">
-        {t("replay.speed")}
-        <select bind:value={speed}>
-          <option value={0.5}>0.5×</option>
-          <option value={1}>1×</option>
-          <option value={2}>2×</option>
-          <option value={4}>4×</option>
-        </select>
-      </label>
-    </div>
-    <label class="slider">
-      <span>{step === 0 ? t("replay.start") : t("replay.step", { step, total })}</span>
-      <input type="range" min="0" max={total} value={step} aria-label={t("replay.slider")} oninput={(e) => goTo(Number((e.currentTarget as HTMLInputElement).value))} />
-    </label>
+    <div class="stage">
+      <div class="left">
+      <div class="board-area">
+        <div
+          class="eval"
+          role="img"
+          aria-label={redChance !== null
+            ? t("review.evalBar", { red: seatName("red"), blue: seatName("blue"), redChance: Math.round(redChance), blueChance: 100 - Math.round(redChance) })
+            : t("review.graph")}
+          style:--red-share="{redChance ?? 50}%"
+        >
+          <span class="eval-red"></span>
+        </div>
+        <SceneBoard
+          board={view.board}
+          pieces={view.pieces}
+          events={view.lastEvents}
+          stamp={current}
+          animate={forward}
+          masked={Object.values(view.modules.onikage?.ninja ?? {}).filter((id): id is string => !!id)}
+          selected={null}
+          targets={EMPTY}
+          revealTargets={EMPTY}
+          spiritTargets={EMPTY}
+          clickable={EMPTY}
+          ninja={null}
+          {lastMove}
+          hills={current?.modules.hill ? hillsOf(current.board) : []}
+          oncell={() => {}}
+          {arrows}
+          {badge}
+        />
+      </div>
 
-    <div class="hand">
-      <span class="seat-label blue">{seatLabel("blue")}</span>
-      {#each view.hands.blue as id (id)}
-        {@const card = view.cards[id]}
-        {#if card}<Card {card} flipped compact />{/if}
-      {/each}
-    </div>
-    <div class="middle">
-      <SceneBoard
-        board={view.board}
-        pieces={view.pieces}
-        events={view.lastEvents}
-        stamp={current}
-        animate={forward}
-        masked={Object.values(view.modules.onikage?.ninja ?? {}).filter((id): id is string => !!id)}
-        selected={null}
-        targets={EMPTY}
-        revealTargets={EMPTY}
-        spiritTargets={EMPTY}
-        clickable={EMPTY}
-        ninja={null}
-        {lastMove}
-        hills={current?.modules.hill ? hillsOf(current.board) : []}
-        oncell={() => {}}
-      />
-      <aside class="side">
+      <div class="rail">
+        <div class="hand blue">
+          <span class="seat-label blue">{seatLabel("blue")}</span>
+          {#each view.hands.blue as id (id)}
+            {@const card = view.cards[id]}
+            {#if card}<Card {card} seat="blue" flipped compact />{/if}
+          {/each}
+        </div>
         {#if view.spare && view.cards[view.spare]}
-          <span class="label">{t("game.waitingCard")}</span>
-          <Card card={view.cards[view.spare]!} compact />
+          <div class="hand waiting">
+            <span class="seat-label">{t("game.waitingCard")}</span>
+            <Card card={view.cards[view.spare]!} seat="waiting" compact />
+          </div>
         {/if}
-        <ol class="log" aria-live="polite">
-          {#each lines as line, i (i)}<li>{line}</li>{/each}
-        </ol>
-      </aside>
-    </div>
-    <div class="hand">
-      <span class="seat-label red">{seatLabel("red")}</span>
-      {#each view.hands.red as id (id)}
-        {@const card = view.cards[id]}
-        {#if card}<Card {card} compact />{/if}
-      {/each}
+        <div class="hand red">
+          <span class="seat-label red">{seatLabel("red")}</span>
+          {#each view.hands.red as id (id)}
+            {@const card = view.cards[id]}
+            {#if card}<Card {card} seat="red" compact />{/if}
+          {/each}
+        </div>
+      </div>
+
+      <div class="player-slot">
+        <PlayerBar {step} {total} {playing} {speed} {reviews} onseek={seek} ontoggle={togglePlay} onspeed={nextSpeed} />
+      </div>
+      </div>
+
+      <div class="panel">
+        <ReviewPanel {record} {states} {step} {reviews} {working} {failed} bind:showBest {seatLabel} onseek={seek} />
+      </div>
     </div>
   {/if}
 </section>
@@ -182,45 +240,126 @@
 <style>
   .replay {
     display: grid;
-    gap: 0.7rem;
+    gap: var(--space-3);
   }
   .top {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: var(--space-3);
     align-items: center;
   }
   h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--text-status);
   }
-  .transport {
+  /*
+   * Wide screens: board (with the win-chance bar beside it) and the player
+   * under it on the left, the cards in a rail, the review panel on the right.
+   * Narrow screens stack them: board, player, review, cards.
+   */
+  .stage {
+    --card-grid-size: var(--card-grid-size-compact);
+    --board-max-w: calc(100vw - 2 * var(--space-4) - var(--eval-bar-width) - var(--space-2));
+    --board-max-h: var(--replay-board-h);
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .left {
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "board"
+      "player"
+      "rail";
+    align-items: start;
+    min-width: 0;
+  }
+  /* Narrow: board, player, then the review, with the cards last. */
+  @media (max-width: 59.99rem) {
+    .left {
+      display: contents;
+    }
+    .left > .board-area,
+    .left > .player-slot,
+    .left > .rail {
+      grid-area: auto;
+    }
+    .panel {
+      order: 1;
+    }
+    .rail {
+      order: 2;
+    }
+  }
+  @media (min-width: 60rem) {
+    .stage {
+      --board-max-w: var(--replay-board-w);
+      grid-template-columns: auto minmax(var(--panel-min-width), 1fr);
+    }
+    .left {
+      grid-template-columns: auto auto;
+      grid-template-areas:
+        "board rail"
+        "player player";
+    }
+  }
+  .board-area {
+    grid-area: board;
+    display: flex;
+    gap: var(--space-2);
+    justify-content: center;
+    align-items: stretch;
+    min-width: 0;
+  }
+  .eval {
+    position: relative;
+    width: var(--eval-bar-width);
+    flex: none;
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--blue);
+    overflow: hidden;
+  }
+  .eval-red {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: var(--red-share);
+    background: var(--red);
+    transition: height 0.35s ease;
+  }
+  .rail {
+    grid-area: rail;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    align-items: center;
+    gap: var(--space-3);
+    justify-content: center;
+    align-content: start;
   }
-  .speed {
-    margin-left: 0.6rem;
-  }
-  .slider {
-    display: grid;
-    gap: 0.2rem;
-    max-width: 40rem;
-  }
-  .slider span {
-    color: var(--muted);
-    font-size: 0.9rem;
+  @media (min-width: 60rem) {
+    .rail {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      width: var(--rail-width);
+    }
   }
   .hand {
-    display: flex;
-    gap: 0.6rem;
-    align-items: center;
-    flex-wrap: wrap;
+    display: grid;
+    gap: var(--space-1);
+    justify-items: stretch;
+  }
+  @media (max-width: 59.99rem) {
+    .hand {
+      grid-auto-flow: column;
+      align-items: center;
+    }
   }
   .seat-label {
     font-weight: 700;
-    min-width: 3rem;
+    font-size: var(--text-small);
+    color: var(--muted);
   }
   .seat-label.red {
     color: var(--red);
@@ -228,29 +367,12 @@
   .seat-label.blue {
     color: var(--blue);
   }
-  .middle {
-    display: flex;
-    gap: 1.2rem;
-    flex-wrap: wrap;
-    align-items: flex-start;
+  .player-slot {
+    grid-area: player;
+    min-width: 0;
   }
-  .side {
-    display: grid;
-    gap: 0.5rem;
-    min-width: 14rem;
-    flex: 1;
-    align-content: start;
-  }
-  .label {
-    font-size: 0.8rem;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  .log {
-    margin: 0;
-    padding-left: 1.2rem;
-    color: var(--muted);
+  .panel {
+    min-width: 0;
   }
   .problem {
     color: var(--red);
