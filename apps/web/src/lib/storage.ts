@@ -1,6 +1,6 @@
 import { isLevelId } from "@game/opponent";
 import type { LevelId } from "@game/opponent";
-import { CARD_SETS } from "@game/rules";
+import { CARD_SETS, DEFAULT_WEAR_LIMIT } from "@game/rules";
 import type { BoardDefinition, CardDefinition, CardId, GameRecord, ModuleId, Seat } from "@game/rules";
 
 /**
@@ -24,6 +24,11 @@ export interface Preferences {
   modules: ModuleId[];
   /** Hold the hill: turns in a row on a hill needed to win. */
   hillTurns: number;
+  /** Worn-out cards: plays before a card wears out. */
+  wearLimit: number;
+  /** Worn-out cards: replace from every leftover card, or from a bonus pile of `wearPileSize` cards. */
+  wearPileMode: "all" | "bonus";
+  wearPileSize: number;
   opponent: "local" | "computer" | "online";
   computerSeat: Seat;
   /** How strong the computer opponent plays. */
@@ -43,6 +48,9 @@ export function defaultPreferences(): Preferences {
     board: "classic",
     modules: [],
     hillTurns: 3,
+    wearLimit: DEFAULT_WEAR_LIMIT,
+    wearPileMode: "all",
+    wearPileSize: 5,
     opponent: "computer",
     computerSeat: "blue",
     level: "medium",

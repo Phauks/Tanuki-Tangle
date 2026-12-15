@@ -63,6 +63,7 @@ export function cuesForEvents(events: GameEvent[], after: GameState, viewer: Sea
         cues.push("ninja-reveal");
         break;
       case "reserve-drawn":
+      case "card-worn":
         cues.push("reserve-draw");
         break;
       case "draft-picked":

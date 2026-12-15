@@ -1,4 +1,4 @@
-import { ALL_CARDS, BOARD_PRESETS } from "@game/rules";
+import { ALL_CARDS, BOARD_PRESETS, DEFAULT_WEAR_LIMIT, MAX_WEAR_LIMIT, MAX_WEAR_PILE } from "@game/rules";
 import type {
   BoardDefinition,
   CardDefinition,
@@ -23,6 +23,11 @@ export function usable(card: CardDefinition, topology: Topology, modules: Module
     (card.requires ?? []).every((r) => modules.includes(r)) &&
     (!modules.includes("onikage") || card.shuriken !== undefined)
   );
+}
+
+/** A whole number within limits, or the fallback when the field is empty. */
+function clampWhole(value: number, min: number, max: number, fallback: number): number {
+  return Math.max(min, Math.min(max, Math.round(value) || fallback));
 }
 
 export interface Built {
@@ -60,6 +65,14 @@ export function buildConfig(
     modules,
     ...(modules.includes("hill")
       ? { hillTurns: Math.max(1, Math.min(20, Math.round(prefs.hillTurns) || 3)) }
+      : {}),
+    ...(modules.includes("wear")
+      ? {
+          wearLimit: clampWhole(prefs.wearLimit, 1, MAX_WEAR_LIMIT, DEFAULT_WEAR_LIMIT),
+          ...(prefs.wearPileMode === "bonus"
+            ? { wearPile: clampWhole(prefs.wearPileSize, 1, MAX_WEAR_PILE, 5) }
+            : {}),
+        }
       : {}),
     ...(excludedCards.length ? { excludedCards } : {}),
     ...(custom.length ? { customCards: JSON.parse(JSON.stringify(custom)) as CardDefinition[] } : {}),

@@ -15,7 +15,7 @@
   import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
   import CardKey from "./CardKey.svelte";
-  import { cardName, t } from "./i18n/index.svelte";
+  import { cardName, languageCode, t } from "./i18n/index.svelte";
   import { session } from "./session.svelte";
   import { sound } from "./sound";
   import { captureCards, playCards } from "./scene/card-flip";
@@ -328,6 +328,12 @@
   });
 
   const spare = $derived(view.spare ? view.cards[view.spare] : undefined);
+  /** Worn-out cards: plays left on a card in play, for the marks drawn on it. */
+  function wearOf(id: CardId): { left: number; limit: number } | undefined {
+    const wear = view.modules.wear;
+    if (!wear) return undefined;
+    return { left: Math.max(0, wear.limit - (wear.uses[id] ?? 0)), limit: wear.limit };
+  }
   /** The waiting card goes to whoever moves now, once they have played. */
   const spareNote = $derived(choices.length > 1 ? t("game.takeReserveHint") : undefined);
   /** Who takes the waiting card next: shown by an arrow in their colour pointing at their hand. */
@@ -405,7 +411,7 @@
         {@const card = view.cards[id]}
         {#if card}
           <div class="card-slot">
-            <Card {card} seat="blue" flipped={!turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "blue")} />
+            <Card {card} seat="blue" wear={wearOf(id)} flipped={!turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "blue")} />
             <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -416,7 +422,7 @@
         {@const card = view.cards[id]}
         {#if card}
           <div class="card-slot">
-            <Card {card} seat="blue" compact flipped={!turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
+            <Card {card} seat="blue" wear={wearOf(id)} compact flipped={!turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
             <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -438,6 +444,7 @@
           <Card
             card={spare}
             seat="waiting"
+            wear={wearOf(spareId)}
             flipped={(actor === "blue") !== turned.has(spareId)}
             selected={choices.length > 1 && (takeCard ?? spareId) === spareId}
             note={spareNote}
@@ -455,7 +462,7 @@
         {@const card = view.cards[id]}
         {#if card}
           <div class="card-slot">
-            <Card {card} seat="red" flipped={turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "red")} />
+            <Card {card} seat="red" wear={wearOf(id)} flipped={turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "red")} />
             <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -466,7 +473,7 @@
         {@const card = view.cards[id]}
         {#if card}
           <div class="card-slot">
-            <Card {card} seat="red" compact flipped={turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
+            <Card {card} seat="red" wear={wearOf(id)} compact flipped={turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
             <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -564,6 +571,16 @@
               needed: view.modules.hill.needed,
             })}
           </p>
+        {/if}
+        {#if view.modules.wear}
+          <p class="small">{t("game.wearSummary", { count: view.modules.wear.limit })}</p>
+          {#if view.modules.wear.worn.length}
+            <p class="small">
+              {t("game.wornPile", {
+                cards: new Intl.ListFormat(languageCode()).format(view.modules.wear.worn.map((id) => cardName(view.cards[id]))),
+              })}
+            </p>
+          {/if}
         {/if}
         <p class="small">{t("game.cardsLeft", { count: view.deckSize })}</p>
       </Tabs.Content>

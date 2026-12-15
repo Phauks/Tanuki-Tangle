@@ -84,7 +84,8 @@ function cardLibrary(config: MatchConfig): Record<CardId, CardDefinition> {
 /** Checks a match configuration. Returns a list of problems, empty when it is fine. */
 export function validateConfig(config: MatchConfig): string[] {
   try {
-    pickCards(config, resolveBoard(config.board));
+    // Building a match runs every module's own checks too (hill turns, plays before a card wears out).
+    createInitialState(config, "check");
     return [];
   } catch (error) {
     return [(error as Error).message];
@@ -572,6 +573,7 @@ export function viewFor(state: GameState, viewer: Seat | "spectator"): GameState
   if (view.spare) visible.add(view.spare);
   for (const c of view.modules.draft?.pool ?? []) visible.add(c);
   for (const seat of SEATS) for (const c of view.modules.knowledge?.reserve[seat] ?? []) visible.add(c);
+  for (const c of view.modules.wear?.worn ?? []) visible.add(c);
   view.cards = Object.fromEntries(Object.entries(view.cards).filter(([id]) => visible.has(id)));
   return view;
 }

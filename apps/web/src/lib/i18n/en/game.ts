@@ -50,6 +50,12 @@ export default {
     newGame: "New game",
     log: "Game log",
     cardsLeft: "Cards left in the deck: {count}",
+    wearLeft: { one: "{count} play left", other: "{count} plays left" },
+    wornPile: "Worn out: {cards}.",
+    wearSummary: {
+      one: "Cards wear out after {count} play.",
+      other: "Cards wear out after {count} plays.",
+    },
     hillCount: "Hill: {red} {redCount} of {needed}, {blue} {blueCount} of {needed}",
     pickPieceFirst: "More than one piece can reach that square with this card. Pick the piece first.",
     lookingBack: "Looking back",
@@ -96,6 +102,11 @@ export default {
     winResign: "{seat} wins because the other player resigned.",
     winHill: "{seat} wins by holding the hill.",
     hillHeld: "{seat} holds the hill ({count} of {needed}).",
+    cardWorn: "{card} wears out and leaves the game. {replacement} takes its place.",
+    wornReshuffled: {
+      one: "The draw pile is empty: {count} worn-out card is shuffled into a new one.",
+      other: "The draw pile is empty: {count} worn-out cards are shuffled into a new one.",
+    },
     over: "The game is over.",
   },
 };

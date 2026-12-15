@@ -17,6 +17,17 @@ export default {
     cards: "Cards",
     rules: "Rules",
     hillTurns: "Turns in a row on the hill to win",
+    wearLimit: "Plays before a card wears out",
+    wearPile: "New cards come from",
+    wearPileAll: "Every card left after the deal",
+    wearPileBonus: "A bonus pile of",
+    wearPileSize: "Cards in the bonus pile",
+    wearPileCount: {
+      one: "{count} card can replace worn-out cards. Worn-out cards are shuffled back in when it runs out.",
+      other:
+        "{count} cards can replace worn-out cards. Worn-out cards are shuffled back in when they run out.",
+    },
+    wearPileEmpty: "No cards are left over after the deal, so no card can wear out. Switch on more cards.",
     players: "Players",
     againstComputer: "Against the computer",
     twoPlayers: "Two players on this device",
