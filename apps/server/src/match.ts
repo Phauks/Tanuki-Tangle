@@ -11,6 +11,7 @@ import {
   PING_MESSAGE,
   PONG_MESSAGE,
   SEATS,
+  paths,
   parseClientMessage,
   type ActionMessage,
   type JoinMessage,
@@ -22,12 +23,24 @@ import {
   type ServerMessage,
   type StateMessage,
 } from "@game/protocol";
+import type { LobbyEntry } from "./lobby";
 import { rules } from "./rules";
 
 /** How long a match is kept after its last move. */
 export const KEEP_IDLE_MATCH_MS = 30 * 24 * 60 * 60 * 1000;
 /** How long a finished match is kept, so players can look back at it. */
 export const KEEP_FINISHED_MATCH_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** How a room is found by strangers: not at all, in the public list, or by matchmaking. */
+export type Listing = "public" | "matchmaking";
+
+export interface CreateOptions {
+  listing?: Listing | null;
+  /** Shown in the public list. */
+  label?: string | null;
+  /** Matchmaking pairs only rooms with the same key (a hash of the rules). */
+  configKey?: string | null;
+}
 
 export type CreateResult =
   | { ok: true }
@@ -49,6 +62,11 @@ interface MatchRow {
   state: string;
   move_number: number;
   finished: number;
+  listing: string | null;
+  label: string | null;
+  config_key: string | null;
+  /** 1 while the lobby lists this room. */
+  listed: number;
   [key: string]: SqlStorageValue;
 }
 
@@ -56,8 +74,13 @@ interface SeatRow {
   seat: string;
   token_hash: string;
   name: string | null;
+  picture: string | null;
+  picture_hash: string | null;
   [key: string]: SqlStorageValue;
 }
+
+/** Bump when createTables adds columns to existing tables. */
+const SCHEMA_VERSION = 2;
 
 export class Match extends DurableObject<Env> {
   private readonly sql: SqlStorage;
@@ -96,13 +119,32 @@ export class Match extends DurableObject<Env> {
         action TEXT NOT NULL,
         played_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS meta (
+        key TEXT PRIMARY KEY,
+        value INTEGER NOT NULL
+      );
     `);
+    const version =
+      this.sql.exec<{ value: number }>("SELECT value FROM meta WHERE key = 'schema'").toArray()[0]?.value ??
+      1;
+    if (version < 2) {
+      // Version 2: public rooms, matchmaking and player pictures.
+      addColumn(this.sql, "match", "listing TEXT");
+      addColumn(this.sql, "match", "label TEXT");
+      addColumn(this.sql, "match", "config_key TEXT");
+      addColumn(this.sql, "match", "listed INTEGER NOT NULL DEFAULT 0");
+      addColumn(this.sql, "seats", "picture TEXT");
+      addColumn(this.sql, "seats", "picture_hash TEXT");
+    }
+    if (version < SCHEMA_VERSION) {
+      this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)", SCHEMA_VERSION);
+    }
   }
 
   // ------------------------------------------------------------ RPC methods
 
-  /** Sets up a new match under this room code. Called once by the Worker. */
-  async create(code: string, config?: unknown): Promise<CreateResult> {
+  /** Sets up a new match under this room code. Called once, by the Worker or the lobby. */
+  async create(code: string, config?: unknown, options: CreateOptions = {}): Promise<CreateResult> {
     if (this.loadMatch()) return { ok: false, reason: "exists" };
 
     const chosenConfig = config ?? rules.defaultMatchConfig;
@@ -116,8 +158,9 @@ export class Match extends DurableObject<Env> {
 
     const now = Date.now();
     this.sql.exec(
-      `INSERT INTO match (id, code, created_at, updated_at, seed, config, state, move_number, finished)
-       VALUES (1, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      `INSERT INTO match (id, code, created_at, updated_at, seed, config, state, move_number, finished,
+                          listing, label, config_key, listed)
+       VALUES (1, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
       code,
       now,
       now,
@@ -125,6 +168,11 @@ export class Match extends DurableObject<Env> {
       JSON.stringify(chosenConfig),
       JSON.stringify(state),
       rules.getStatus(state).kind === "finished" ? 1 : 0,
+      options.listing ?? null,
+      options.label ?? null,
+      options.configKey ?? null,
+      // The lobby lists a matchmaking room itself as it creates it.
+      options.listing === "matchmaking" ? 1 : 0,
     );
     await this.ctx.storage.setAlarm(now + KEEP_IDLE_MATCH_MS);
     return { ok: true };
@@ -137,9 +185,17 @@ export class Match extends DurableObject<Env> {
     return {
       code: row.code,
       createdAt: row.created_at,
+      public: row.listing === "public",
       phase: this.phase(row),
       players: this.players(),
     };
+  }
+
+  /** A seated player's picture, for the Worker to serve as an image. */
+  async picture(seat: Seat): Promise<{ contentType: string; base64: string } | null> {
+    const row = this.sql.exec<SeatRow>("SELECT picture FROM seats WHERE seat = ?", seat).toArray()[0];
+    const found = row?.picture ? /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(row.picture) : null;
+    return found ? { contentType: found[1]!, base64: found[2]! } : null;
   }
 
   // -------------------------------------------------------------- WebSocket
@@ -177,12 +233,18 @@ export class Match extends DurableObject<Env> {
     } else {
       ws.close();
     }
-    if (getAttachment(ws).seat) this.broadcastPresence(ws);
+    if (getAttachment(ws).seat) {
+      this.broadcastPresence(ws);
+      await this.syncLobby(ws);
+    }
   }
 
   async webSocketError(ws: WebSocket, error: unknown): Promise<void> {
     console.warn("match socket error", errorMessage(error));
-    if (getAttachment(ws).seat) this.broadcastPresence(ws);
+    if (getAttachment(ws).seat) {
+      this.broadcastPresence(ws);
+      await this.syncLobby(ws);
+    }
   }
 
   // ----------------------------------------------------------------- alarm
@@ -202,6 +264,7 @@ export class Match extends DurableObject<Env> {
       return;
     }
     for (const ws of this.ctx.getWebSockets()) ws.close(1001, "This match has expired.");
+    if (row.listed) await this.lobby().remove(row.code);
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     // This instance may still get requests before it leaves memory.
@@ -222,6 +285,8 @@ export class Match extends DurableObject<Env> {
     const presentedHash = message.token ? await sha256(message.token) : null;
     const newToken = randomToken(32);
     const newHash = await sha256(newToken);
+    const picture = message.picture ?? null;
+    const pictureHash = picture ? (await sha256(picture)).slice(0, 16) : null;
 
     let seat: Seat | null = null;
     let issuedToken: string | undefined;
@@ -233,6 +298,14 @@ export class Match extends DurableObject<Env> {
       if (!owned) return reject(ws, "bad-token", "That seat token isn't valid for this match.");
       seat = owned.seat as Seat;
       if (message.name) this.sql.exec("UPDATE seats SET name = ? WHERE seat = ?", message.name, seat);
+      if (picture) {
+        this.sql.exec(
+          "UPDATE seats SET picture = ?, picture_hash = ? WHERE seat = ?",
+          picture,
+          pictureHash,
+          seat,
+        );
+      }
     } else if (!message.spectate) {
       const taken = new Set(
         this.sql
@@ -243,11 +316,14 @@ export class Match extends DurableObject<Env> {
       const free = SEATS.find((s) => !taken.has(s));
       if (free) {
         this.sql.exec(
-          "INSERT INTO seats (seat, token_hash, name, claimed_at) VALUES (?, ?, ?, ?)",
+          `INSERT INTO seats (seat, token_hash, name, claimed_at, picture, picture_hash)
+           VALUES (?, ?, ?, ?, ?, ?)`,
           free,
           newHash,
           message.name ?? null,
           Date.now(),
+          picture,
+          pictureHash,
         );
         seat = free;
         issuedToken = newToken;
@@ -258,6 +334,7 @@ export class Match extends DurableObject<Env> {
     send(ws, { type: "welcome", seat, ...(issuedToken ? { token: issuedToken } : {}) });
     // Everyone gets fresh state: the players list changed, and the phase may have.
     this.broadcastState();
+    if (seat) await this.syncLobby();
   }
 
   private handleAction(ws: WebSocket, row: MatchRow, message: ActionMessage): void {
@@ -330,13 +407,52 @@ export class Match extends DurableObject<Env> {
       const { joined, seat } = getAttachment(ws);
       if (joined && seat) connected.add(seat);
     }
-    const seats = this.sql.exec<SeatRow>("SELECT seat, name FROM seats").toArray();
+    const code = this.loadMatch()?.code ?? "";
+    const seats = this.sql.exec<SeatRow>("SELECT seat, name, picture_hash FROM seats").toArray();
     const info = {} as PlayersInfo;
     for (const seat of SEATS) {
       const row = seats.find((r) => r.seat === seat);
-      info[seat] = { claimed: Boolean(row), connected: connected.has(seat), name: row?.name ?? null };
+      info[seat] = {
+        claimed: Boolean(row),
+        connected: connected.has(seat),
+        name: row?.name ?? null,
+        // The hash in the address changes with the picture, so browsers can cache it forever.
+        picture: row?.picture_hash ? `${paths.picture(code, seat)}?v=${row.picture_hash}` : null,
+      };
     }
     return info;
+  }
+
+  /**
+   * Keeps the lobby's entry for a public or matchmaking room up to date: listed
+   * while the room waits for a second player and its host is connected.
+   */
+  private async syncLobby(closing?: WebSocket): Promise<void> {
+    const row = this.loadMatch();
+    if (!row?.listing) return;
+    const players = this.players(closing);
+    const host = SEATS.map((seat) => players[seat]).find((p) => p.claimed);
+    const open = this.phase(row) === "waiting" && Boolean(host?.connected);
+    if (open && host) {
+      const entry: LobbyEntry = {
+        code: row.code,
+        kind: row.listing as Listing,
+        configKey: row.config_key,
+        label: row.label,
+        hostName: host.name,
+        hostPicture: host.picture,
+        createdAt: row.created_at,
+      };
+      this.sql.exec("UPDATE match SET listed = 1 WHERE id = 1");
+      await this.lobby().upsert(entry);
+    } else if (row.listed) {
+      this.sql.exec("UPDATE match SET listed = 0 WHERE id = 1");
+      await this.lobby().remove(row.code);
+    }
+  }
+
+  private lobby() {
+    return this.env.LOBBY.getByName(LOBBY_NAME);
   }
 
   private stateFor(row: MatchRow, seat: Seat | null, lastMove?: StateMessage["lastMove"]): StateMessage {
@@ -388,6 +504,19 @@ export class Match extends DurableObject<Env> {
 }
 
 // ------------------------------------------------------------------ utilities
+
+/** There is one lobby for the whole game. */
+export const LOBBY_NAME = "main";
+
+/** Adds a column to a table that was created before the column existed. */
+function addColumn(sql: SqlStorage, table: string, definition: string): void {
+  try {
+    sql.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
+  } catch (error) {
+    // Already there: a new table got it from CREATE TABLE.
+    if (!/duplicate column/i.test(errorMessage(error))) throw error;
+  }
+}
 
 function getAttachment(ws: WebSocket): SocketAttachment {
   return (ws.deserializeAttachment() as SocketAttachment | null) ?? { joined: false, seat: null };

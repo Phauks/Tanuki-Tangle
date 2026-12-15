@@ -22,6 +22,9 @@ import {
   type CreateMatchRequest,
   type CreateMatchResponse,
   type MatchSummary,
+  type MatchmakingRequest,
+  type MatchmakingResponse,
+  type PublicRoomsResponse,
   type Seat,
   type ServerMessage,
 } from "./index";
@@ -38,6 +41,8 @@ export interface MatchConnectionOptions<View, Status, Action> {
   code: string;
   /** Shown to the other player. */
   name?: string;
+  /** The player's picture as a data URL; see JoinMessage.picture for the limits. */
+  picture?: string;
   /** Watch without taking a free seat. */
   spectate?: boolean;
   onMessage: (message: ServerMessage<View, Status, Action>) => void;
@@ -102,7 +107,7 @@ export class MatchConnection<View = unknown, Status = unknown, Action = unknown>
       this.send({
         type: "join",
         ...(token ? { token } : {}),
-        ...(this.options.name ? { name: this.options.name } : {}),
+        ...this.identity(),
         ...(this.options.spectate ? { spectate: true } : {}),
       });
       clearInterval(this.pingTimer);
@@ -119,7 +124,7 @@ export class MatchConnection<View = unknown, Status = unknown, Action = unknown>
       } else if (message.type === "rejected" && message.code === "bad-token") {
         // The stored token belongs to an old match with this code: drop it and join afresh.
         this.forgetSeat();
-        this.send({ type: "join", ...(this.options.name ? { name: this.options.name } : {}) });
+        this.send({ type: "join", ...this.identity() });
         return;
       }
       this.options.onMessage(message);
@@ -133,6 +138,14 @@ export class MatchConnection<View = unknown, Status = unknown, Action = unknown>
       this.setStatus("reconnecting");
       this.retryTimer = setTimeout(() => this.open(), delay);
     });
+  }
+
+  /** The name and picture sent with every join. */
+  private identity(): { name?: string; picture?: string } {
+    return {
+      ...(this.options.name ? { name: this.options.name } : {}),
+      ...(this.options.picture ? { picture: this.options.picture } : {}),
+    };
   }
 
   private send(message: ClientMessage<Action>): boolean {
@@ -181,4 +194,28 @@ async function errorText(response: Response): Promise<string> {
     // not JSON
   }
   return `The server answered ${response.status}.`;
+}
+
+/** Lists public rooms waiting for a second player, newest first. */
+export async function listPublicRooms(baseUrl = location.origin): Promise<PublicRoomsResponse> {
+  const response = await fetch(new URL(paths.rooms, baseUrl));
+  if (!response.ok) throw new Error(await errorText(response));
+  return (await response.json()) as PublicRoomsResponse;
+}
+
+/**
+ * Finds an opponent who chose the same rules, or opens a new room to wait in.
+ * Either way, open the returned room as usual.
+ */
+export async function findMatch<Config>(
+  request: MatchmakingRequest<Config> = {},
+  baseUrl = location.origin,
+): Promise<MatchmakingResponse> {
+  const response = await fetch(new URL(paths.matchmaking, baseUrl), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) throw new Error(await errorText(response));
+  return (await response.json()) as MatchmakingResponse;
 }

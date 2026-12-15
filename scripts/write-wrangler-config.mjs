@@ -39,9 +39,16 @@ const config = {
     run_worker_first: ["/api/*"],
   },
   durable_objects: {
-    bindings: [{ name: "MATCHES", class_name: "Match" }],
+    bindings: [
+      { name: "MATCHES", class_name: "Match" },
+      // One object for the whole game: the public room list and matchmaking.
+      { name: "LOBBY", class_name: "Lobby" },
+    ],
   },
-  migrations: [{ tag: "v1", new_sqlite_classes: ["Match"] }],
+  migrations: [
+    { tag: "v1", new_sqlite_classes: ["Match"] },
+    { tag: "v2", new_sqlite_classes: ["Lobby"] },
+  ],
   observability: { enabled: true },
 };
 

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   MAX_CLIENT_MESSAGE_LENGTH,
+  MAX_LABEL_LENGTH,
+  MAX_PICTURE_LENGTH,
+  cleanLabel,
+  isValidPicture,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   cleanName,
@@ -81,5 +85,34 @@ describe("cleanName", () => {
   it("trims, strips control characters and caps length", () => {
     expect(cleanName("  a\u0000b\nc  ")).toBe("abc");
     expect(cleanName("x".repeat(100))).toHaveLength(24);
+  });
+});
+
+describe("pictures", () => {
+  it("accepts small PNG, JPEG and WebP data URLs only", () => {
+    expect(isValidPicture("data:image/png;base64,iVBORw0KGgo=")).toBe(true);
+    expect(isValidPicture("data:image/jpeg;base64,/9j/4AAQ")).toBe(true);
+    expect(isValidPicture("data:image/webp;base64,UklGRg==")).toBe(true);
+    expect(isValidPicture("data:image/svg+xml;base64,PHN2Zz4=")).toBe(false);
+    expect(isValidPicture("data:image/png;base64,<script>")).toBe(false);
+    expect(isValidPicture("https://example.com/me.png")).toBe(false);
+    expect(isValidPicture(`data:image/png;base64,${"A".repeat(MAX_PICTURE_LENGTH)}`)).toBe(false);
+  });
+
+  it("lets a join carry a picture and refuses a bad one", () => {
+    const picture = "data:image/png;base64,iVBORw0KGgo=";
+    expect(parseClientMessage(JSON.stringify({ type: "join", picture }))).toEqual({ type: "join", picture });
+    expect(parseClientMessage(JSON.stringify({ type: "join", picture: "nope" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: "join", picture: 5 }))).toBeNull();
+  });
+});
+
+describe("cleanLabel", () => {
+  it("trims and caps a room label, and drops an empty or missing one", () => {
+    expect(cleanLabel("  Hex board ")).toBe("Hex board");
+    expect(cleanLabel("x".repeat(200))).toHaveLength(MAX_LABEL_LENGTH);
+    expect(cleanLabel("   ")).toBeNull();
+    expect(cleanLabel(undefined)).toBeNull();
+    expect(cleanLabel(42)).toBeNull();
   });
 });

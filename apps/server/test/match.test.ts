@@ -14,7 +14,7 @@ describe("joining", () => {
     expect(welcomeA.token).toEqual(expect.any(String));
     const waiting = await a.next("state");
     expect(waiting.phase).toBe("waiting");
-    expect(waiting.players.red).toEqual({ claimed: true, connected: true, name: "Ada" });
+    expect(waiting.players.red).toEqual({ claimed: true, connected: true, name: "Ada", picture: null });
 
     const b = await Player.connect(code);
     b.send({ type: "join" });
