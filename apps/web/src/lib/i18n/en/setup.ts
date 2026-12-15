@@ -58,6 +58,12 @@ export default {
     concedeConfirm: "Press again to concede",
     soundOn: "Sound on",
     sceneOn: "Show the scene",
+    computer: "Computer opponent",
+    computerPause: "Pause before moving",
+    computerPauseValue: {
+      one: "Waits {seconds} second after your move finishes.",
+      other: "Waits {seconds} seconds after your move finishes.",
+    },
   },
   sound: {
     label: "Sound",
