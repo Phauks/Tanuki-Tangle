@@ -1,0 +1,166 @@
+<script lang="ts">
+  import type { CardDefinition, CardMove } from "@game/rules";
+
+  interface Props {
+    card: CardDefinition;
+    /** Blue's cards are drawn upside down, the way they face Blue across the table. */
+    flipped?: boolean;
+    selected?: boolean;
+    highlighted?: boolean;
+    dimmed?: boolean;
+    note?: string;
+    onclick?: () => void;
+  }
+
+  let { card, flipped = false, selected = false, highlighted = false, dimmed = false, note, onclick }: Props = $props();
+
+  const SQRT3 = Math.sqrt(3);
+
+  interface Mark {
+    x: number;
+    y: number;
+    move?: CardMove;
+    kind: "piece" | "move" | "shuriken" | "empty";
+  }
+
+  function squareMarks(moves: CardMove[], shuriken?: [number, number]) {
+    const reach = Math.max(2, ...moves.map((m) => Math.max(Math.abs(m.offset[0]), Math.abs(m.offset[1]))), ...(shuriken ? shuriken.map(Math.abs) : []));
+    const marks: Mark[] = [];
+    for (let dy = reach; dy >= -reach; dy--) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        const move = moves.find((m) => m.offset[0] === dx && m.offset[1] === dy);
+        const isShuriken = shuriken && shuriken[0] === dx && shuriken[1] === dy;
+        marks.push({ x: dx, y: -dy, move, kind: dx === 0 && dy === 0 ? "piece" : move ? "move" : isShuriken ? "shuriken" : "empty" });
+      }
+    }
+    return { marks, reach };
+  }
+
+  function hexMarks(moves: CardMove[]) {
+    const marks: Mark[] = [];
+    for (let q = -2; q <= 2; q++) {
+      for (let r = -2; r <= 2; r++) {
+        if (Math.abs(q + r) > 2) continue;
+        const move = moves.find((m) => m.offset[0] === q && m.offset[1] === r);
+        marks.push({ x: 1.5 * q, y: SQRT3 * (r + q / 2), move, kind: q === 0 && r === 0 ? "piece" : move ? "move" : "empty" });
+      }
+    }
+    return marks;
+  }
+
+  function hexPoints(cx: number, cy: number, size: number): string {
+    return Array.from({ length: 6 }, (_, i) => {
+      const a = (Math.PI / 3) * i;
+      return `${cx + size * Math.cos(a)},${cy + size * Math.sin(a)}`;
+    }).join(" ");
+  }
+
+  function fill(mark: Mark, spirit = false): string {
+    if (mark.kind === "piece") return spirit ? "var(--spirit)" : "var(--ink)";
+    if (mark.kind === "shuriken") return "var(--shuriken)";
+    if (mark.kind !== "move") return "var(--paper-light)";
+    if (spirit) return "var(--spirit-soft)";
+    if (mark.move?.piece === "master") return "var(--master-only)";
+    return "var(--move)";
+  }
+
+  const grids = $derived.by(() => {
+    const out: { label?: string; spirit: boolean; moves: CardMove[] }[] = [];
+    const masterOnly = card.moves.filter((m) => m.piece === "master");
+    const studentOnly = card.moves.filter((m) => m.piece === "student");
+    if (masterOnly.length && studentOnly.length) {
+      out.push({ label: "Students", spirit: false, moves: card.moves.filter((m) => m.piece !== "master") });
+      out.push({ label: "Master", spirit: false, moves: card.moves.filter((m) => m.piece !== "student") });
+    } else out.push({ spirit: false, moves: card.moves });
+    if (card.spiritMoves) out.push({ label: "Then the Spirit", spirit: true, moves: card.spiritMoves });
+    return out;
+  });
+</script>
+
+<button class="card" class:selected class:highlighted class:dimmed class:flipped type="button" {onclick} aria-pressed={selected}>
+  <span class="name">{card.name}</span>
+  <span class="grids">
+    {#each grids as grid, gi (gi)}
+      <span class="grid">
+        {#if card.topology === "square"}
+          {@const { marks, reach } = squareMarks(grid.moves, gi === 0 ? card.shuriken : undefined)}
+          <svg viewBox="{-reach - 0.5} {-reach - 0.5} {2 * reach + 1} {2 * reach + 1}" aria-hidden="true">
+            {#each marks as m, i (i)}
+              <rect x={m.x - 0.45} y={m.y - 0.45} width="0.9" height="0.9" rx="0.12" fill={fill(m, grid.spirit)} />
+              {#if m.move?.when === "move-only"}
+                <circle cx={m.x} cy={m.y} r="0.22" fill="var(--paper-light)" />
+              {:else if m.move?.when === "capture-only"}
+                <path d="M{m.x - 0.22} {m.y - 0.22} L{m.x + 0.22} {m.y + 0.22} M{m.x + 0.22} {m.y - 0.22} L{m.x - 0.22} {m.y + 0.22}" stroke="var(--paper-light)" stroke-width="0.12" />
+              {/if}
+              {#if m.kind === "shuriken"}
+                <path d="M{m.x} {m.y - 0.3} L{m.x + 0.08} {m.y - 0.08} L{m.x + 0.3} {m.y} L{m.x + 0.08} {m.y + 0.08} L{m.x} {m.y + 0.3} L{m.x - 0.08} {m.y + 0.08} L{m.x - 0.3} {m.y} L{m.x - 0.08} {m.y - 0.08} Z" fill="var(--paper-light)" />
+              {/if}
+            {/each}
+          </svg>
+        {:else}
+          <svg viewBox="-4 -4.6 8 9.2" aria-hidden="true">
+            {#each hexMarks(grid.moves) as m, i (i)}
+              <polygon points={hexPoints(m.x, m.y, 0.92)} fill={fill(m, grid.spirit)} stroke="var(--paper)" stroke-width="0.1" />
+            {/each}
+          </svg>
+        {/if}
+        {#if grid.label}<span class="grid-label">{grid.label}</span>{/if}
+      </span>
+    {/each}
+  </span>
+  {#if note}<span class="note">{note}</span>{/if}
+</button>
+
+<style>
+  .card {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.5rem 0.6rem;
+    min-width: 7.5rem;
+    border: 2px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .card.flipped svg {
+    transform: rotate(180deg);
+  }
+  .card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    transform: translateY(-3px);
+  }
+  .card.highlighted {
+    border-color: var(--accent);
+  }
+  .card.dimmed {
+    opacity: 0.55;
+  }
+  .name {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .grids {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .grid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  svg {
+    width: 4.2rem;
+    height: 4.2rem;
+  }
+  .grid-label,
+  .note {
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+</style>

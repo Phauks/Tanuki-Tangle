@@ -1,0 +1,21 @@
+{
+  "name": "@game/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser client. For now a placeholder renderer for local play; art and animation come later.",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@game/rules": "*"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1"
+  }
+}
