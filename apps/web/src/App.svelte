@@ -3,6 +3,7 @@
   import { createMatch } from "@game/protocol/client";
   import type { BoardDefinition, CardDefinition, MatchConfig } from "@game/rules";
   import { appConfig } from "./app-config";
+  import { buildInfo, commitUrl, formatBuildTime, shortCommit } from "./build-info";
   import CardMaker from "./lib/CardMaker.svelte";
   import Game from "./lib/Game.svelte";
   import History from "./lib/History.svelte";
@@ -146,6 +147,10 @@
     <div class="title">
       <h1>{appConfig.displayName}</h1>
       <p class="subtitle">{t("app.tagline")}</p>
+      <p class="build" title={t("app.buildDetails", { commit: buildInfo.commit ?? "?", branch: buildInfo.branch ?? "?", time: formatBuildTime(languageCode()) })}>
+        {t("app.build", { version: buildInfo.version, time: formatBuildTime(languageCode()) })}
+        {#if shortCommit && commitUrl}{" · "}<a href={commitUrl} target="_blank" rel="noopener">{t("app.buildCommit", { commit: shortCommit })}</a>{/if}
+      </p>
     </div>
     <div class="settings">
       <label>
@@ -238,6 +243,14 @@
   .subtitle {
     margin: 0.2rem 0 0;
     color: var(--muted);
+  }
+  .build {
+    margin: 0.15rem 0 0;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .build a {
+    color: inherit;
   }
   .settings {
     display: flex;

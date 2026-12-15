@@ -16,6 +16,8 @@ export interface AppConfig {
   workerName: string;
   /** The public hostname the Worker serves. */
   hostname: string;
+  /** The source repository's web address, for linking a build to its commit. */
+  repository: string;
 }
 
 export const appConfig: Readonly<AppConfig> = Object.freeze({ ...app });
