@@ -107,7 +107,8 @@ export function validateBoard(board: BoardDefinition): string | null {
   if (board.topology !== "square" && board.topology !== "hex") return "Unknown board topology.";
   if (!Array.isArray(board.cells) || board.cells.length === 0) return "Board has no cells.";
   if (board.cells.length > 400) return "Board has too many cells.";
-  if (typeof board.name !== "string" || board.name.length > 60) return "Board name must be at most 60 characters.";
+  if (typeof board.name !== "string" || board.name.length > 60)
+    return "Board name must be at most 60 characters.";
   const index = new Map<string, BoardCell>();
   for (const c of board.cells) {
     if (!Number.isInteger(c.x) || !Number.isInteger(c.y)) return "Cell coordinates must be whole numbers.";

@@ -19,6 +19,11 @@
   --shuriken-soft: #cfcfcf;
   --spirit: #5f9f95;
   --spirit-soft: #bfe0da;
+  --terrain-grass: #d4e5b5;
+  --terrain-stone: #d9d5cc;
+  --terrain-wood: #e4c99e;
+  --terrain-water: #bcd8ea;
+  --terrain-sand: #f0e2b8;
   color-scheme: light;
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   color: var(--ink);

@@ -24,7 +24,15 @@ export interface RecordedAction {
 
 export function newRecord(config: MatchConfig, seed: string, now = new Date().toISOString()): GameRecord {
   const state = createInitialState(config, seed);
-  return { rulesVersion: RULES_VERSION, config, seed, actions: [], status: state.status, startedAt: now, updatedAt: now };
+  return {
+    rulesVersion: RULES_VERSION,
+    config,
+    seed,
+    actions: [],
+    status: state.status,
+    startedAt: now,
+    updatedAt: now,
+  };
 }
 
 /** Adds an action that was accepted, with the status it led to. */

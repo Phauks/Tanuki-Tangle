@@ -27,20 +27,29 @@ describe("card categories", () => {
 
   it("leaves switched-off cards out of the deck", () => {
     const excluded = CARD_SETS.base.cards.slice(0, 11).map((c) => c.id);
-    const config: MatchConfig = { board: "classic", cardSets: ["base"], excludedCards: excluded, modules: [] };
+    const config: MatchConfig = {
+      board: "classic",
+      cardSets: ["base"],
+      excludedCards: excluded,
+      modules: [],
+    };
     const s = createInitialState(config, "x");
     const dealt = [...s.hands.red, ...s.hands.blue, s.spare, ...s.deck];
     expect(dealt).toHaveLength(5);
     expect(dealt.some((c) => excluded.includes(c as string))).toBe(false);
-    expect(validateConfig({ ...config, excludedCards: CARD_SETS.base.cards.slice(0, 12).map((c) => c.id) })).toEqual([
-      "These card sets have fewer than 5 cards that fit this board and these rules.",
-    ]);
+    expect(
+      validateConfig({ ...config, excludedCards: CARD_SETS.base.cards.slice(0, 12).map((c) => c.id) }),
+    ).toEqual(["These card sets have fewer than 5 cards that fit this board and these rules."]);
   });
 });
 
 describe("game records", () => {
   it("replays a recorded game to exactly the same positions", () => {
-    const config: MatchConfig = { board: "classic", cardSets: ["base", "senseis-path"], modules: ["knowledge"] };
+    const config: MatchConfig = {
+      board: "classic",
+      cardSets: ["base", "senseis-path"],
+      modules: ["knowledge"],
+    };
     let record: GameRecord = newRecord(config, "replay-seed");
     let state = createInitialState(config, "replay-seed");
     const seen = [state];
@@ -63,7 +72,10 @@ describe("game records", () => {
 
   it("keeps the positions before an action that no longer replays", () => {
     const record = newRecord({ board: "classic", cardSets: ["base"], modules: [] }, "bad");
-    const broken: GameRecord = { ...record, actions: [{ seat: "red", action: { type: "pass", card: "base/tiger" } }] };
+    const broken: GameRecord = {
+      ...record,
+      actions: [{ seat: "red", action: { type: "pass", card: "base/tiger" } }],
+    };
     const replay = replayRecord(broken);
     expect(replay.ok).toBe(false);
     expect(replay.states).toHaveLength(1);
@@ -76,7 +88,10 @@ describe("custom cards", () => {
     name: "Leap",
     set: "custom" as const,
     topology: "square" as const,
-    moves: [{ offset: [0, 3] as [number, number] }, { offset: [-1, -1] as [number, number], when: "move-only" as const }],
+    moves: [
+      { offset: [0, 3] as [number, number] },
+      { offset: [-1, -1] as [number, number], when: "move-only" as const },
+    ],
   };
 
   it("deals custom cards carried in the match settings and replays them", () => {
@@ -93,7 +108,13 @@ describe("custom cards", () => {
     const after = applyAction(s, "red", { type: "move", card: "custom/leap", from: "2,0", to: "2,3" });
     expect(after.ok).toBe(true);
     let record = newRecord(config, "c");
-    if (after.ok) record = recordAction(record, "red", { type: "move", card: "custom/leap", from: "2,0", to: "2,3" }, after.state);
+    if (after.ok)
+      record = recordAction(
+        record,
+        "red",
+        { type: "move", card: "custom/leap", from: "2,0", to: "2,3" },
+        after.state,
+      );
     expect(replayRecord(record).ok).toBe(true);
   });
 
@@ -102,8 +123,12 @@ describe("custom cards", () => {
     expect(validateConfig({ ...base, customCards: [leap] })).toEqual([]);
     expect(validateConfig({ ...base, customCards: [{ ...leap, id: "base/tiger" }] })).not.toEqual([]);
     expect(validateConfig({ ...base, customCards: [{ ...leap, moves: [] }] })).not.toEqual([]);
-    expect(validateConfig({ ...base, customCards: [{ ...leap, moves: [{ offset: [0, 9] }] }] })).not.toEqual([]);
-    expect(validateConfig({ ...base, customCards: [{ ...leap, moves: [{ offset: [0, 0] }] }] })).not.toEqual([]);
+    expect(validateConfig({ ...base, customCards: [{ ...leap, moves: [{ offset: [0, 9] }] }] })).not.toEqual(
+      [],
+    );
+    expect(validateConfig({ ...base, customCards: [{ ...leap, moves: [{ offset: [0, 0] }] }] })).not.toEqual(
+      [],
+    );
     expect(validateConfig({ ...base, customCards: [leap, leap] })).not.toEqual([]);
   });
 });
@@ -116,7 +141,10 @@ describe("custom maps", () => {
     expect(validateConfig(config)).toEqual([]);
     const s = createInitialState(config, "m");
     expect(s.board.cells.filter((c) => c.terrain === "water")).toHaveLength(5);
-    const bad = { ...board, cells: board.cells.map((c, i) => (i === 0 ? { ...c, terrain: "lava" as never } : c)) };
+    const bad = {
+      ...board,
+      cells: board.cells.map((c, i) => (i === 0 ? { ...c, terrain: "lava" as never } : c)),
+    };
     expect(validateConfig({ ...config, board: bad })).not.toEqual([]);
   });
 });

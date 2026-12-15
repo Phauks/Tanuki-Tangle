@@ -1,0 +1,31 @@
+/** Words on the history list and the replay viewer. */
+export default {
+  history: {
+    title: "Past games",
+    none: "No games yet. Every game you play is saved here on this device.",
+    moves: { one: "{count} move", other: "{count} moves" },
+    inProgress: "Unfinished",
+    won: "{seat} won",
+    vsComputer: "Against the computer",
+    local: "Two players",
+    watch: "Watch",
+    delete: "Delete",
+    clearAll: "Delete all",
+    confirmClearAll: "Delete every saved game? Press again to confirm.",
+  },
+  replay: {
+    title: "Replay",
+    back: "Back to history",
+    start: "Opening",
+    step: "Move {step} of {total}",
+    first: "First",
+    previous: "Back one",
+    play: "Play",
+    pause: "Pause",
+    next: "Forward one",
+    last: "Last",
+    slider: "Jump to move",
+    speed: "Speed",
+    broken: "This game was saved by an older version of the rules and can only be shown up to move {step}.",
+  },
+};

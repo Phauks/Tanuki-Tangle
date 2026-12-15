@@ -4,7 +4,10 @@ import type { CardDefinition } from "../types";
 export type CardKind = "plain" | "conditional" | "dual" | "wind-spirit" | "shuriken";
 
 export const CARD_KINDS: Record<CardKind, { name: string; description: string }> = {
-  plain: { name: "Plain moves", description: "Every square works for any piece, onto an empty square or a capture." },
+  plain: {
+    name: "Plain moves",
+    description: "Every square works for any piece, onto an empty square or a capture.",
+  },
   conditional: {
     name: "Empty or capture only",
     description: "Some squares work only onto an empty square, or only to capture.",

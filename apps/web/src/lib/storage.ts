@@ -1,5 +1,5 @@
 import { CARD_SETS } from "@game/rules";
-import type { CardId, GameRecord, ModuleId, Seat } from "@game/rules";
+import type { BoardDefinition, CardDefinition, CardId, GameRecord, ModuleId, Seat } from "@game/rules";
 
 /**
  * Settings and finished games kept in this browser's local storage.
@@ -7,9 +7,13 @@ import type { CardId, GameRecord, ModuleId, Seat } from "@game/rules";
  */
 const PREFERENCES_KEY = "game:preferences:v1";
 const HISTORY_KEY = "game:history:v1";
+const CUSTOM_CARDS_KEY = "game:custom-cards:v1";
+const CUSTOM_MAPS_KEY = "game:custom-maps:v1";
+const SOUND_KEY = "game:sound:v1";
 const HISTORY_LIMIT = 100;
 
-export type BoardChoice = "classic" | "hexitama";
+/** A preset board id, or "map:" followed by a custom map's id. */
+export type BoardChoice = string;
 export type CardMode = "random" | "chosen";
 
 export interface Preferences {
@@ -88,4 +92,34 @@ export function deleteGame(id: string): void {
     HISTORY_KEY,
     loadHistory().filter((g) => g.id !== id),
   );
+}
+
+export function loadCustomCards(): CardDefinition[] {
+  return read<CardDefinition[]>(CUSTOM_CARDS_KEY) ?? [];
+}
+
+export function saveCustomCards(cards: CardDefinition[]): void {
+  write(CUSTOM_CARDS_KEY, cards);
+}
+
+export function loadCustomMaps(): BoardDefinition[] {
+  return read<BoardDefinition[]>(CUSTOM_MAPS_KEY) ?? [];
+}
+
+export function saveCustomMaps(maps: BoardDefinition[]): void {
+  write(CUSTOM_MAPS_KEY, maps);
+}
+
+export interface SoundSettings {
+  muted: boolean;
+  music: number;
+  effects: number;
+}
+
+export function loadSoundSettings(): SoundSettings {
+  return { muted: false, music: 0.5, effects: 0.8, ...(read<Partial<SoundSettings>>(SOUND_KEY) ?? {}) };
+}
+
+export function saveSoundSettings(settings: SoundSettings): void {
+  write(SOUND_KEY, settings);
 }

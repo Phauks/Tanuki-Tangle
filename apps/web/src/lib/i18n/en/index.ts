@@ -1,0 +1,13 @@
+/**
+ * English, the complete language and the fallback for every other one.
+ * Another language copies this folder (say `ja/`), translates the strings,
+ * and adds one line to LANGUAGES in ../index.svelte.ts.
+ */
+import data from "./data";
+import game from "./game";
+import history from "./history";
+import install from "./install";
+import makers from "./makers";
+import setup from "./setup";
+
+export default { ...setup, ...data, ...game, ...makers, ...history, ...install };

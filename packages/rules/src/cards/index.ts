@@ -19,10 +19,15 @@ export const CARD_SETS: Record<Exclude<CardSetId, "custom">, CardSetInfo> = {
     description: "The official expansion of 16 new move cards.",
     cards: SENSEIS_PATH_CARDS,
   },
-  promo: { name: "Promo cards", description: "Goat and Sheep, two official promotional cards.", cards: PROMO_CARDS },
+  promo: {
+    name: "Promo cards",
+    description: "Goat and Sheep, two official promotional cards.",
+    cards: PROMO_CARDS,
+  },
   "forgotten-moves": {
     name: "Forgotten Moves",
-    description: "A fan expansion: squares limited to empty targets or captures, dual cards and Wind Spirit cards.",
+    description:
+      "A fan expansion: squares limited to empty targets or captures, dual cards and Wind Spirit cards.",
     cards: FORGOTTEN_MOVES_CARDS,
   },
   onikage: {
@@ -30,7 +35,11 @@ export const CARD_SETS: Record<Exclude<CardSetId, "custom">, CardSetInfo> = {
     description: "A fan variant's 48 cards, each with a shuriken square for the hidden Ninja.",
     cards: ONIKAGE_CARDS,
   },
-  hexitama: { name: "Hexitama", description: "A fan variant's 25 cards for the hex board.", cards: HEXITAMA_CARDS },
+  hexitama: {
+    name: "Hexitama",
+    description: "A fan variant's 25 cards for the hex board.",
+    cards: HEXITAMA_CARDS,
+  },
 };
 
 export const ALL_CARDS: Record<CardId, CardDefinition> = Object.fromEntries(
