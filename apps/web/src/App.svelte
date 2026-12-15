@@ -13,7 +13,7 @@
   import SettingsMenu from "./lib/SettingsMenu.svelte";
   import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
-  import { showSeats } from "./lib/seat-colors.svelte";
+  import { opponentColor, showSeats, type PlayerColor } from "./lib/seat-colors.svelte";
   import { sound } from "./lib/sound";
   import {
     loadCustomCards,
@@ -35,7 +35,7 @@
   let prefs = $state(loadPreferences());
   let customCards = $state<CardDefinition[]>(loadCustomCards());
   let maps = $state<BoardDefinition[]>(loadCustomMaps());
-  let match = $state<{ config: MatchConfig; key: number } | null>(null);
+  let match = $state<{ config: MatchConfig; key: number; opponentColor: PlayerColor } | null>(null);
   let watching = $state<SavedGame | null>(null);
   let levels = $state<SoundSettings>(loadSoundSettings());
 
@@ -110,7 +110,9 @@
 
   async function start(config: MatchConfig) {
     if (prefs.opponent !== "online") {
-      match = { config, key: Date.now() };
+      // The computer's colour is its own (random unless set); a second player's is theirs. Never the player's.
+      const wanted = prefs.opponent === "computer" ? prefs.computerColor : prefs.guestColor;
+      match = { config, key: Date.now(), opponentColor: opponentColor(wanted as PlayerColor | "random") };
       return;
     }
     creating = true;
@@ -180,6 +182,7 @@
           opponent={prefs.opponent === "computer" ? "computer" : "local"}
           computerSeat={prefs.computerSeat}
           level={prefs.level}
+          opponentColor={match.opponentColor}
           onexit={() => (match = null)}
         />
       {/key}

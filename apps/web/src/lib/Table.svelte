@@ -21,7 +21,7 @@
   import { captureCards, playCards } from "./scene/card-flip";
   import SceneBoard from "./scene/SceneBoard.svelte";
   import { motionAllowed, sceneSettings } from "./scene/settings.svelte";
-  import { showSeats } from "./seat-colors.svelte";
+  import { showSeats, type PlayerColor } from "./seat-colors.svelte";
   import { seatName } from "./words";
 
   // Log lines arrive in order; newest at the bottom, scrolled into view.
@@ -56,6 +56,8 @@
     aside?: Snippet;
     /** The seat drawn at the bottom of the screen: the player's own side. */
     bottomSeat?: Seat;
+    /** The colour of the player across the table (never the player's own). */
+    opponentColor?: PlayerColor;
     /** A Chat tab's content (online games); no Chat tab without it. */
     chat?: Snippet;
     /** Chat lines not seen yet, counted on the Chat tab. */
@@ -64,10 +66,10 @@
     onchatshown?: (shown: boolean) => void;
   }
 
-  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside, bottomSeat = "red", chat, chatUnread = 0, onchatshown }: Props = $props();
+  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside, bottomSeat = "red", opponentColor, chat, chatUnread = 0, onchatshown }: Props = $props();
   const topSeat = $derived<Seat>(bottomSeat === "red" ? "blue" : "red");
   // Each player's picked colour: "mine" at the bottom, "theirs" across the table.
-  $effect.pre(() => showSeats(bottomSeat));
+  $effect.pre(() => showSeats(bottomSeat, opponentColor));
 
   /*
    * Looking back: every state the table has shown is kept with how many log

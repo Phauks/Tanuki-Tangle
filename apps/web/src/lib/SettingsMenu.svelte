@@ -7,7 +7,7 @@
   import type { SoundSettings } from "./storage";
   import { MAX_NAME_LENGTH } from "@game/protocol";
   import { clearPicture, profile, setPictureFromFile } from "./profile.svelte";
-  import { PLAYER_COLORS, pickColor, playerColors } from "./seat-colors.svelte";
+  import { PLAYER_COLORS, pickMyColor, playerColors } from "./seat-colors.svelte";
 
   interface Props {
     levels: SoundSettings;
@@ -88,27 +88,23 @@
           <button type="button" class="quiet small-button" onclick={clearPicture}>{t("settings.pictureRemove")}</button>
         {/if}
         {#if pictureProblem}<span class="hint problem">{pictureProblem}</span>{/if}
-        {#each [["mine", "settings.yourColor"], ["theirs", "settings.theirColor"]] as const as [who, label] (who)}
-          <div class="colors" role="radiogroup" aria-label={t(label)}>
-            <span class="color-label">{t(label)}</span>
-            <span class="swatches">
-              {#each PLAYER_COLORS as color (color)}
-                {@const taken = playerColors[who === "mine" ? "theirs" : "mine"] === color}
-                <button
-                  type="button"
-                  role="radio"
-                  class="swatch"
-                  class:taken
-                  style:--swatch="var(--seat-{color})"
-                  aria-checked={playerColors[who] === color}
-                  aria-label={t(`colors.${color}`) + (taken ? " " + t("settings.colorSwap") : "")}
-                  title={t(`colors.${color}`) + (taken ? " " + t("settings.colorSwap") : "")}
-                  onclick={() => pickColor(who, color)}
-                ></button>
-              {/each}
-            </span>
-          </div>
-        {/each}
+        <div class="colors" role="radiogroup" aria-label={t("settings.yourColor")}>
+          <span class="color-label">{t("settings.yourColor")}</span>
+          <span class="swatches">
+            {#each PLAYER_COLORS as color (color)}
+              <button
+                type="button"
+                role="radio"
+                class="swatch"
+                style:--swatch="var(--seat-{color})"
+                aria-checked={playerColors.mine === color}
+                aria-label={t(`colors.${color}`)}
+                title={t(`colors.${color}`)}
+                onclick={() => pickMyColor(color)}
+              ></button>
+            {/each}
+          </span>
+        </div>
       </div>
       {#if session.concede}
         <div class="section">
@@ -324,11 +320,7 @@
     border-radius: 50%;
     background: var(--swatch);
   }
-  .swatch.taken {
-    opacity: 0.45;
-  }
   .swatch[aria-checked="true"] {
-    opacity: 1;
     box-shadow: 0 0 0 var(--keyline) var(--paper-light), 0 0 0 calc(2 * var(--keyline)) var(--ink);
   }
   .visually-hidden {

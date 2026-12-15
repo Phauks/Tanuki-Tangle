@@ -12,6 +12,9 @@ export default {
     buildDetails: "Built from commit {commit} on branch {branch}, {time}",
   },
   setup: {
+    computerColor: "The computer's color",
+    colorRandom: "Random (never yours)",
+    guestColor: "Second player's color",
     board: "Board",
     yourMaps: "Your maps",
     cards: "Cards",
@@ -59,8 +62,7 @@ export default {
     pictureRemove: "Remove picture",
     pictureFailed: "That picture couldn't be used. Try another image.",
     yourColor: "Your color",
-    theirColor: "Opponent's color",
-    colorSwap: "(swaps with the other player)",
+
     concede: "Concede this game",
     concedeConfirm: "Press again to concede",
     soundOn: "Sound on",

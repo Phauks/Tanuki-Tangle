@@ -3,8 +3,10 @@ import type { Seat } from "@game/rules";
 /**
  * Player colours. The engine's seats are always "red" and "blue"; what the
  * screen shows is each player's picked colour. "Mine" is the player at the
- * bottom of the screen, "theirs" the one across the table. Two players can't
- * share a colour: picking the other's colour swaps them.
+ * bottom of the screen and is picked in Settings. The opponent's colour is
+ * theirs to pick: the computer's in the game setup (random by default), a
+ * second player's on this device in the game setup, an online opponent's on
+ * their own screen. Two players never share a colour.
  *
  * The colours themselves are design tokens in app.css (--seat-<id>); this
  * points --red and --blue at the picked ones, so every style follows.
@@ -16,6 +18,7 @@ const KEY = "game:colors:v1";
 
 interface Picks {
   mine: PlayerColor;
+  /** The colour shown for the player across the table in the current game. */
   theirs: PlayerColor;
 }
 
@@ -34,6 +37,24 @@ function load(): Picks {
   return { mine: "red", theirs: "blue" };
 }
 
+/** The first colour that isn't `taken`, keeping red and blue as the usual pair. */
+function firstOther(taken: PlayerColor): PlayerColor {
+  return taken === "blue" ? "red" : "blue";
+}
+
+/** A colour for the opponent: the one they asked for unless it is mine, else random or the usual other one. */
+export function opponentColor(
+  wanted: PlayerColor | "random" | null | undefined,
+  mine: PlayerColor = playerColors.mine,
+): PlayerColor {
+  if (isColor(wanted) && wanted !== mine) return wanted;
+  if (wanted === "random") {
+    const free = PLAYER_COLORS.filter((c) => c !== mine);
+    return free[Math.floor(Math.random() * free.length)] ?? firstOther(mine);
+  }
+  return firstOther(mine);
+}
+
 export const playerColors = $state<Picks>(load());
 
 /** The colour each seat is shown in right now. */
@@ -47,7 +68,7 @@ let bottom: Seat = "red";
 
 function save(): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ mine: playerColors.mine, theirs: playerColors.theirs }));
+    localStorage.setItem(KEY, JSON.stringify({ mine: playerColors.mine }));
   } catch {
     // Storage blocked: the pick lasts until the page closes.
   }
@@ -65,17 +86,17 @@ function apply(): void {
   }
 }
 
-/** Show `seat` in "my" colour and the other seat in "theirs". */
-export function showSeats(bottomSeat: Seat): void {
+/** Show `bottomSeat` in my colour and the other seat in the opponent's (never the same as mine). */
+export function showSeats(bottomSeat: Seat, theirs?: PlayerColor): void {
   bottom = bottomSeat;
+  playerColors.theirs = theirs && theirs !== playerColors.mine ? theirs : firstOther(playerColors.mine);
   apply();
 }
 
-/** Pick a colour for one player; taking the other player's colour swaps the two. */
-export function pickColor(who: keyof Picks, color: PlayerColor): void {
-  const other: keyof Picks = who === "mine" ? "theirs" : "mine";
-  if (playerColors[other] === color) playerColors[other] = playerColors[who];
-  playerColors[who] = color;
+/** Pick my colour, in Settings. */
+export function pickMyColor(color: PlayerColor): void {
+  playerColors.mine = color;
+  if (playerColors.theirs === color) playerColors.theirs = firstOther(color);
   save();
   apply();
 }

@@ -8,6 +8,7 @@
   import { LEVEL_ORDER } from "@game/opponent";
   import { buildConfig, resolveChoice } from "./match";
   import type { Preferences } from "./storage";
+  import { PLAYER_COLORS, opponentColor, playerColors, type PlayerColor } from "./seat-colors.svelte";
 
   interface Props {
     prefs: Preferences;
@@ -118,8 +119,34 @@
             </select>
           </label>
           <span class="hint flush">{t(`opponent.hints.${prefs.level}`)}</span>
+          <label class="field">
+            {t("setup.computerColor")}
+            <select bind:value={prefs.computerColor}>
+              <option value="random">{t("setup.colorRandom")}</option>
+              {#each PLAYER_COLORS.filter((c) => c !== playerColors.mine) as color (color)}
+                <option value={color}>{t(`colors.${color}`)}</option>
+              {/each}
+            </select>
+          </label>
         {:else}
           <span class="hint flush">{t("setup.twoPlayersHint")}</span>
+          <div class="field" role="radiogroup" aria-label={t("setup.guestColor")}>
+            {t("setup.guestColor")}
+            <span class="swatches">
+              {#each PLAYER_COLORS.filter((c) => c !== playerColors.mine) as color (color)}
+                <button
+                  type="button"
+                  role="radio"
+                  class="swatch"
+                  style:--swatch="var(--seat-{color})"
+                  aria-checked={opponentColor(prefs.guestColor as PlayerColor) === color}
+                  aria-label={t(`colors.${color}`)}
+                  title={t(`colors.${color}`)}
+                  onclick={() => (prefs.guestColor = color)}
+                ></button>
+              {/each}
+            </span>
+          </div>
         {/if}
       </fieldset>
     </Tabs.Content>
@@ -132,6 +159,22 @@
 </section>
 
 <style>
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .swatch {
+    width: calc(0.7 * var(--tap-size));
+    height: calc(0.7 * var(--tap-size));
+    padding: 0;
+    border: var(--keyline) solid var(--ink);
+    border-radius: 50%;
+    background: var(--swatch);
+  }
+  .swatch[aria-checked="true"] {
+    box-shadow: 0 0 0 var(--keyline) var(--paper-light), 0 0 0 calc(2 * var(--keyline)) var(--ink);
+  }
   .setup {
     display: grid;
     gap: var(--space-3);
