@@ -1,0 +1,21 @@
+{
+  "name": "@game/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "configure": "node ../../scripts/write-wrangler-config.mjs && wrangler types",
+    "dev": "npm run configure && wrangler dev",
+    "test": "npm run configure && vp test",
+    "typecheck": "npm run configure && tsc -p tsconfig.json",
+    "deploy": "npm run configure && wrangler deploy"
+  },
+  "dependencies": {
+    "@game/config": "*",
+    "@game/protocol": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "wrangler": "^4.173.1"
+  }
+}

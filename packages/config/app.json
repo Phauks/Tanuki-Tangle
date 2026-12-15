@@ -1,0 +1,6 @@
+{
+  "displayName": "Tanuki Tangle",
+  "shortDescription": "A storybook board game of shifting moves.",
+  "workerName": "tanuki-tangle",
+  "hostname": "tanukitangle.trevorgoldsmith.dev"
+}

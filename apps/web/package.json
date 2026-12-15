@@ -11,6 +11,7 @@
     "typecheck": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@game/config": "*",
     "@game/rules": "*"
   },
   "devDependencies": {
