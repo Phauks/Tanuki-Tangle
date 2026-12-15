@@ -9,7 +9,11 @@ export function cellId(x: number, y: number): CellId {
  * each with a Master in the middle of the back row and Students filling the rest.
  * Width must be odd so the Master has a middle square.
  */
-export function rectangleBoard(width: number, height: number, id = `square-${width}x${height}`): BoardDefinition {
+export function rectangleBoard(
+  width: number,
+  height: number,
+  id = `square-${width}x${height}`,
+): BoardDefinition {
   if (width % 2 === 0) throw new Error("Board width must be odd so the Master starts in the middle.");
   const cells: BoardCell[] = [];
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) cells.push({ id: cellId(x, y), x, y });
@@ -75,7 +79,13 @@ export const BOARD_PRESETS: Record<string, () => BoardDefinition> = {
  * Red reads offsets as printed; Blue sits opposite, so both axes flip.
  * Returns null when the target is not on the board.
  */
-export function stepFrom(board: BoardDefinition, from: CellId, offset: [number, number], seat: Seat, index: Map<CellId, BoardCell>): CellId | null {
+export function stepFrom(
+  board: BoardDefinition,
+  from: CellId,
+  offset: [number, number],
+  seat: Seat,
+  index: Map<CellId, BoardCell>,
+): CellId | null {
   const cell = index.get(from);
   if (!cell) return null;
   const sign = seat === "red" ? 1 : -1;

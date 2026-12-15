@@ -13,29 +13,73 @@ import type { CardDefinition } from "../types";
  * Offsets are [right, forward].
  */
 const any = (x: number, y: number) => ({ offset: [x, y] as [number, number] });
-const moveOnly = (x: number, y: number) => ({ offset: [x, y] as [number, number], when: "move-only" as const });
-const captureOnly = (x: number, y: number) => ({ offset: [x, y] as [number, number], when: "capture-only" as const });
+const moveOnly = (x: number, y: number) => ({
+  offset: [x, y] as [number, number],
+  when: "move-only" as const,
+});
+const captureOnly = (x: number, y: number) => ({
+  offset: [x, y] as [number, number],
+  when: "capture-only" as const,
+});
 const student = <T extends object>(m: T) => ({ ...m, piece: "student" as const });
 const master = <T extends object>(m: T) => ({ ...m, piece: "master" as const });
 
 export const FORGOTTEN_MOVES_CARDS: CardDefinition[] = [
-  { id: "forgotten-moves/stork", name: "Stork", set: "forgotten-moves", topology: "square", moves: [any(-1, 1), any(3, 0), any(0, -1)] },
-  { id: "forgotten-moves/flamingo", name: "Flamingo", set: "forgotten-moves", topology: "square", moves: [any(1, 1), any(-3, 0), any(0, -1)] },
-  { id: "forgotten-moves/peacock", name: "Peacock", set: "forgotten-moves", topology: "square", moves: [any(-2, 1), any(-2, 0), any(-1, -1)] },
-  { id: "forgotten-moves/pheasant", name: "Pheasant", set: "forgotten-moves", topology: "square", moves: [any(2, 1), any(2, 0), any(1, -1)] },
+  {
+    id: "forgotten-moves/stork",
+    name: "Stork",
+    set: "forgotten-moves",
+    topology: "square",
+    moves: [any(-1, 1), any(3, 0), any(0, -1)],
+  },
+  {
+    id: "forgotten-moves/flamingo",
+    name: "Flamingo",
+    set: "forgotten-moves",
+    topology: "square",
+    moves: [any(1, 1), any(-3, 0), any(0, -1)],
+  },
+  {
+    id: "forgotten-moves/peacock",
+    name: "Peacock",
+    set: "forgotten-moves",
+    topology: "square",
+    moves: [any(-2, 1), any(-2, 0), any(-1, -1)],
+  },
+  {
+    id: "forgotten-moves/pheasant",
+    name: "Pheasant",
+    set: "forgotten-moves",
+    topology: "square",
+    moves: [any(2, 1), any(2, 0), any(1, -1)],
+  },
   {
     id: "forgotten-moves/wolf",
     name: "Wolf",
     set: "forgotten-moves",
     topology: "square",
-    moves: [moveOnly(-1, 1), captureOnly(1, 1), moveOnly(-1, 0), captureOnly(1, 0), moveOnly(-1, -1), captureOnly(1, -1)],
+    moves: [
+      moveOnly(-1, 1),
+      captureOnly(1, 1),
+      moveOnly(-1, 0),
+      captureOnly(1, 0),
+      moveOnly(-1, -1),
+      captureOnly(1, -1),
+    ],
   },
   {
     id: "forgotten-moves/deer",
     name: "Deer",
     set: "forgotten-moves",
     topology: "square",
-    moves: [captureOnly(-1, 1), moveOnly(1, 1), captureOnly(-1, 0), moveOnly(1, 0), captureOnly(-1, -1), moveOnly(1, -1)],
+    moves: [
+      captureOnly(-1, 1),
+      moveOnly(1, 1),
+      captureOnly(-1, 0),
+      moveOnly(1, 0),
+      captureOnly(-1, -1),
+      moveOnly(1, -1),
+    ],
   },
   {
     id: "forgotten-moves/crocodile",

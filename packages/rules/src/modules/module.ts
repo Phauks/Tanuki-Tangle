@@ -21,11 +21,21 @@ export interface RuleModule {
    * Applies a setup action. Returns a reason when it is refused, null when it
    * was applied, or undefined when the action belongs to another module.
    */
-  applySetupAction?(state: GameState, seat: Seat, action: Action, events: GameEvent[]): string | null | undefined;
+  applySetupAction?(
+    state: GameState,
+    seat: Seat,
+    action: Action,
+    events: GameEvent[],
+  ): string | null | undefined;
   /** Extra moves this module allows on a turn (OniKage's shuriken move). */
   extraMoves?(state: GameState, seat: Seat, helpers: MoveHelpers): Action[];
   /** Runs after a move action is applied, before the card exchange. */
-  afterMove?(state: GameState, seat: Seat, action: Extract<Action, { type: "move" }>, events: GameEvent[]): void;
+  afterMove?(
+    state: GameState,
+    seat: Seat,
+    action: Extract<Action, { type: "move" }>,
+    events: GameEvent[],
+  ): void;
   /** Runs when a piece is captured. */
   onCapture?(state: GameState, piece: Piece, events: GameEvent[]): void;
   /** Cards a seat may take instead of the waiting card (Knowledge). */

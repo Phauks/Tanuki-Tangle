@@ -12,7 +12,8 @@ import type { RuleModule } from "./module";
 export const onikageModule: RuleModule = {
   id: "onikage",
   name: "OniKage",
-  description: "Each player hides a Ninja among their Students. It alone may use a card's shuriken square, once.",
+  description:
+    "Each player hides a Ninja among their Students. It alone may use a card's shuriken square, once.",
   setup(state) {
     state.modules.onikage = {
       ninja: { red: null, blue: null },

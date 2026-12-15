@@ -9,7 +9,8 @@ import type { RuleModule } from "./module";
 export const knowledgeModule: RuleModule = {
   id: "knowledge",
   name: "Knowledge",
-  description: "Lose a Student, draw a reserve card. Later you may take a reserve card instead of the waiting card.",
+  description:
+    "Lose a Student, draw a reserve card. Later you may take a reserve card instead of the waiting card.",
   setup(state) {
     state.modules.knowledge = { reserve: { red: [], blue: [] } };
   },

@@ -4,7 +4,14 @@ One pure function runs the game, in the browser and on the match server alike.
 The state is plain JSON, so it can be stored, sent over a socket and replayed.
 
 ```ts
-import { applyAction, createInitialState, defaultMatchConfig, getStatus, legalActions, viewFor } from "@game/rules";
+import {
+  applyAction,
+  createInitialState,
+  defaultMatchConfig,
+  getStatus,
+  legalActions,
+  viewFor,
+} from "@game/rules";
 
 const state = createInitialState(defaultMatchConfig, seed); // the coin flip for the first player comes from the seed
 const result = applyAction(state, "red", { type: "move", card: "base/tiger", from: "2,0", to: "2,2" });
@@ -28,23 +35,23 @@ if (result.ok) {
 - **Cards are data.** Each card square can be limited to empty targets or captures, and to the Master or Students. Wind Spirit cards add a second grid for the Spirit; OniKage cards add a shuriken square.
 - **Variants are rule modules** with hooks for setup, extra moves, captures, the card exchange and hiding secrets (`src/modules`).
 
-| Module | What it does |
-| --- | --- |
-| `knowledge` | Lose a Student, draw a face-up reserve card; later take a reserve card instead of the waiting card. |
-| `onikage` | Each player secretly picks a Student as a Ninja; it alone may use a card's shuriken square, once, revealing itself. OniKage cards only. |
-| `draft` | Five cards face up; the second player picks first, alternating; the last card waits beside the board. |
+| Module        | What it does                                                                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `knowledge`   | Lose a Student, draw a face-up reserve card; later take a reserve card instead of the waiting card.                                                               |
+| `onikage`     | Each player secretly picks a Student as a Ninja; it alone may use a card's shuriken square, once, revealing itself. OniKage cards only.                           |
+| `draft`       | Five cards face up; the second player picks first, alternating; the last card waits beside the board.                                                             |
 | `wind-spirit` | A neutral Spirit in the center. Either player may move it instead of a piece. It never lands on a Master, swaps with Students, blocks squares and cannot capture. |
 
 ## Card sets and where the data came from
 
-| Set | Cards | Source |
-| --- | --- | --- |
-| Base game | 16 | Onitama rulebook (Arcane Wonders, 2015); grids read from the OniKage card sheet |
-| Sensei's Path | 16 | OniKage card sheet, checked against the card-similarity chart by chripan |
-| Promo (Goat, Sheep) | 2 | Card-similarity chart by chripan |
-| Hexitama | 25 | Hexitama.pdf card sheet, read by sampling each shaded hex |
-| Forgotten Moves | 14 | Forgotten Moves rulebook (fan expansion) |
-| OniKage | 48 | OniKage_Variant_-_1.1.pdf (HmmNess), read by sampling each colored square |
+| Set                 | Cards | Source                                                                          |
+| ------------------- | ----- | ------------------------------------------------------------------------------- |
+| Base game           | 16    | Onitama rulebook (Arcane Wonders, 2015); grids read from the OniKage card sheet |
+| Sensei's Path       | 16    | OniKage card sheet, checked against the card-similarity chart by chripan        |
+| Promo (Goat, Sheep) | 2     | Card-similarity chart by chripan                                                |
+| Hexitama            | 25    | Hexitama.pdf card sheet, read by sampling each shaded hex                       |
+| Forgotten Moves     | 14    | Forgotten Moves rulebook (fan expansion)                                        |
+| OniKage             | 48    | OniKage_Variant_-_1.1.pdf (HmmNess), read by sampling each colored square       |
 
 Notes on reading the cards:
 

@@ -78,13 +78,7 @@ export interface CardDefinition {
   requires?: ModuleId[];
 }
 
-export type CardSetId =
-  | "base"
-  | "senseis-path"
-  | "promo"
-  | "hexitama"
-  | "forgotten-moves"
-  | "onikage";
+export type CardSetId = "base" | "senseis-path" | "promo" | "hexitama" | "forgotten-moves" | "onikage";
 
 export type ModuleId = "knowledge" | "onikage" | "draft" | "wind-spirit";
 

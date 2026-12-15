@@ -14,7 +14,10 @@ import {
 import type { Action, GameState, MatchConfig, Piece, Seat } from "../src";
 
 const classic = (cards: string[], extra: Partial<MatchConfig> = {}): GameState =>
-  createInitialState({ board: "classic", cardSets: [], cards, modules: [], firstPlayer: "red", ...extra }, "test");
+  createInitialState(
+    { board: "classic", cardSets: [], cards, modules: [], firstPlayer: "red", ...extra },
+    "test",
+  );
 
 /** Replace the pieces on the board, keeping everything else. */
 function place(state: GameState, pieces: Array<[string, Seat | null, Piece["role"], string]>): GameState {
@@ -58,7 +61,11 @@ describe("card data", () => {
         .join(" ");
     for (const card of CARD_SETS.onikage.cards) {
       expect(card.shuriken).toBeDefined();
-      const twin = [...CARD_SETS.base.cards, ...CARD_SETS["senseis-path"].cards, ...CARD_SETS.promo.cards].find((c) => c.name === card.name);
+      const twin = [
+        ...CARD_SETS.base.cards,
+        ...CARD_SETS["senseis-path"].cards,
+        ...CARD_SETS.promo.cards,
+      ].find((c) => c.name === card.name);
       if (twin) expect(key(card)).toBe(key(twin));
     }
   });
@@ -77,8 +84,12 @@ describe("setup", () => {
   });
 
   it("flips a fair coin from the seed: same seed, same result; both sides win sometimes", () => {
-    expect(createInitialState(defaultMatchConfig, "abc").firstPlayer).toBe(createInitialState(defaultMatchConfig, "abc").firstPlayer);
-    const winners = new Set(Array.from({ length: 40 }, (_, i) => createInitialState(defaultMatchConfig, `s${i}`).firstPlayer));
+    expect(createInitialState(defaultMatchConfig, "abc").firstPlayer).toBe(
+      createInitialState(defaultMatchConfig, "abc").firstPlayer,
+    );
+    const winners = new Set(
+      Array.from({ length: 40 }, (_, i) => createInitialState(defaultMatchConfig, `s${i}`).firstPlayer),
+    );
     expect(winners).toEqual(new Set(["red", "blue"]));
   });
 
@@ -116,7 +127,9 @@ describe("base rules", () => {
 
   it("refuses moves out of turn, onto your own piece, or with a card you do not hold", () => {
     const s = classic(cards);
-    expect(applyAction(s, "blue", { type: "move", card: "base/monkey", from: "1,4", to: "0,3" }).ok).toBe(false);
+    expect(applyAction(s, "blue", { type: "move", card: "base/monkey", from: "1,4", to: "0,3" }).ok).toBe(
+      false,
+    );
     expect(applyAction(s, "red", { type: "move", card: "base/crab", from: "0,0", to: "2,0" }).ok).toBe(false);
     expect(applyAction(s, "red", { type: "move", card: "base/ox", from: "0,0", to: "0,1" }).ok).toBe(false);
     expect(applyAction(s, "red", { type: "fly" } as unknown as Action).ok).toBe(false);
@@ -152,7 +165,16 @@ describe("base rules", () => {
   it("passes, still swapping a card, only when no move exists", () => {
     // A one-column board where Monkey and Dragon (all sideways moves) have nowhere to go.
     const board = rectangleBoard(1, 3, "column");
-    let s = createInitialState({ board, cardSets: [], cards: ["base/monkey", "base/dragon", "base/tiger", "base/ox", "base/boar"], modules: [], firstPlayer: "red" }, "p");
+    let s = createInitialState(
+      {
+        board,
+        cardSets: [],
+        cards: ["base/monkey", "base/dragon", "base/tiger", "base/ox", "base/boar"],
+        modules: [],
+        firstPlayer: "red",
+      },
+      "p",
+    );
     expect(legalActions(s, "red")).toEqual([
       { type: "pass", card: "base/monkey" },
       { type: "pass", card: "base/dragon" },
@@ -175,7 +197,9 @@ describe("Forgotten Moves", () => {
       ["blue-student-2", "blue", "student", "1,2"],
       ["blue-master", "blue", "master", "4,4"],
     ]);
-    const wolf = legalActions(s, "red").filter((a) => a.type === "move" && a.card === "forgotten-moves/wolf" && a.from === "2,2");
+    const wolf = legalActions(s, "red").filter(
+      (a) => a.type === "move" && a.card === "forgotten-moves/wolf" && a.from === "2,2",
+    );
     const targets = wolf.map((a) => (a.type === "move" ? a.to : "")).sort();
     // Right column is capture-only (only 3,2 holds an enemy); left column is move-only (1,2 is taken).
     expect(targets).toEqual(["1,1", "1,3", "3,2"]);
@@ -187,8 +211,14 @@ describe("Forgotten Moves", () => {
       ["red-student-1", "red", "student", "2,3"],
       ["blue-master", "blue", "master", "4,4"],
     ]);
-    const koala = legalActions(s, "red").filter((a) => a.type === "move" && a.card === "forgotten-moves/koala");
-    const from = (cell: string) => koala.filter((a) => a.type === "move" && a.from === cell).map((a) => (a.type === "move" ? a.to : "")).sort();
+    const koala = legalActions(s, "red").filter(
+      (a) => a.type === "move" && a.card === "forgotten-moves/koala",
+    );
+    const from = (cell: string) =>
+      koala
+        .filter((a) => a.type === "move" && a.from === cell)
+        .map((a) => (a.type === "move" ? a.to : ""))
+        .sort();
     expect(from("2,1")).toEqual(["1,2", "3,2"]);
     expect(from("2,3")).toEqual(["0,2", "1,2", "3,2", "4,2"]);
   });
@@ -197,7 +227,13 @@ describe("Forgotten Moves", () => {
 describe("Knowledge", () => {
   it("draws a reserve card when a Student is lost and lets that player take it later", () => {
     let s = createInitialState(
-      { board: "classic", cardSets: [], cards: ["base/tiger", "base/crab", "base/monkey", "base/ox", "base/boar", "base/frog", "base/eel"], modules: ["knowledge"], firstPlayer: "red" },
+      {
+        board: "classic",
+        cardSets: [],
+        cards: ["base/tiger", "base/crab", "base/monkey", "base/ox", "base/boar", "base/frog", "base/eel"],
+        modules: ["knowledge"],
+        firstPlayer: "red",
+      },
       "k",
     );
     s = place(s, [
@@ -229,7 +265,9 @@ describe("OniKage", () => {
   it("waits for both secret Ninja choices and hides them from the other side", () => {
     let s = createInitialState(config, "o");
     expect(s.status).toEqual({ kind: "setup", waitingFor: ["red", "blue"] });
-    expect(applyAction(s, "red", { type: "move", card: "onikage/tiger", from: "2,0", to: "2,2" }).ok).toBe(false);
+    expect(applyAction(s, "red", { type: "move", card: "onikage/tiger", from: "2,0", to: "2,2" }).ok).toBe(
+      false,
+    );
     s = mustApply(s, "red", { type: "choose-ninja", piece: "red-student-2" });
     expect(applyAction(s, "red", { type: "choose-ninja", piece: "red-student-1" }).ok).toBe(false);
     expect(applyAction(s, "blue", { type: "choose-ninja", piece: "red-student-1" }).ok).toBe(false);
@@ -245,7 +283,10 @@ describe("OniKage", () => {
     s = mustApply(s, "blue", { type: "choose-ninja", piece: "blue-student-1" });
     // Red holds Tiger (shuriken one forward-left) and Boar (shuriken two forward). Ninja is on 1,0.
     const reveals = legalActions(s, "red").filter((a) => a.type === "move" && a.reveal);
-    expect(reveals.map((a) => (a.type === "move" ? `${a.card} ${a.from}>${a.to}` : ""))).toEqual(["onikage/tiger 1,0>0,1", "onikage/boar 1,0>1,2"]);
+    expect(reveals.map((a) => (a.type === "move" ? `${a.card} ${a.from}>${a.to}` : ""))).toEqual([
+      "onikage/tiger 1,0>0,1",
+      "onikage/boar 1,0>1,2",
+    ]);
     s = mustApply(s, "red", { type: "move", card: "onikage/boar", from: "1,0", to: "1,2", reveal: true });
     expect(s.lastEvents).toContainEqual({ type: "ninja-revealed", seat: "red", piece: "red-student-2" });
     expect(viewFor(s, "blue").modules.onikage?.ninja.red).toBe("red-student-2");
@@ -256,13 +297,21 @@ describe("OniKage", () => {
 
 describe("Draft", () => {
   it("lets the second player pick first and leaves the last card waiting", () => {
-    let s = createInitialState({ board: "classic", cardSets: ["base"], modules: ["draft"], firstPlayer: "red" }, "d");
+    let s = createInitialState(
+      { board: "classic", cardSets: ["base"], modules: ["draft"], firstPlayer: "red" },
+      "d",
+    );
     expect(s.status).toEqual({ kind: "setup", waitingFor: ["blue"] });
     const pool = s.modules.draft?.pool ?? [];
     expect(pool).toHaveLength(5);
     const order: Seat[] = ["blue", "red", "blue", "red"];
     for (const seat of order) {
-      expect(applyAction(s, seat === "red" ? "blue" : "red", { type: "draft-pick", card: s.modules.draft?.pool[0] as string }).ok).toBe(false);
+      expect(
+        applyAction(s, seat === "red" ? "blue" : "red", {
+          type: "draft-pick",
+          card: s.modules.draft?.pool[0] as string,
+        }).ok,
+      ).toBe(false);
       s = mustApply(s, seat, { type: "draft-pick", card: s.modules.draft?.pool[0] as string });
     }
     expect(s.hands.blue).toEqual([pool[0], pool[2]]);
@@ -292,7 +341,9 @@ describe("Wind Spirit", () => {
   it("never lands on a Master and swaps places with a Student", () => {
     const s = createInitialState(config, "w");
     // Tiger moves the Spirit forward 2 onto Blue's Master square: not allowed. Back 1 is empty.
-    const spiritMoves = legalActions(s, "red").filter((a) => a.type === "move" && a.from === "2,2" && a.card === "base/tiger");
+    const spiritMoves = legalActions(s, "red").filter(
+      (a) => a.type === "move" && a.from === "2,2" && a.card === "base/tiger",
+    );
     expect(spiritMoves.map((a) => (a.type === "move" ? a.to : ""))).toEqual(["2,1"]);
     const placed = place(s, [
       ["red-master", "red", "master", "0,0"],
@@ -308,9 +359,13 @@ describe("Wind Spirit", () => {
 
   it("moves your piece and then the Spirit with a Wind Spirit card", () => {
     const s = createInitialState(config, "w");
-    const whale = legalActions(s, "red").filter((a) => a.type === "move" && a.card === "forgotten-moves/whale");
+    const whale = legalActions(s, "red").filter(
+      (a) => a.type === "move" && a.card === "forgotten-moves/whale",
+    );
     expect(whale.every((a) => a.type === "move" && a.spiritTo !== undefined)).toBe(true);
-    const pick = whale.find((a) => a.type === "move" && a.from === "0,0" && a.to === "0,1" && a.spiritTo === "1,3") as Action;
+    const pick = whale.find(
+      (a) => a.type === "move" && a.from === "0,0" && a.to === "0,1" && a.spiritTo === "1,3",
+    ) as Action;
     expect(pick).toBeDefined();
     const after = mustApply(s, "red", pick);
     expect(after.pieces.find((p) => p.id === "spirit")?.cell).toBe("1,3");

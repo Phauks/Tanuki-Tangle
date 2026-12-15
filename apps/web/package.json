@@ -2,13 +2,13 @@
   "name": "@game/web",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "description": "Browser client. For now a placeholder renderer for local play; art and animation come later.",
+  "type": "module",
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "check": "svelte-check --tsconfig ./tsconfig.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
     "@game/rules": "*"

@@ -1,7 +1,10 @@
 node_modules/
 dist/
 .wrangler/
-.DS_Store
+.dev.vars*
+!.dev.vars.example
 *.log
-.env
-.dev.vars
+.DS_Store
+# Generated from packages/config/app.json by scripts/write-wrangler-config.mjs
+apps/server/wrangler.jsonc
+apps/server/worker-configuration.d.ts

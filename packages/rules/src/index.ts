@@ -18,7 +18,15 @@ export {
   validateConfig,
   viewFor,
 } from "./engine";
-export { BOARD_PRESETS, boardIndex, cellId, hexitamaBoard, rectangleBoard, stepFrom, validateBoard } from "./boards";
+export {
+  BOARD_PRESETS,
+  boardIndex,
+  cellId,
+  hexitamaBoard,
+  rectangleBoard,
+  stepFrom,
+  validateBoard,
+} from "./boards";
 export { ALL_CARDS, CARD_SETS } from "./cards";
 export { MODULE_ORDER, RULE_MODULES } from "./modules";
 export type { RuleModule } from "./modules";

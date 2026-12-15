@@ -14,7 +14,8 @@ export function chooseBotAction(state: GameState, seat: Seat, roll: number): Act
     const result = applyAction(state, seat, action);
     if (!result.ok) return { action, score: -1000 };
     const after = result.state;
-    if (after.status.kind === "finished") return { action, score: after.status.winner === seat ? 1000 : -1000 };
+    if (after.status.kind === "finished")
+      return { action, score: after.status.winner === seat ? 1000 : -1000 };
     let score = 0;
     if (result.events.some((e) => e.type === "piece-captured")) score += 10;
     if (after.status.kind === "playing") {

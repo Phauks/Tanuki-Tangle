@@ -75,7 +75,10 @@ export function validateConfig(config: MatchConfig): string[] {
   }
 }
 
-function pickCards(config: MatchConfig, board: BoardDefinition): { fixed: CardDefinition[]; pool: CardDefinition[] } {
+function pickCards(
+  config: MatchConfig,
+  board: BoardDefinition,
+): { fixed: CardDefinition[]; pool: CardDefinition[] } {
   const modules = new Set(config.modules ?? []);
   for (const m of modules) if (!(m in RULE_MODULES)) throw new Error(`Unknown rule module "${m}".`);
   const usable = (c: CardDefinition) =>
@@ -86,7 +89,8 @@ function pickCards(config: MatchConfig, board: BoardDefinition): { fixed: CardDe
     const fixed = config.cards.map((id) => {
       const card = ALL_CARDS[id];
       if (!card) throw new Error(`Unknown card "${id}".`);
-      if (!usable(card)) throw new Error(`Card "${card.name}" cannot be used with this board or these rules.`);
+      if (!usable(card))
+        throw new Error(`Card "${card.name}" cannot be used with this board or these rules.`);
       return card;
     });
     if (new Set(config.cards).size !== config.cards.length) throw new Error("A card is listed twice.");
@@ -98,9 +102,14 @@ function pickCards(config: MatchConfig, board: BoardDefinition): { fixed: CardDe
   for (const set of config.cardSets ?? []) {
     const cards = Object.values(ALL_CARDS).filter((c) => c.set === set);
     if (cards.length === 0) throw new Error(`Unknown card set "${set}".`);
-    for (const c of cards) if (usable(c) && !seen.has(c.id)) (seen.add(c.id), pool.push(c));
+    for (const c of cards) {
+      if (!usable(c) || seen.has(c.id)) continue;
+      seen.add(c.id);
+      pool.push(c);
+    }
   }
-  if (pool.length < 5) throw new Error("These card sets have fewer than 5 cards that fit this board and these rules.");
+  if (pool.length < 5)
+    throw new Error("These card sets have fewer than 5 cards that fit this board and these rules.");
   return { fixed: [], pool };
 }
 
@@ -140,7 +149,9 @@ export function createInitialState(config: MatchConfig, seed: string): GameState
   for (const seat of SEATS) {
     const start = board.start[seat];
     pieces.push({ id: `${seat}-master`, owner: seat, role: "master", cell: start.master });
-    start.students.forEach((cell, i) => pieces.push({ id: `${seat}-student-${i + 1}`, owner: seat, role: "student", cell }));
+    start.students.forEach((cell, i) =>
+      pieces.push({ id: `${seat}-student-${i + 1}`, owner: seat, role: "student", cell }),
+    );
   }
 
   const cards: Record<CardId, CardDefinition> = {};
@@ -256,13 +267,16 @@ function moveActions(state: GameState, seat: Seat): MoveAction[] {
     if (card.spiritMoves) {
       // A Wind Spirit card: move your piece, then the Spirit; a part with no legal move is skipped.
       const first: MoveAction[] = [];
-      for (const piece of own) for (const to of pieceTargets(piece, seat, card.moves, h)) first.push({ type: "move", card: cardId, from: piece.cell, to });
+      for (const piece of own)
+        for (const to of pieceTargets(piece, seat, card.moves, h))
+          first.push({ type: "move", card: cardId, from: piece.cell, to });
       if (!spirit) {
         out.push(...first);
         continue;
       }
       if (first.length === 0) {
-        for (const to of spiritTargets(spirit, card.spiritMoves, h)) out.push({ type: "move", card: cardId, from: spirit.cell, to });
+        for (const to of spiritTargets(spirit, card.spiritMoves, h))
+          out.push({ type: "move", card: cardId, from: spirit.cell, to });
         continue;
       }
       for (const a of first) {
@@ -276,8 +290,12 @@ function moveActions(state: GameState, seat: Seat): MoveAction[] {
       }
       continue;
     }
-    for (const piece of own) for (const to of pieceTargets(piece, seat, card.moves, h)) out.push({ type: "move", card: cardId, from: piece.cell, to });
-    if (spirit) for (const to of spiritTargets(spirit, card.moves, h)) out.push({ type: "move", card: cardId, from: spirit.cell, to });
+    for (const piece of own)
+      for (const to of pieceTargets(piece, seat, card.moves, h))
+        out.push({ type: "move", card: cardId, from: piece.cell, to });
+    if (spirit)
+      for (const to of spiritTargets(spirit, card.moves, h))
+        out.push({ type: "move", card: cardId, from: spirit.cell, to });
   }
   for (const m of activeModules(state)) {
     for (const a of m.extraMoves?.(state, seat, h) ?? []) if (a.type === "move") out.push(a);
@@ -288,7 +306,8 @@ function moveActions(state: GameState, seat: Seat): MoveAction[] {
 /** Cards a seat may take after playing: the waiting card first, then any reserve cards. */
 export function takeChoices(state: GameState, seat: Seat): CardId[] {
   const out: CardId[] = state.spare ? [state.spare] : [];
-  for (const m of activeModules(state)) for (const c of m.takeChoices?.(state, seat) ?? []) if (!out.includes(c)) out.push(c);
+  for (const m of activeModules(state))
+    for (const c of m.takeChoices?.(state, seat) ?? []) if (!out.includes(c)) out.push(c);
   return out;
 }
 
@@ -309,7 +328,13 @@ export function legalActions(state: GameState, seat: Seat): Action[] {
 }
 
 function sameMove(a: MoveAction, b: MoveAction): boolean {
-  return a.card === b.card && a.from === b.from && a.to === b.to && (a.spiritTo ?? null) === (b.spiritTo ?? null) && !!a.reveal === !!b.reveal;
+  return (
+    a.card === b.card &&
+    a.from === b.from &&
+    a.to === b.to &&
+    (a.spiritTo ?? null) === (b.spiritTo ?? null) &&
+    !!a.reveal === !!b.reveal
+  );
 }
 
 /** Moves a piece without captures or swaps beyond the Spirit's swap. Used to look ahead. */
@@ -332,7 +357,13 @@ function moveOnBoard(state: GameState, from: CellId, to: CellId, events: GameEve
     mover.cell = to;
     if (occupant) {
       occupant.cell = from;
-      events.push({ type: "spirit-swapped", spirit: mover.id, student: occupant.id, spiritTo: to, studentTo: from });
+      events.push({
+        type: "spirit-swapped",
+        spirit: mover.id,
+        student: occupant.id,
+        spiritTo: to,
+        studentTo: from,
+      });
     } else {
       events.push({ type: "piece-moved", piece: mover.id, from, to });
     }
@@ -348,15 +379,25 @@ function moveOnBoard(state: GameState, from: CellId, to: CellId, events: GameEve
   }
 }
 
-function winner(state: GameState, seat: Seat): { winner: Seat; reason: "captured-master" | "reached-temple" } | null {
+function winner(
+  state: GameState,
+  seat: Seat,
+): { winner: Seat; reason: "captured-master" | "reached-temple" } | null {
   const enemy = otherSeat(seat);
-  if (!state.pieces.some((p) => p.owner === enemy && p.role === "master")) return { winner: seat, reason: "captured-master" };
+  if (!state.pieces.some((p) => p.owner === enemy && p.role === "master"))
+    return { winner: seat, reason: "captured-master" };
   const master = state.pieces.find((p) => p.owner === seat && p.role === "master");
   if (master && master.cell === state.board.temples[enemy]) return { winner: seat, reason: "reached-temple" };
   return null;
 }
 
-function exchangeCard(state: GameState, seat: Seat, used: CardId, take: CardId | undefined, events: GameEvent[]): string | null {
+function exchangeCard(
+  state: GameState,
+  seat: Seat,
+  used: CardId,
+  take: CardId | undefined,
+  events: GameEvent[],
+): string | null {
   const choices = takeChoices(state, seat);
   const chosen = take ?? state.spare ?? undefined;
   if (chosen !== undefined && !choices.includes(chosen)) return "You cannot take that card.";
@@ -364,7 +405,8 @@ function exchangeCard(state: GameState, seat: Seat, used: CardId, take: CardId |
   events.push({ type: "card-used", seat, card: used });
   if (chosen !== undefined) {
     const fromReserve = chosen !== state.spare;
-    if (fromReserve) for (const m of activeModules(state)) m.onTakeFromReserve?.(state, seat, chosen, state.spare);
+    if (fromReserve)
+      for (const m of activeModules(state)) m.onTakeFromReserve?.(state, seat, chosen, state.spare);
     state.hands[seat].push(chosen);
     events.push({ type: "card-taken", seat, card: chosen, fromReserve });
   }
@@ -379,7 +421,14 @@ function isAction(value: unknown): value is Action {
   const optStr = (k: string) => a[k] === undefined || typeof a[k] === "string";
   switch (a.type) {
     case "move":
-      return str("card") && str("from") && str("to") && optStr("spiritTo") && optStr("take") && (a.reveal === undefined || typeof a.reveal === "boolean");
+      return (
+        str("card") &&
+        str("from") &&
+        str("to") &&
+        optStr("spiritTo") &&
+        optStr("take") &&
+        (a.reveal === undefined || typeof a.reveal === "boolean")
+      );
     case "pass":
       return str("card") && optStr("take");
     case "resign":
@@ -422,11 +471,13 @@ export function applyAction(state: GameState, seat: Seat, action: Action): Actio
     return { ok: false, reason: "The game has not started yet." };
   }
 
-  if (next.status.kind !== "playing" || next.status.toMove !== seat) return { ok: false, reason: "It is not your turn." };
+  if (next.status.kind !== "playing" || next.status.toMove !== seat)
+    return { ok: false, reason: "It is not your turn." };
 
   if (action.type === "pass") {
     if (moveActions(next, seat).length > 0) return { ok: false, reason: "You must move when you can." };
-    if (!next.hands[seat].includes(action.card)) return { ok: false, reason: "That card is not in your hand." };
+    if (!next.hands[seat].includes(action.card))
+      return { ok: false, reason: "That card is not in your hand." };
     events.push({ type: "passed", seat });
     const problem = exchangeCard(next, seat, action.card, action.take, events);
     if (problem) return { ok: false, reason: problem };
