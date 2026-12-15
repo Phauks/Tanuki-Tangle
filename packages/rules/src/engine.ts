@@ -1,4 +1,4 @@
-import { BOARD_PRESETS, boardIndex, stepFrom, validateBoard } from "./boards";
+import { BOARD_PRESETS, boardIndex, stepFrom, templesOf, validateBoard } from "./boards";
 import { ALL_CARDS } from "./cards";
 import { validateCustomCard } from "./custom-cards";
 import { MODULE_ORDER, RULE_MODULES } from "./modules";
@@ -414,7 +414,8 @@ function winner(
   if (!state.pieces.some((p) => p.owner === enemy && p.role === "master"))
     return { winner: seat, reason: "captured-master" };
   const master = state.pieces.find((p) => p.owner === seat && p.role === "master");
-  if (master && master.cell === state.board.temples[enemy]) return { winner: seat, reason: "reached-temple" };
+  if (master && templesOf(state.board, enemy).includes(master.cell))
+    return { winner: seat, reason: "reached-temple" };
   return null;
 }
 
@@ -536,6 +537,14 @@ export function applyAction(state: GameState, seat: Seat, action: Action): Actio
 
 function endTurn(state: GameState, seat: Seat, events: GameEvent[]): ActionResult {
   state.moveNumber += 1;
+  for (const m of activeModules(state)) {
+    const won = m.endTurn?.(state, seat, events);
+    if (won) {
+      state.status = { kind: "finished", winner: won.winner, reason: won.reason };
+      events.push({ type: "game-over", winner: won.winner, reason: won.reason });
+      return finish(state, events);
+    }
+  }
   state.status = { kind: "playing", toMove: otherSeat(seat) };
   return finish(state, events);
 }

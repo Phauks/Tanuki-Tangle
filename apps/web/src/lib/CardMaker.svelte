@@ -16,6 +16,7 @@
 
   let editingId = $state<string | null>(null);
   let name = $state("");
+  let description = $state("");
   let topology = $state<Topology>("square");
   let moves = $state<CardMove[]>([]);
   let shuriken = $state<[number, number] | null>(null);
@@ -41,6 +42,7 @@
   const draft = $derived<CardDefinition>({
     id: editingId ?? "custom/preview",
     name: name.trim() || t("card.untitled"),
+    ...(description.trim() ? { description: description.trim() } : {}),
     set: "custom",
     topology,
     moves,
@@ -117,6 +119,7 @@
   function edit(card: CardDefinition) {
     editingId = card.id;
     name = card.name;
+    description = card.description ?? "";
     topology = card.topology;
     moves = structuredClone($state.snapshot(card.moves) as CardMove[]);
     shuriken = card.shuriken ?? null;
@@ -131,6 +134,7 @@
   function reset() {
     editingId = null;
     name = "";
+    description = "";
     moves = [];
     shuriken = null;
     problem = "";
@@ -147,6 +151,10 @@
   <div class="editor">
     <h2>{editingId ? t("cardMaker.editCard") : t("cardMaker.newCard")}</h2>
     <label>{t("cardMaker.name")} <input type="text" maxlength="40" bind:value={name} placeholder={t("cardMaker.namePlaceholder")} /></label>
+    <label class="description">
+      {t("cardMaker.description")}
+      <textarea maxlength="200" rows="2" bind:value={description} placeholder={t("cardMaker.descriptionPlaceholder")}></textarea>
+    </label>
     <div class="row" role="radiogroup" aria-label={t("cardMaker.boardType")}>
       <label><input type="radio" checked={topology === "square"} onchange={() => switchTopology("square")} /> {t("cardMaker.square")}</label>
       <label><input type="radio" checked={topology === "hex"} onchange={() => switchTopology("hex")} /> {t("cardMaker.hex")}</label>
@@ -215,6 +223,15 @@
 </section>
 
 <style>
+  /* SVG cells take focus for the keyboard; the browser's own ring would be scaled by the viewBox. */
+  .grid g {
+    outline: none;
+  }
+  .grid g:focus-visible rect,
+  .grid g:focus-visible polygon {
+    stroke: var(--accent);
+    stroke-width: 0.1;
+  }
   .maker {
     display: flex;
     flex-wrap: wrap;
@@ -267,6 +284,19 @@
   .mine li {
     display: grid;
     justify-items: center;
+  }
+  label.description {
+    display: grid;
+    gap: 0.2rem;
+  }
+  textarea {
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 0.3rem 0.4rem;
+    border: 2px solid var(--line);
+    border-radius: 0.4rem;
+    background: var(--paper-light);
+    resize: vertical;
   }
   input[type="text"] {
     font: inherit;

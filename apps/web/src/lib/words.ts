@@ -56,6 +56,9 @@ export function describe(events: GameEvent[], state: GameState): string[] {
       case "draft-picked":
         out.push(t("events.draftPicked", { seat: seatName(e.seat), card: card(e.card, state) }));
         break;
+      case "hill-held":
+        out.push(t("events.hillHeld", { seat: seatName(e.seat), count: e.count, needed: e.needed }));
+        break;
       case "setup-finished":
         out.push(t("events.setupFinished"));
         break;
@@ -68,7 +71,9 @@ export function describe(events: GameEvent[], state: GameState): string[] {
                 ? "events.winCapture"
                 : e.reason === "reached-temple"
                   ? "events.winTemple"
-                  : "events.winResign",
+                  : e.reason === "held-hill"
+                    ? "events.winHill"
+                    : "events.winResign",
               { seat: seatName(e.winner) },
             ),
           );

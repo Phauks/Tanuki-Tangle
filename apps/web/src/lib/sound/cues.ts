@@ -1,4 +1,4 @@
-import { legalActions, otherSeat } from "@game/rules";
+import { legalActions, otherSeat, templesOf } from "@game/rules";
 import type { GameEvent, GameState, Seat, Terrain } from "@game/rules";
 
 /**
@@ -95,7 +95,7 @@ export function moodFor(state: GameState | null): MusicMood {
       const mover = state.pieces.find((p) => p.cell === a.from);
       return (
         (target?.role === "master" && target.owner !== seat) ||
-        (mover?.role === "master" && a.to === state.board.temples[otherSeat(seat)])
+        (mover?.role === "master" && templesOf(state.board, otherSeat(seat)).includes(a.to))
       );
     });
   return threatens(s.toMove) ? "tense" : "calm";

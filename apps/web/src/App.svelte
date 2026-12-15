@@ -8,13 +8,12 @@
   import Game from "./lib/Game.svelte";
   import History from "./lib/History.svelte";
   import JoinMatch from "./lib/JoinMatch.svelte";
-  import { LANGUAGES, initLanguage, languageCode, setLanguage, t } from "./lib/i18n/index.svelte";
+  import { initLanguage, languageCode, t } from "./lib/i18n/index.svelte";
   import MapMaker from "./lib/MapMaker.svelte";
+  import SettingsMenu from "./lib/SettingsMenu.svelte";
   import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
   import Setup from "./lib/Setup.svelte";
-  import { PRINT_STYLE_IDS, type PrintStyleId } from "./lib/scene/print";
-  import { setSceneEnabled, setSceneStyle, sceneSettings } from "./lib/scene/settings.svelte";
   import { sound } from "./lib/sound";
   import {
     loadCustomCards,
@@ -152,36 +151,7 @@
         {#if shortCommit && commitUrl}{" · "}<a href={commitUrl} target="_blank" rel="noopener">{t("app.buildCommit", { commit: shortCommit })}</a>{/if}
       </p>
     </div>
-    <div class="settings">
-      <label>
-        <input type="checkbox" checked={sceneSettings.enabled} onchange={(e) => setSceneEnabled((e.currentTarget as HTMLInputElement).checked)} />
-        {t("scene.label")}
-      </label>
-      {#if sceneSettings.enabled}
-        <label>
-          {t("scene.look")}
-          <select value={sceneSettings.style} onchange={(e) => setSceneStyle((e.currentTarget as HTMLSelectElement).value as PrintStyleId)}>
-            {#each PRINT_STYLE_IDS as id (id)}<option value={id}>{t(`scene.looks.${id}`)}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      <label class="sound-toggle">
-        <input type="checkbox" checked={!levels.muted} onchange={(e) => (levels.muted = !(e.currentTarget as HTMLInputElement).checked)} />
-        {t("sound.label")}
-      </label>
-      {#if !levels.muted}
-        <label>{t("sound.music")} <input type="range" min="0" max="1" step="0.05" bind:value={levels.music} /></label>
-        <label>{t("sound.effects")} <input type="range" min="0" max="1" step="0.05" bind:value={levels.effects} /></label>
-      {/if}
-      {#if LANGUAGES.length > 1}
-        <label>
-          {t("nav.language")}
-          <select value={languageCode()} onchange={(e) => setLanguage((e.currentTarget as HTMLSelectElement).value)}>
-            {#each LANGUAGES as language (language.code)}<option value={language.code}>{language.name}</option>{/each}
-          </select>
-        </label>
-      {/if}
-    </div>
+    <SettingsMenu bind:levels />
   </header>
 
   <nav>
@@ -208,7 +178,7 @@
         />
       {/key}
     {:else}
-      <JoinMatch bind:name={prefs.playerName} onjoin={openRoom} />
+      <JoinMatch bind:name={prefs.playerName} showName={prefs.opponent !== "online"} onjoin={openRoom} />
       <Setup bind:prefs {maps} {customCards} onstart={start} busy={creating} failure={createFailure} />
     {/if}
   {:else if screen === "cards"}
@@ -251,17 +221,6 @@
   }
   .build a {
     color: inherit;
-  }
-  .settings {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 0.9rem;
-    align-items: center;
-    font-size: 0.9rem;
-  }
-  .settings input[type="range"] {
-    width: 5.5rem;
-    vertical-align: middle;
   }
   nav {
     display: flex;

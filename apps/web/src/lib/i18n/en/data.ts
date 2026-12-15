@@ -20,6 +20,11 @@ export default {
       name: "Draft",
       description: "Five cards are laid out and the players take turns picking their hands.",
     },
+    hill: {
+      name: "Hold the hill",
+      description:
+        "End several of your turns in a row with a piece on a hill to win. Maps can mark hills; otherwise the center is the hill.",
+    },
     terrain: {
       name: "Terrain rules",
       description:

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cardName, t } from "./i18n/index.svelte";
+  import { cardName, t, tDynamic } from "./i18n/index.svelte";
   import type { CardDefinition, CardMove } from "@game/rules";
 
   interface Props {
@@ -72,6 +72,9 @@
     return "var(--move)";
   }
 
+  /** The card's description in the current language, if it has one. */
+  const description = $derived(card.description ? tDynamic(`cardText.${card.id}`, {}, card.description) : "");
+
   const grids = $derived.by(() => {
     const out: { label?: string; spirit: boolean; moves: CardMove[] }[] = [];
     const masterOnly = card.moves.filter((m) => m.piece === "master");
@@ -85,7 +88,19 @@
   });
 </script>
 
-<button class="card" class:compact class:selected class:highlighted class:dimmed class:flipped type="button" {onclick} aria-pressed={selected} data-flip-id={card.id}>
+<button
+  class="card"
+  class:compact
+  class:selected
+  class:highlighted
+  class:dimmed
+  class:flipped
+  type="button"
+  {onclick}
+  aria-pressed={selected}
+  title={description || undefined}
+  data-flip-id={card.id}
+>
   <span class="name">{cardName(card)}</span>
   <span class="grids">
     {#each grids as grid, gi (gi)}
@@ -122,6 +137,7 @@
       </span>
     {/each}
   </span>
+  {#if description && !compact}<span class="description">{description}</span>{/if}
   {#if note}<span class="note">{note}</span>{/if}
 </button>
 
@@ -185,5 +201,13 @@
   .note {
     font-size: 0.7rem;
     color: var(--muted);
+  }
+  .description {
+    max-width: 12rem;
+    font-size: 0.7rem;
+    font-style: italic;
+    line-height: 1.25;
+    color: var(--muted);
+    text-align: center;
   }
 </style>

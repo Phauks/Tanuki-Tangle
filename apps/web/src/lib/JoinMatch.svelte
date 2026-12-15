@@ -5,10 +5,12 @@
 
   interface Props {
     name: string;
+    /** Hide the name field when the setup form below already shows one. */
+    showName?: boolean;
     onjoin: (code: string, spectate: boolean) => void;
   }
 
-  let { name = $bindable(), onjoin }: Props = $props();
+  let { name = $bindable(), showName = true, onjoin }: Props = $props();
 
   let typed = $state("");
   let problem = $state("");
@@ -46,10 +48,12 @@
           maxlength="12"
         />
       </label>
-      <label>
-        {t("online.yourName")}
-        <input bind:value={name} placeholder={t("online.namePlaceholder")} maxlength={MAX_NAME_LENGTH} />
-      </label>
+      {#if showName}
+        <label>
+          {t("online.yourName")}
+          <input bind:value={name} placeholder={t("online.namePlaceholder")} maxlength={MAX_NAME_LENGTH} />
+        </label>
+      {/if}
       <button type="submit">{t("online.join.play")}</button>
       <button type="button" class="quiet" onclick={() => go(true)}>{t("online.join.watch")}</button>
     </div>

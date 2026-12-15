@@ -12,6 +12,7 @@ export default {
     label: "Game board",
     cell: "Cell {cell}",
     cellTemple: "Cell {cell}, {seat} temple",
+    cellHill: "Cell {cell}, hill",
   },
   card: {
     students: "Students",
@@ -42,6 +43,7 @@ export default {
     newGame: "New game",
     log: "Game log",
     cardsLeft: "Cards left in the deck: {count}",
+    hillCount: "Hill: {red} {redCount} of {needed}, {blue} {blueCount} of {needed}",
     legend:
       "On cards: a dot means only onto an empty square, a cross means only to capture, a star is the Ninja's shuriken square, and teal squares move the Wind Spirit.",
   },
@@ -61,6 +63,8 @@ export default {
     winCapture: "{seat} wins by capturing the Master.",
     winTemple: "{seat} wins by reaching the temple.",
     winResign: "{seat} wins because the other player resigned.",
+    winHill: "{seat} wins by holding the hill.",
+    hillHeld: "{seat} holds the hill ({count} of {needed}).",
     over: "The game is over.",
   },
 };

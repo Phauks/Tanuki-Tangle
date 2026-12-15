@@ -1,4 +1,4 @@
-import { MODULE_ORDER, RULE_MODULES, boardIndex, otherSeat, stepFrom } from "@game/rules";
+import { MODULE_ORDER, RULE_MODULES, boardIndex, otherSeat, stepFrom, templesOf } from "@game/rules";
 import type {
   BoardCell,
   BoardDefinition,
@@ -80,10 +80,10 @@ type Gate = (from: CellId, to: CellId) => boolean;
  * Breadth-first walk out from one cell over neighbouring cells, following steps
  * a Master could take toward it. Holes and blocked cells are walked around.
  */
-function distancesFrom(board: BoardDefinition, index: Map<CellId, BoardCell>, start: CellId, gate: Gate) {
+function distancesFrom(board: BoardDefinition, index: Map<CellId, BoardCell>, starts: CellId[], gate: Gate) {
   const steps = board.topology === "hex" ? HEX_STEPS : SQUARE_STEPS;
-  const out = new Map<CellId, number>([[start, 0]]);
-  const queue = [start];
+  const out = new Map<CellId, number>(starts.map((s) => [s, 0] as const));
+  const queue = [...starts];
   for (let i = 0; i < queue.length; i++) {
     const id = queue[i] as CellId;
     const cell = index.get(id) as BoardCell;
@@ -121,8 +121,8 @@ export function boardFacts(state: GameState): BoardFacts {
   };
   // A seat's Master walks to the other seat's temple.
   const toTemple = {
-    red: distancesFrom(board, index, board.temples.red, walker("blue")),
-    blue: distancesFrom(board, index, board.temples.blue, walker("red")),
+    red: distancesFrom(board, index, templesOf(board, "red"), walker("blue")),
+    blue: distancesFrom(board, index, templesOf(board, "blue"), walker("red")),
   };
   let longest = 1;
   for (const map of [toTemple.red, toTemple.blue])
@@ -146,7 +146,7 @@ export interface Reach {
  * Student-only squares apply to those pieces.
  */
 export function reach(state: GameState, seat: Seat, facts: BoardFacts, occupied: Map<CellId, Piece>): Reach {
-  const enemyTemple = state.board.temples[otherSeat(seat)];
+  const enemyTemples = templesOf(state.board, otherSeat(seat));
   let moves = 0;
   let winsNow = false;
   const cards: CardDefinition[] = [];
@@ -170,7 +170,8 @@ export function reach(state: GameState, seat: Seat, facts: BoardFacts, occupied:
           !facts.gates.every((g) => g.allowsMove?.(state, piece, piece.cell, to, occupant) ?? true)
         )
           continue;
-        if (occupant?.role === "master" || (piece.role === "master" && to === enemyTemple)) winsNow = true;
+        if (occupant?.role === "master" || (piece.role === "master" && enemyTemples.includes(to)))
+          winsNow = true;
         moves++;
       }
     }

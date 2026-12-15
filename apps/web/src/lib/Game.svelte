@@ -123,7 +123,7 @@
   {viewer}
   {actor}
   canAct={humanTurn}
-  resignAs={actor && humanTurn ? actor : null}
+  resignAs={opponent === "computer" ? viewer : actor && humanTurn ? actor : null}
   {statusLine}
   {notice}
   {log}

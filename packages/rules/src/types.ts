@@ -54,6 +54,13 @@ export interface BoardDefinition {
   start: Record<Seat, StartPosition>;
   /** The temple a seat defends. Reaching the other seat's temple with your Master wins. */
   temples: Record<Seat, CellId>;
+  /**
+   * More temples a seat defends, for boards with several winning cells. Use
+   * `templesOf(board, seat)` to get all of a seat's temples.
+   */
+  extraTemples?: Partial<Record<Seat, CellId[]>>;
+  /** Hill cells for the Hold the hill rule. Without any, the center cell is the hill. */
+  hills?: CellId[];
   /** Where a neutral piece such as the Wind Spirit starts. */
   center: CellId;
 }
@@ -77,6 +84,8 @@ export interface CardMove {
 export interface CardDefinition {
   id: CardId;
   name: string;
+  /** A short description or saying shown with the card (at most 200 characters for custom cards). */
+  description?: string;
   set: CardSetId;
   topology: Topology;
   moves: CardMove[];
@@ -98,7 +107,7 @@ export type CardSetId =
   | "onikage"
   | "custom";
 
-export type ModuleId = "knowledge" | "onikage" | "draft" | "wind-spirit" | "terrain";
+export type ModuleId = "knowledge" | "onikage" | "draft" | "wind-spirit" | "terrain" | "hill";
 
 export type PieceRole = "master" | "student" | "spirit";
 
@@ -125,6 +134,8 @@ export interface MatchConfig {
    */
   customCards?: CardDefinition[];
   modules: ModuleId[];
+  /** Hold the hill: how many of your turns in a row you must end on a hill to win (1 to 20, default 3). */
+  hillTurns?: number;
   /** Skip the coin flip and give the first turn to this seat. */
   firstPlayer?: Seat;
 }
@@ -153,7 +164,7 @@ export type Status =
   | { kind: "playing"; toMove: Seat }
   | { kind: "finished"; winner: Seat | null; reason: WinReason };
 
-export type WinReason = "captured-master" | "reached-temple" | "resigned";
+export type WinReason = "captured-master" | "reached-temple" | "held-hill" | "resigned";
 
 /** Things that happened during one action, in order. Meant for animation. */
 export type GameEvent =
@@ -169,7 +180,9 @@ export type GameEvent =
   | { type: "reserve-drawn"; seat: Seat; card: CardId }
   | { type: "draft-picked"; seat: Seat; card: CardId }
   | { type: "setup-finished" }
-  | { type: "game-over"; winner: Seat | null; reason: WinReason };
+  | { type: "game-over"; winner: Seat | null; reason: WinReason }
+  /** Hold the hill: a seat ended its turn on a hill cell, `count` turns in a row of `needed`. */
+  | { type: "hill-held"; seat: Seat; count: number; needed: number };
 
 export interface KnowledgeState {
   /** Face-up cards each player may take instead of the waiting card. */
@@ -190,7 +203,15 @@ export interface DraftState {
   order: Seat[];
 }
 
+export interface HillState {
+  /** Turns in a row each seat has ended with a piece on a hill. */
+  held: Record<Seat, number>;
+  /** Turns needed to win. */
+  needed: number;
+}
+
 export interface ModuleStates {
+  hill?: HillState;
   knowledge?: KnowledgeState;
   onikage?: OniKageState;
   draft?: DraftState;

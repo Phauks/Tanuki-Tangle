@@ -58,6 +58,12 @@
         {tDynamic(`rules.${id}.name`, {}, RULE_MODULES[id].name)}
         <span class="hint">{tDynamic(`rules.${id}.description`, {}, RULE_MODULES[id].description)}</span>
       </label>
+      {#if id === "hill" && prefs.modules.includes("hill")}
+        <label class="sub-option">
+          {t("setup.hillTurns")}
+          <input type="number" min="1" max="20" bind:value={prefs.hillTurns} />
+        </label>
+      {/if}
     {/each}
   </fieldset>
 
@@ -139,6 +145,14 @@
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.06em;
+  }
+  .sub-option {
+    margin-left: 1.6rem;
+    font-size: 0.9rem;
+  }
+  .sub-option input {
+    width: 3.5rem;
+    font: inherit;
   }
   .hint {
     display: block;
