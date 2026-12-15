@@ -85,7 +85,7 @@
   });
 </script>
 
-<button class="card" class:compact class:selected class:highlighted class:dimmed class:flipped type="button" {onclick} aria-pressed={selected}>
+<button class="card" class:compact class:selected class:highlighted class:dimmed class:flipped type="button" {onclick} aria-pressed={selected} data-flip-id={card.id}>
   <span class="name">{cardName(card)}</span>
   <span class="grids">
     {#each grids as grid, gi (gi)}

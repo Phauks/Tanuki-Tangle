@@ -10,7 +10,9 @@
     viewFor,
   } from "@game/rules";
   import type { Action, CardId, CellId, GameRecord, GameState, MatchConfig, Seat } from "@game/rules";
-  import Board from "./Board.svelte";
+  import SceneBoard from "./scene/SceneBoard.svelte";
+  import { captureCards, playCards } from "./scene/card-flip";
+  import { motionAllowed, sceneSettings } from "./scene/settings.svelte";
   import Card from "./Card.svelte";
   import { cardName, t } from "./i18n/index.svelte";
   import { cuesForEvents, moodFor, sound } from "./sound";
@@ -44,6 +46,7 @@
   let takeCard = $state<CardId | null>(null);
   let revealMode = $state(false);
   let message = $state<string>("");
+  let table = $state<HTMLElement | null>(null);
 
   sound.playAll(cuesForEvents(opening.lastEvents, opening, null));
 
@@ -118,7 +121,10 @@
       return;
     }
     record = recordAction(record, seat, action, result.state);
+    // Note where every card is, so the exchange can slide them to their new places.
+    const cardsBefore = sceneSettings.enabled && motionAllowed() ? captureCards(table) : null;
     game = result.state;
+    void playCards(table, cardsBefore);
     log = [...log, ...describe(result.events, result.state)];
     message = "";
     clearSelection();
@@ -228,7 +234,7 @@
   const passes = $derived(legal.filter((a) => a.type === "pass"));
 </script>
 
-<section class="table">
+<section class="table" bind:this={table}>
   <div class="status" aria-live="polite">
     <strong>{statusLine}</strong>
     {#if message}<span class="message">{message}</span>{/if}
@@ -249,9 +255,12 @@
   </div>
 
   <div class="middle">
-    <Board
+    <SceneBoard
       board={view.board}
       pieces={view.pieces}
+      events={view.lastEvents}
+      stamp={game}
+      masked={Object.values(view.modules.onikage?.ninja ?? {}).filter((id): id is string => !!id)}
       selected={selectedFrom}
       {targets}
       {revealTargets}

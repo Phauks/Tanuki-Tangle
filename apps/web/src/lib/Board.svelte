@@ -2,6 +2,7 @@
   import type { BoardCell, BoardDefinition, CellId, Piece } from "@game/rules";
   import { t } from "./i18n/index.svelte";
   import { seatName } from "./words";
+  import { HEX, SQUARE, boardLayout, hexCorners } from "./scene/layout";
 
   interface Props {
     board: BoardDefinition;
@@ -19,35 +20,26 @@
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
     oncell: (cell: CellId) => void;
+    /**
+     * When the animated scene draws the board and pieces underneath, this SVG
+     * stays on top as a see-through layer that only takes clicks, keyboard
+     * focus and screen reader labels.
+     */
+    overlay?: boolean;
+    /** Lets the animated scene measure where the board sits on screen. */
+    element?: SVGSVGElement | null;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, ninja, lastMove, oncell }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, ninja, lastMove, oncell, overlay = false, element = $bindable(null) }: Props = $props();
 
-  const SQRT3 = Math.sqrt(3);
-  const SQUARE = 80;
-  const HEX = 46;
-
-  const layout = $derived.by(() => {
-    if (board.topology === "square") {
-      const maxY = Math.max(...board.cells.map((c) => c.y));
-      const pos = (c: BoardCell) => ({ x: c.x * SQUARE + SQUARE / 2, y: (maxY - c.y) * SQUARE + SQUARE / 2 });
-      const xs = board.cells.map((c) => pos(c).x);
-      const ys = board.cells.map((c) => pos(c).y);
-      return { pos, minX: Math.min(...xs) - SQUARE / 2, minY: Math.min(...ys) - SQUARE / 2, maxX: Math.max(...xs) + SQUARE / 2, maxY: Math.max(...ys) + SQUARE / 2 };
-    }
-    const pos = (c: BoardCell) => ({ x: 1.5 * HEX * c.x, y: SQRT3 * HEX * (c.y + c.x / 2) });
-    const xs = board.cells.map((c) => pos(c).x);
-    const ys = board.cells.map((c) => pos(c).y);
-    return { pos, minX: Math.min(...xs) - HEX, minY: Math.min(...ys) - HEX, maxX: Math.max(...xs) + HEX, maxY: Math.max(...ys) + HEX };
-  });
+  const layout = $derived(boardLayout(board));
 
   const cellById = $derived(new Map(board.cells.map((c) => [c.id, c])));
 
   function hexPoints(cx: number, cy: number): string {
-    return Array.from({ length: 6 }, (_, i) => {
-      const a = (Math.PI / 3) * i;
-      return `${cx + (HEX - 2) * Math.cos(a)},${cy + (HEX - 2) * Math.sin(a)}`;
-    }).join(" ");
+    return hexCorners(cx, cy, HEX - 2)
+      .map((c) => `${c.x},${c.y}`)
+      .join(" ");
   }
 
   function templeOf(cell: CellId): "red" | "blue" | null {
@@ -63,7 +55,7 @@
   }
 </script>
 
-<svg class="board" viewBox="{layout.minX - 6} {layout.minY - 6} {layout.maxX - layout.minX + 12} {layout.maxY - layout.minY + 12}" role="grid" aria-label={t("board.label")}>
+<svg bind:this={element} class="board" class:overlay viewBox="{layout.minX - 6} {layout.minY - 6} {layout.maxX - layout.minX + 12} {layout.maxY - layout.minY + 12}" role="grid" aria-label={t("board.label")}>
   {#each board.cells as cell (cell.id)}
     {@const p = layout.pos(cell)}
     {@const temple = templeOf(cell.id)}
@@ -121,6 +113,20 @@
     width: min(92vw, 34rem);
     height: auto;
     user-select: none;
+  }
+  /* As a see-through layer over the animated scene, only focus rings show. */
+  .board.overlay .cell rect,
+  .board.overlay .cell polygon {
+    fill: transparent !important;
+    stroke: transparent;
+  }
+  .board.overlay .cell:focus-visible rect,
+  .board.overlay .cell:focus-visible polygon {
+    stroke: var(--accent);
+  }
+  .board.overlay .piece,
+  .board.overlay .temple-mark {
+    display: none;
   }
   .cell rect,
   .cell polygon {

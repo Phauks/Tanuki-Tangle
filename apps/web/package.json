@@ -2,17 +2,20 @@
   "name": "@game/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser client. For now a placeholder renderer for local play; art and animation come later.",
+  "description": "Browser client: the game screens, plus the animated storybook scene (PixiJS and GSAP) in src/lib/scene.",
   "type": "module",
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vp test run"
   },
   "dependencies": {
     "@game/config": "*",
-    "@game/rules": "*"
+    "@game/rules": "*",
+    "gsap": "^3.15.1",
+    "pixi.js": "^8.23.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
