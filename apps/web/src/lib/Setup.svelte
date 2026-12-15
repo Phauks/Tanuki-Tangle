@@ -8,7 +8,7 @@
   import { LEVEL_ORDER } from "@game/opponent";
   import { buildConfig, resolveChoice } from "./match";
   import type { Preferences } from "./storage";
-  import { PLAYER_COLORS, opponentColor, playerColors, type PlayerColor } from "./seat-colors.svelte";
+  import { PLAYER_COLORS, opponentColor, pickMyColor, playerColors, type PlayerColor } from "./seat-colors.svelte";
 
   interface Props {
     prefs: Preferences;
@@ -100,6 +100,23 @@
     <Tabs.Content value="players" class="section-body">
       <fieldset>
         <legend class="visually-hidden">{t("setup.players")}</legend>
+          <div class="field" role="radiogroup" aria-label={t(prefs.opponent === "local" ? "setup.firstColor" : "settings.yourColor")}>
+            {t(prefs.opponent === "local" ? "setup.firstColor" : "settings.yourColor")}
+            <span class="swatches">
+              {#each PLAYER_COLORS as color (color)}
+                <button
+                  type="button"
+                  role="radio"
+                  class="swatch"
+                  style:--swatch="var(--seat-{color})"
+                  aria-checked={playerColors.mine === color}
+                  aria-label={t(`colors.${color}`)}
+                  title={t(`colors.${color}`)}
+                  onclick={() => pickMyColor(color)}
+                ></button>
+              {/each}
+            </span>
+          </div>
         {#if prefs.opponent === "online"}
           <span class="hint flush">{t("online.choiceHint")} {t("online.nameInSettings")}</span>
         {:else if prefs.opponent === "computer"}

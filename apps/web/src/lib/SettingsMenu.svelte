@@ -7,7 +7,6 @@
   import type { SoundSettings } from "./storage";
   import { MAX_NAME_LENGTH } from "@game/protocol";
   import { clearPicture, profile, setPictureFromFile } from "./profile.svelte";
-  import { PLAYER_COLORS, pickMyColor, playerColors } from "./seat-colors.svelte";
 
   interface Props {
     levels: SoundSettings;
@@ -88,23 +87,6 @@
           <button type="button" class="quiet small-button" onclick={clearPicture}>{t("settings.pictureRemove")}</button>
         {/if}
         {#if pictureProblem}<span class="hint problem">{pictureProblem}</span>{/if}
-        <div class="colors" role="radiogroup" aria-label={t("settings.yourColor")}>
-          <span class="color-label">{t("settings.yourColor")}</span>
-          <span class="swatches">
-            {#each PLAYER_COLORS as color (color)}
-              <button
-                type="button"
-                role="radio"
-                class="swatch"
-                style:--swatch="var(--seat-{color})"
-                aria-checked={playerColors.mine === color}
-                aria-label={t(`colors.${color}`)}
-                title={t(`colors.${color}`)}
-                onclick={() => pickMyColor(color)}
-              ></button>
-            {/each}
-          </span>
-        </div>
       </div>
       {#if session.concede}
         <div class="section">
@@ -299,29 +281,6 @@
   }
   .problem {
     color: var(--red);
-  }
-  .colors {
-    display: grid;
-    gap: var(--space-1);
-  }
-  .color-label {
-    font-size: var(--text-small);
-  }
-  .swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-  }
-  .swatch {
-    width: calc(0.7 * var(--tap-size));
-    height: calc(0.7 * var(--tap-size));
-    padding: 0;
-    border: var(--keyline) solid var(--ink);
-    border-radius: 50%;
-    background: var(--swatch);
-  }
-  .swatch[aria-checked="true"] {
-    box-shadow: 0 0 0 var(--keyline) var(--paper-light), 0 0 0 calc(2 * var(--keyline)) var(--ink);
   }
   .visually-hidden {
     position: absolute;

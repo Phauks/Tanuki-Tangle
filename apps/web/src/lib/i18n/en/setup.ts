@@ -14,6 +14,7 @@ export default {
   setup: {
     computerColor: "The computer's color",
     colorRandom: "Random (never yours)",
+    firstColor: "First player's color",
     guestColor: "Second player's color",
     board: "Board",
     yourMaps: "Your maps",
