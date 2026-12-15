@@ -30,6 +30,11 @@ export function validateCustomCard(card: CardDefinition): string | null {
     return 'Custom card ids must look like "custom/my-card".';
   if (typeof card.name !== "string" || card.name.trim().length === 0 || card.name.length > 40)
     return "Custom cards need a name of 1 to 40 characters.";
+  if (
+    card.description !== undefined &&
+    (typeof card.description !== "string" || card.description.length > 200)
+  )
+    return "A card description must be text of at most 200 characters.";
   if (card.set !== "custom") return 'Custom cards belong to the "custom" set.';
   if (card.topology !== "square" && card.topology !== "hex")
     return "Custom cards are for square or hex boards.";

@@ -105,6 +105,11 @@ export function templesOf(board: BoardDefinition, seat: Seat): CellId[] {
     : [board.temples[seat]];
 }
 
+/** The hill cells for the Hold the hill rule: the board's hills, or its center. */
+export function hillsOf(board: BoardDefinition): CellId[] {
+  return board.hills && board.hills.length ? [...board.hills] : [board.center];
+}
+
 export function boardIndex(board: BoardDefinition): Map<CellId, BoardCell> {
   return new Map(board.cells.map((c) => [c.id, c]));
 }
@@ -140,5 +145,9 @@ export function validateBoard(board: BoardDefinition): string | null {
     for (const id of extra) if (!index.has(id)) return `Temple ${id} for ${seat} is not on the board.`;
   }
   if (!index.has(board.center)) return "Center cell is not on the board.";
+  if (board.hills !== undefined) {
+    if (!Array.isArray(board.hills) || board.hills.length > 64) return "Hills must be a short list.";
+    for (const id of board.hills) if (!index.has(id)) return `Hill ${id} is not on the board.`;
+  }
   return null;
 }

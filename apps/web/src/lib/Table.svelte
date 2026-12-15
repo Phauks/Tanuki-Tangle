@@ -6,12 +6,13 @@
    * It doesn't decide what happens to a move. The driver around it does: Game
    * plays it on this device, OnlineGame sends it to the match server.
    */
-  import { legalActions, takeChoices } from "@game/rules";
+  import { hillsOf, legalActions, takeChoices } from "@game/rules";
   import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
   import { untrack, type Snippet } from "svelte";
   import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
   import { cardName, t } from "./i18n/index.svelte";
+  import { session } from "./session.svelte";
   import { sound } from "./sound";
   import { captureCards, playCards } from "./scene/card-flip";
   import SceneBoard from "./scene/SceneBoard.svelte";
@@ -81,6 +82,13 @@
     moves.filter((m) => (!selectedCard || m.card === selectedCard) && (!canReveal || !!m.reveal === revealMode)),
   );
   const clickable = $derived(new Set(movesForSelection.map((m) => m.from)));
+  /** The cards that can move the piece the player picked, lit up so they can see which card does what. */
+  const cardsForPiece = $derived(
+    new Set(
+      selectedFrom ? moves.filter((m) => m.from === selectedFrom && (!canReveal || !!m.reveal === revealMode)).map((m) => m.card) : [],
+    ),
+  );
+  const hills = $derived(view.modules.hill ? hillsOf(view.board) : []);
   const targets = $derived(new Set(selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom).map((m) => m.to) : []));
   const revealTargets = $derived(
     new Set(revealMode && selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom && m.reveal).map((m) => m.to) : []),
@@ -106,6 +114,16 @@
   function act(seat: Seat, action: Action) {
     if (onact(seat, action)) clearSelection();
   }
+
+  // Offer "Concede" in the settings menu while this player may resign.
+  $effect(() => {
+    const seat = resignAs;
+    if (!seat || game.status.kind === "finished") return;
+    session.concede = () => act(seat, { type: "resign" });
+    return () => {
+      session.concede = null;
+    };
+  });
 
   function withTake<T extends Action>(action: T): T {
     if (takeCard && choices.length > 1 && (action.type === "move" || action.type === "pass")) return { ...action, take: takeCard };
@@ -204,7 +222,7 @@
     {#each view.hands.blue as id (id)}
       {@const card = view.cards[id]}
       {#if card}
-        <Card {card} flipped selected={selectedCard === id} highlighted={!!pendingCards?.some((m) => m.card === id)} onclick={() => onCard(id, "blue")} />
+        <Card {card} flipped selected={selectedCard === id} highlighted={pendingCards ? pendingCards.some((m) => m.card === id) : cardsForPiece.has(id)} onclick={() => onCard(id, "blue")} />
       {/if}
     {/each}
     {#each view.modules.knowledge?.reserve.blue ?? [] as id (id)}
@@ -227,6 +245,7 @@
       clickable={game.status.kind === "setup" ? ninjaChoices : clickable}
       {ninja}
       {lastMove}
+      hills={hills}
       oncell={onCell}
     />
     <aside class="side">
@@ -272,6 +291,17 @@
       <ol class="log" aria-label={t("game.log")}>
         {#each log.slice(-12) as line, i (i)}<li>{line}</li>{/each}
       </ol>
+      {#if view.modules.hill}
+        <p class="small">
+          {t("game.hillCount", {
+            red: seatName("red"),
+            blue: seatName("blue"),
+            redCount: view.modules.hill.held.red,
+            blueCount: view.modules.hill.held.blue,
+            needed: view.modules.hill.needed,
+          })}
+        </p>
+      {/if}
       <p class="small">{t("game.cardsLeft", { count: view.deckSize })}</p>
       <p class="small legend">{t("game.legend")}</p>
     </aside>
@@ -282,7 +312,7 @@
     {#each view.hands.red as id (id)}
       {@const card = view.cards[id]}
       {#if card}
-        <Card {card} selected={selectedCard === id} highlighted={!!pendingCards?.some((m) => m.card === id)} onclick={() => onCard(id, "red")} />
+        <Card {card} selected={selectedCard === id} highlighted={pendingCards ? pendingCards.some((m) => m.card === id) : cardsForPiece.has(id)} onclick={() => onCard(id, "red")} />
       {/if}
     {/each}
     {#each view.modules.knowledge?.reserve.red ?? [] as id (id)}

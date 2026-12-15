@@ -20,6 +20,8 @@
     /** A Ninja the viewer is allowed to see. */
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
+    /** Hill cells to mark, when the Hold the hill rule is on. */
+    hills?: CellId[];
     oncell: (cell: CellId) => void;
     /**
      * When the animated scene draws the board and pieces underneath, this SVG
@@ -31,7 +33,7 @@
     element?: SVGSVGElement | null;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, ninja, lastMove, oncell, overlay = false, element = $bindable(null) }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, ninja, lastMove, hills = [], oncell, overlay = false, element = $bindable(null) }: Props = $props();
 
   const layout = $derived(boardLayout(board));
 
@@ -74,7 +76,11 @@
       class:temple-blue={temple === "blue"}
       role="gridcell"
       tabindex="0"
-      aria-label={temple ? t("board.cellTemple", { cell: cell.id, seat: seatName(temple) }) : t("board.cell", { cell: cell.id })}
+      aria-label={temple
+        ? t("board.cellTemple", { cell: cell.id, seat: seatName(temple) })
+        : hills.includes(cell.id)
+          ? t("board.cellHill", { cell: cell.id })
+          : t("board.cell", { cell: cell.id })}
       onclick={() => oncell(cell.id)}
       onkeydown={(e) => (e.key === "Enter" || e.key === " ") && oncell(cell.id)}
     >
@@ -82,6 +88,9 @@
         <rect x={p.x - SQUARE / 2 + 2} y={p.y - SQUARE / 2 + 2} width={SQUARE - 4} height={SQUARE - 4} rx="6" />
       {:else}
         <polygon points={hexPoints(p.x, p.y)} />
+      {/if}
+      {#if hills.includes(cell.id)}
+        <path class="hill-mark" d="M{p.x - 26} {p.y + 24} L{p.x - 8} {p.y + 6} L{p.x} {p.y + 14} L{p.x + 12} {p.y} L{p.x + 26} {p.y + 24} Z" />
       {/if}
       {#if temple}
         <path class="temple-mark" d="M{p.x - 16} {p.y + 18} L{p.x - 16} {p.y - 8} M{p.x + 16} {p.y + 18} L{p.x + 16} {p.y - 8} M{p.x - 22} {p.y - 10} L{p.x + 22} {p.y - 10} M{p.x - 19} {p.y - 2} L{p.x + 19} {p.y - 2}" />
@@ -166,6 +175,13 @@
   .cell[data-terrain="sand"] rect,
   .cell[data-terrain="sand"] polygon {
     fill: var(--terrain-sand);
+  }
+  .hill-mark {
+    fill: var(--terrain-grass);
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    opacity: 0.85;
+    pointer-events: none;
   }
   .cell.temple-red rect,
   .cell.temple-red polygon {

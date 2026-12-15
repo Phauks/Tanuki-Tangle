@@ -28,6 +28,8 @@
     clickable: Set<CellId>;
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
+    /** Hill cells to mark, when the Hold the hill rule is on. */
+    hills?: CellId[];
     oncell: (cell: CellId) => void;
   }
 
@@ -45,6 +47,7 @@
     clickable,
     ninja,
     lastMove,
+    hills = [],
     oncell,
   }: Props = $props();
 
@@ -140,6 +143,7 @@
       {clickable}
       {ninja}
       {lastMove}
+      {hills}
       {oncell}
       overlay={!!scene}
       bind:element={svg}

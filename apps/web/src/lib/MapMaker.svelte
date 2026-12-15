@@ -10,7 +10,7 @@
 
   let { maps, onsave }: Props = $props();
 
-  type Tool = "cells" | "master" | "student" | "temple" | "center" | Terrain | "plain";
+  type Tool = "cells" | "master" | "student" | "temple" | "center" | "hill" | Terrain | "plain";
 
   const SQRT3 = Math.sqrt(3);
 
@@ -25,6 +25,8 @@
   let students = $state<CellId[]>([]);
   /** Red's temples. Blue's are their mirror images. */
   let temples = $state<CellId[]>([]);
+  /** Hill cells for the Hold the hill rule. */
+  let hills = $state<CellId[]>([]);
   let center = $state<CellId | null>(null);
   let tool = $state<Tool>("cells");
   let symmetric = $state(true);
@@ -71,6 +73,7 @@
       center = cellId(0, 0);
     }
     temples = master ? [master] : [];
+    hills = [];
     problem = "";
   }
 
@@ -104,6 +107,7 @@
         if (present) {
           students = students.filter((s) => s !== c);
           temples = temples.filter((s) => s !== c);
+          hills = hills.filter((s) => s !== c);
           if (master === c) master = null;
           if (center === c) center = null;
         }
@@ -116,6 +120,11 @@
       if (master && temples.length === 1 && temples[0] === master) temples = [id];
       master = id;
       students = students.filter((s) => s !== id);
+    } else if (tool === "hill") {
+      const adding = !hills.includes(id);
+      both((c) => {
+        hills = adding ? [...hills.filter((h) => h !== c), c] : hills.filter((h) => h !== c);
+      });
     } else if (tool === "temple") {
       temples = temples.includes(id) ? temples.filter((s) => s !== id) : [...temples, id];
     } else if (tool === "student") {
@@ -153,6 +162,7 @@
       temples: { red: redTemples[0] as CellId, blue: mirror(redTemples[0] as CellId) },
       ...(redTemples.length > 1 ? { extraTemples: { red: redTemples.slice(1), blue: redTemples.slice(1).map(mirror) } } : {}),
       center,
+      ...(hills.length ? { hills: [...hills] } : {}),
     };
   }
 
@@ -185,6 +195,7 @@
     master = map.start.red.master;
     students = [...map.start.red.students];
     temples = templesOf(map, "red");
+    hills = [...(map.hills ?? [])];
     center = map.center;
     problem = "";
   }
@@ -209,11 +220,16 @@
 
   const blue = $derived({ master: master ? mirror(master) : null, students: students.map(mirror), temples: temples.map(mirror) });
 
-  const pieceTools: { id: Tool; key: "mapMaker.toolMaster" | "mapMaker.toolStudent" | "mapMaker.toolTemple" | "mapMaker.toolCenter"; icon: string }[] = [
+  const pieceTools: {
+    id: Tool;
+    key: "mapMaker.toolMaster" | "mapMaker.toolStudent" | "mapMaker.toolTemple" | "mapMaker.toolCenter" | "mapMaker.toolHill";
+    icon: string;
+  }[] = [
     { id: "master", key: "mapMaker.toolMaster", icon: "master" },
     { id: "student", key: "mapMaker.toolStudent", icon: "student" },
     { id: "temple", key: "mapMaker.toolTemple", icon: "temple" },
     { id: "center", key: "mapMaker.toolCenter", icon: "spirit" },
+    { id: "hill", key: "mapMaker.toolHill", icon: "hill" },
   ];
 </script>
 
@@ -242,6 +258,7 @@
               {#if item.icon === "master"}<circle r="0.75" class="red master" />
               {:else if item.icon === "student"}<circle r="0.55" class="red" />
               {:else if item.icon === "temple"}<rect x="-0.8" y="-0.8" width="1.6" height="1.6" rx="0.2" class="temple-mark red-temple" />
+              {:else if item.icon === "hill"}<path d="M-0.9 0.7 L-0.3 -0.2 L0 0.2 L0.4 -0.6 L0.9 0.7 Z" class="hill-mark" />
               {:else}<circle r="0.45" class="spirit" />{/if}
             </svg>
             {t(item.key)}
@@ -249,6 +266,7 @@
         {/each}
       </div>
       {#if tool === "temple"}<p class="hint">{t("mapMaker.toolTempleHint")}</p>{/if}
+      {#if tool === "hill"}<p class="hint">{t("mapMaker.toolHillHint")}</p>{/if}
       <span class="group-label">{t("mapMaker.ground")}</span>
       <div class="chips">
         <button type="button" class="chip" role="radio" aria-checked={tool === "cells"} onclick={() => (tool = "cells")}>
@@ -293,6 +311,7 @@
           <polygon points={hexPoints(p.x, p.y)} />
         {/if}
         {#if cell}
+          {#if hills.includes(slot.id)}<path d="M{p.x - 0.4} {p.y + 0.35} L{p.x - 0.12} {p.y - 0.02} L{p.x} {p.y + 0.12} L{p.x + 0.18} {p.y - 0.15} L{p.x + 0.4} {p.y + 0.35} Z" class="hill-mark" />{/if}
           {#if temples.includes(slot.id)}<rect x={p.x - 0.36} y={p.y - 0.36} width="0.72" height="0.72" rx="0.1" class="temple-mark red-temple" />{/if}
           {#if blue.temples.includes(slot.id)}<rect x={p.x - 0.36} y={p.y - 0.36} width="0.72" height="0.72" rx="0.1" class="temple-mark blue-temple" />{/if}
           {#if master === slot.id}<circle cx={p.x} cy={p.y} r="0.34" class="red master" />{/if}
@@ -385,6 +404,11 @@
     fill: none;
     stroke-width: 0.08;
     stroke-dasharray: 0.16 0.08;
+  }
+  .hill-mark {
+    fill: var(--terrain-grass);
+    stroke: var(--muted);
+    stroke-width: 0.04;
   }
   .red-temple {
     stroke: var(--red);

@@ -12,6 +12,7 @@ export default {
     yourMaps: "Your maps",
     cards: "Cards",
     rules: "Rules",
+    hillTurns: "Turns in a row on the hill to win",
     players: "Players",
     againstComputer: "Against the computer",
     twoPlayers: "Two players on this device",
@@ -45,6 +46,13 @@ export default {
     chosen: "Chosen",
     needsWind: "Needs the Wind Spirit rule",
     onikageOnly: "OniKage uses only shuriken cards",
+  },
+  settings: {
+    label: "Settings",
+    concede: "Concede this game",
+    concedeConfirm: "Press again to concede",
+    soundOn: "Sound on",
+    sceneOn: "Show the scene",
   },
   sound: {
     label: "Sound",

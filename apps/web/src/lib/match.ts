@@ -58,6 +58,9 @@ export function buildConfig(
     board: prefs.board.startsWith("map:") ? (JSON.parse(JSON.stringify(board)) as BoardDefinition) : board.id,
     cardSets: sets,
     modules,
+    ...(modules.includes("hill")
+      ? { hillTurns: Math.max(1, Math.min(20, Math.round(prefs.hillTurns) || 3)) }
+      : {}),
     ...(excludedCards.length ? { excludedCards } : {}),
     ...(custom.length ? { customCards: JSON.parse(JSON.stringify(custom)) as CardDefinition[] } : {}),
   };
