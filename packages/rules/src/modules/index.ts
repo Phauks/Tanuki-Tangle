@@ -1,0 +1,18 @@
+import type { ModuleId } from "../types";
+import { draftModule } from "./draft";
+import { knowledgeModule } from "./knowledge";
+import type { RuleModule } from "./module";
+import { onikageModule } from "./onikage";
+import { windSpiritModule } from "./wind-spirit";
+
+/** Order matters: setup hooks run in this order. */
+export const RULE_MODULES: Record<ModuleId, RuleModule> = {
+  "wind-spirit": windSpiritModule,
+  knowledge: knowledgeModule,
+  onikage: onikageModule,
+  draft: draftModule,
+};
+
+export const MODULE_ORDER: ModuleId[] = ["wind-spirit", "knowledge", "onikage", "draft"];
+
+export type { MoveHelpers, RuleModule } from "./module";

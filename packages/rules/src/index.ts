@@ -1,0 +1,25 @@
+/**
+ * The rules engine: board shapes, cards as data and rule modules, driven by one
+ * pure function. The browser and the match server run the same code.
+ *
+ *   const state = createInitialState(defaultMatchConfig, seed);
+ *   const result = applyAction(state, "red", action);
+ *   const view = viewFor(result.state, "blue");
+ */
+export * from "./types";
+export {
+  RULES_VERSION,
+  applyAction,
+  createInitialState,
+  defaultMatchConfig,
+  getStatus,
+  legalActions,
+  takeChoices,
+  validateConfig,
+  viewFor,
+} from "./engine";
+export { BOARD_PRESETS, boardIndex, cellId, hexitamaBoard, rectangleBoard, stepFrom, validateBoard } from "./boards";
+export { ALL_CARDS, CARD_SETS } from "./cards";
+export { MODULE_ORDER, RULE_MODULES } from "./modules";
+export type { RuleModule } from "./modules";
+export { chooseBotAction } from "./bot";
