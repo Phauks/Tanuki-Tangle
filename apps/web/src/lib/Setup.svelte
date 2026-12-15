@@ -3,6 +3,7 @@
   import type { BoardDefinition, CardDefinition, MatchConfig, ModuleId } from "@game/rules";
   import CardPicker from "./CardPicker.svelte";
   import { t, tDynamic } from "./i18n/index.svelte";
+  import { LEVEL_ORDER } from "@game/opponent";
   import { buildConfig, resolveChoice } from "./match";
   import type { Preferences } from "./storage";
 
@@ -81,6 +82,15 @@
           <option value="red">{t("setup.redBottom")}</option>
         </select>
       </label>
+      <label>
+        {t("opponent.difficulty")}
+        <select bind:value={prefs.level}>
+          {#each LEVEL_ORDER as id (id)}
+            <option value={id}>{t(`opponent.levels.${id}`)}</option>
+          {/each}
+        </select>
+      </label>
+      <span class="hint">{t(`opponent.hints.${prefs.level}`)}</span>
     {/if}
   </fieldset>
 

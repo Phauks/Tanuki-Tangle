@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     applyAction,
-    chooseBotAction,
     createInitialState,
     legalActions,
     newRecord,
@@ -12,6 +11,8 @@
   import type { Action, CardId, CellId, GameRecord, GameState, MatchConfig, Seat } from "@game/rules";
   import Board from "./Board.svelte";
   import Card from "./Card.svelte";
+  import type { LevelId } from "@game/opponent";
+  import { think } from "./opponent";
   import { cardName, t } from "./i18n/index.svelte";
   import { cuesForEvents, moodFor, sound } from "./sound";
   import { saveGame } from "./storage";
@@ -21,10 +22,11 @@
     config: MatchConfig;
     opponent: "local" | "computer";
     computerSeat: Seat;
+    level: LevelId;
     onexit: () => void;
   }
 
-  let { config, opponent, computerSeat, onexit }: Props = $props();
+  let { config, opponent, computerSeat, level, onexit }: Props = $props();
 
   type MoveAction = Extract<Action, { type: "move" }>;
 
@@ -48,7 +50,7 @@
   sound.playAll(cuesForEvents(opening.lastEvents, opening, null));
 
   function persist() {
-    saveGame({ id: gameId, record, opponent, computerSeat });
+    saveGame({ id: gameId, record, opponent, computerSeat, ...(opponent === "computer" ? { level } : {}) });
   }
   persist();
 
@@ -197,19 +199,31 @@
     selectedCard = selectedCard === card ? null : card;
   }
 
-  // The computer opponent takes its turn after a short pause.
+  // The computer opponent thinks in a Web Worker, seeing only its own view, and
+  // never answers sooner than a short pause so its moves can be followed.
   $effect(() => {
     if (opponent !== "computer") return;
     const s = game.status;
     const waiting = s.kind === "playing" ? s.toMove === computerSeat : s.kind === "setup" ? s.waitingFor.includes(computerSeat) : false;
     if (!waiting) return;
     const current = game;
-    const timer = setTimeout(() => {
-      if (game !== current) return;
-      const action = chooseBotAction(current, computerSeat, Math.random());
-      if (action) act(computerSeat, action);
-    }, 650);
-    return () => clearTimeout(timer);
+    const started = performance.now();
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void think(viewFor(current, computerSeat), computerSeat, level).then((action) => {
+      if (cancelled) return;
+      timer = setTimeout(
+        () => {
+          if (cancelled || game !== current || !action) return;
+          act(computerSeat, action);
+        },
+        Math.max(0, 650 - (performance.now() - started)),
+      );
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   });
 
   const statusLine = $derived.by(() => {

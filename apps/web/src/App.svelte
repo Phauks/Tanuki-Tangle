@@ -124,7 +124,7 @@
   {#if screen === "play"}
     {#if match}
       {#key match.key}
-        <Game config={match.config} opponent={prefs.opponent} computerSeat={prefs.computerSeat} onexit={() => (match = null)} />
+        <Game config={match.config} opponent={prefs.opponent} computerSeat={prefs.computerSeat} level={prefs.level} onexit={() => (match = null)} />
       {/key}
     {:else}
       <Setup bind:prefs {maps} {customCards} onstart={start} />
