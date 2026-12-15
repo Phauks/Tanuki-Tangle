@@ -11,6 +11,12 @@ import type { Seat, Viewer } from "@game/protocol";
 export type ApplyResult<State> = { ok: true; state: State } | { ok: false; reason: string };
 
 export type GameStatus =
+  /**
+   * Before play: for example OniKage's secret Ninja picks (either seat, any
+   * order) or a card draft. The server passes actions from either seat to
+   * applyAction, which decides who may act.
+   */
+  | { kind: "setup"; waitingFor: Seat[] }
   | { kind: "playing"; toMove: Seat }
   | { kind: "finished"; winner: Seat | null; reason: string };
 
