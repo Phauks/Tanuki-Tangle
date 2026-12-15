@@ -85,6 +85,10 @@
     scene?.setStyle(sceneSettings.style);
   });
 
+  $effect(() => {
+    scene?.setPaintedBoard(sceneSettings.paintedBoard);
+  });
+
   // Keep the scene lined up with the SVG board as the page resizes.
   $effect(() => {
     const s = scene;

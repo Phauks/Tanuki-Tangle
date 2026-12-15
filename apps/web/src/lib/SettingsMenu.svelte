@@ -2,7 +2,7 @@
   import { LANGUAGES, languageCode, setLanguage, t } from "./i18n/index.svelte";
   import { PAUSE_MAX, PAUSE_MIN, computerPace, setComputerPause } from "./opponent/pace.svelte";
   import { PRINT_STYLE_IDS, type PrintStyleId } from "./scene/print";
-  import { setSceneEnabled, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
+  import { setPaintedBoard, setSceneEnabled, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
   import { session } from "./session.svelte";
   import type { SoundSettings } from "./storage";
 
@@ -87,6 +87,10 @@
           <select value={sceneSettings.style} disabled={!sceneSettings.enabled} onchange={(e) => setSceneStyle((e.currentTarget as HTMLSelectElement).value as PrintStyleId)}>
             {#each PRINT_STYLE_IDS as id (id)}<option value={id}>{t(`scene.looks.${id}`)}</option>{/each}
           </select>
+        </label>
+        <label class="row" class:off={!sceneSettings.enabled}>
+          <input type="checkbox" checked={sceneSettings.paintedBoard} disabled={!sceneSettings.enabled} onchange={(e) => setPaintedBoard((e.currentTarget as HTMLInputElement).checked)} />
+          {t("scene.paintedBoard")}
         </label>
       </div>
       <div class="section">
