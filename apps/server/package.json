@@ -8,7 +8,8 @@
     "dev": "npm run configure && wrangler dev",
     "test": "npm run configure && vp test",
     "typecheck": "npm run configure && tsc -p tsconfig.json",
-    "deploy": "npm run configure && wrangler deploy"
+    "deploy": "npm run configure && wrangler deploy",
+    "bundle": "npm run configure && wrangler deploy --dry-run --outdir dist"
   },
   "dependencies": {
     "@game/config": "*",

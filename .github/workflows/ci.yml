@@ -1,19 +1,38 @@
 name: Checks
 
+# Runs on every pull request and on main. Needs no secrets: the Worker is
+# bundled with a dry run, which checks it builds without deploying anything.
 on:
   pull_request:
   push:
     branches: [main]
 
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npx vp check
+      - name: Install
+        run: npm ci
+      - name: Format and lint
+        run: npx vp check
+      - name: Type check every package
+        run: npm run typecheck
+      - name: Test every package
+        run: npm test
+      - name: Build the web client
+        run: npm run build --workspaces --if-present
+      - name: Bundle the Worker without deploying
+        run: npm run bundle -w apps/server
