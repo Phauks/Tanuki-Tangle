@@ -52,6 +52,26 @@ describe("parseClientMessage", () => {
     expect(parseClientMessage('{"type":"join","spectate":true}')).toEqual({ type: "join", spectate: true });
   });
 
+  it("reads undo requests and answers", () => {
+    expect(parseClientMessage('{"type":"undo-request","moveNumber":4}')).toEqual({
+      type: "undo-request",
+      moveNumber: 4,
+    });
+    expect(parseClientMessage('{"type":"undo-reply","accept":false,"moveNumber":4}')).toEqual({
+      type: "undo-reply",
+      accept: false,
+      moveNumber: 4,
+    });
+    for (const raw of [
+      '{"type":"undo-request"}',
+      '{"type":"undo-request","moveNumber":-1}',
+      '{"type":"undo-reply","moveNumber":4}',
+      '{"type":"undo-reply","accept":"yes","moveNumber":4}',
+    ]) {
+      expect(parseClientMessage(raw), raw).toBeNull();
+    }
+  });
+
   it("reads an action and leaves the action itself to the rules", () => {
     expect(parseClientMessage('{"type":"action","action":{"anything":1},"moveNumber":3}')).toEqual({
       type: "action",

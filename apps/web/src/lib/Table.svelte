@@ -80,6 +80,11 @@
     const v = liveView;
     const end = log.length;
     untrack(() => {
+      if (end < (snapshots[snapshots.length - 1]?.logEnd ?? 0)) {
+        // The log got shorter: a move was taken back, so forget the states after it.
+        snapshots = snapshots.filter((snap) => snap.logEnd < end);
+        reviewing = null;
+      }
       const last = snapshots[snapshots.length - 1];
       if (last && last.game === g) snapshots = [...snapshots.slice(0, -1), { game: g, view: v, logEnd: end }];
       else snapshots = [...snapshots, { game: g, view: v, logEnd: end }];
