@@ -21,6 +21,12 @@ export const paths = {
   matches: `${API_PREFIX}/matches`,
   match: (code: string) => `${API_PREFIX}/matches/${code}`,
   socket: (code: string) => `${API_PREFIX}/matches/${code}/socket`,
+  /** A seated player's picture, as an image. PlayerInfo.picture gives the full address. */
+  picture: (code: string, seat: Seat) => `${API_PREFIX}/matches/${code}/pictures/${seat}`,
+  /** Public rooms waiting for a second player. */
+  rooms: `${API_PREFIX}/rooms`,
+  /** Pairs a player with someone waiting for the same rules. */
+  matchmaking: `${API_PREFIX}/matchmaking`,
   /** The page a player opens to play a match. Served by the web client. */
   page: (code: string) => `/match/${code}`,
 } as const;
@@ -63,6 +69,37 @@ function defaultRandomBytes(n: number): Uint8Array {
 export interface CreateMatchRequest<Config = unknown> {
   /** Board, cards and rule modules. Leave out for a classic match. */
   config?: Config;
+  /** List the room on GET /api/rooms while it waits for a second player. */
+  public?: boolean;
+  /** A short description shown in the public list, such as the board and card set. */
+  label?: string;
+}
+
+/** The longest public room label, in characters. */
+export const MAX_LABEL_LENGTH = 60;
+
+/** A public room waiting for a second player. */
+export interface PublicRoom {
+  code: string;
+  label: string | null;
+  host: { name: string | null; picture: string | null };
+  createdAt: number;
+}
+
+export interface PublicRoomsResponse {
+  rooms: PublicRoom[];
+}
+
+export interface MatchmakingRequest<Config = unknown> {
+  /** Only players who chose the same rules are paired. Leave out for a classic match. */
+  config?: Config;
+}
+
+export interface MatchmakingResponse {
+  /** Open this room as usual (paths.page(code)). */
+  code: string;
+  /** True when no one was waiting, so this is a new room waiting for an opponent. */
+  waiting: boolean;
 }
 
 export interface CreateMatchResponse {
@@ -72,6 +109,7 @@ export interface CreateMatchResponse {
 export interface MatchSummary {
   code: string;
   createdAt: number;
+  public: boolean;
   phase: MatchPhase;
   players: PlayersInfo;
 }
@@ -89,6 +127,8 @@ export interface PlayerInfo {
   claimed: boolean;
   connected: boolean;
   name: string | null;
+  /** The address of the player's picture (use it as an image source), or null. */
+  picture: string | null;
 }
 
 export type PlayersInfo = Record<Seat, PlayerInfo>;
@@ -101,6 +141,11 @@ export interface JoinMessage {
   token?: string;
   /** Shown to the other player. Trimmed to 24 characters. */
   name?: string;
+  /**
+   * The player's picture as a data URL (image/png, image/jpeg or image/webp,
+   * base64), at most MAX_PICTURE_LENGTH characters. About 96 pixels square is plenty.
+   */
+  picture?: string;
   /** Set to watch without taking a free seat. */
   spectate?: boolean;
 }
@@ -177,8 +222,24 @@ export type ServerMessage<View = unknown, Status = unknown, Action = unknown> =
 
 // ------------------------------------------------------------------ parsing
 
+/** The longest picture data URL the server accepts, in characters (about 24 KB of image). */
+export const MAX_PICTURE_LENGTH = 32_768;
+
 /** The longest client message the server reads, in characters. */
-export const MAX_CLIENT_MESSAGE_LENGTH = 16_384;
+export const MAX_CLIENT_MESSAGE_LENGTH = MAX_PICTURE_LENGTH + 16_384;
+
+const PICTURE_PATTERN = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** True for a data URL the server will store as a player's picture. */
+export function isValidPicture(value: string): boolean {
+  return value.length <= MAX_PICTURE_LENGTH && PICTURE_PATTERN.test(value);
+}
+
+/** Trims a public room label and caps its length. Returns null when nothing is left. */
+export function cleanLabel(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  return cleanName(input, MAX_LABEL_LENGTH) || null;
+}
 
 /**
  * Checks the envelope of a message from the browser. The action inside is
@@ -204,6 +265,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         if (typeof data.name !== "string") return null;
         const name = cleanName(data.name);
         if (name) message.name = name;
+      }
+      if (data.picture !== undefined) {
+        if (typeof data.picture !== "string" || !isValidPicture(data.picture)) return null;
+        message.picture = data.picture;
       }
       if (data.spectate !== undefined) {
         if (typeof data.spectate !== "boolean") return null;
@@ -239,14 +304,14 @@ export function parseServerMessage<View = unknown, Status = unknown, Action = un
 
 export const MAX_NAME_LENGTH = 24;
 
-/** Trims a display name, drops control characters and caps its length. */
-export function cleanName(input: string): string {
+/** Trims a display name (or other short text), drops control characters and caps its length. */
+export function cleanName(input: string, maxLength = MAX_NAME_LENGTH): string {
   return (
     input
       // oxlint-disable-next-line no-control-regex -- removing control characters is the point
       .replace(/[\u0000-\u001f\u007f]/g, "")
       .trim()
-      .slice(0, MAX_NAME_LENGTH)
+      .slice(0, maxLength)
   );
 }
 
