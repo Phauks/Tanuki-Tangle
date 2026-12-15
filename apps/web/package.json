@@ -2,19 +2,22 @@
   "name": "@game/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser client: local play, play against the computer, and online play through the match server. Art and animation come later.",
+  "description": "Browser client: local play, play against the computer, online play through the match server, and the animated woodblock print scene (PixiJS and GSAP) in src/lib/scene.",
   "type": "module",
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vp test run"
   },
   "dependencies": {
     "@game/config": "*",
     "@game/opponent": "*",
     "@game/protocol": "*",
-    "@game/rules": "*"
+    "@game/rules": "*",
+    "gsap": "^3.15.1",
+    "pixi.js": "^8.23.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

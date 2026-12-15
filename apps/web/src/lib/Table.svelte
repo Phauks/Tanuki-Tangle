@@ -8,11 +8,14 @@
    */
   import { legalActions, takeChoices } from "@game/rules";
   import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
-  import type { Snippet } from "svelte";
-  import Board from "./Board.svelte";
+  import { untrack, type Snippet } from "svelte";
+  import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
   import { cardName, t } from "./i18n/index.svelte";
   import { sound } from "./sound";
+  import { captureCards, playCards } from "./scene/card-flip";
+  import SceneBoard from "./scene/SceneBoard.svelte";
+  import { motionAllowed, sceneSettings } from "./scene/settings.svelte";
   import { seatName } from "./words";
 
   interface Props {
@@ -170,11 +173,27 @@
     selectedCard = selectedCard === card ? null : card;
   }
 
+  // Cards glide to their new places after each move, wherever the move came
+  // from (this device, the computer, or the match server): note where every
+  // card is before the page updates, then animate from there once it has.
+  let table = $state<HTMLElement | null>(null);
+  let cardsBefore: Flip.FlipState | null = null;
+  $effect.pre(() => {
+    void game;
+    cardsBefore = untrack(() => (sceneSettings.enabled && motionAllowed() ? captureCards(table) : null));
+  });
+  $effect(() => {
+    void game;
+    const before = cardsBefore;
+    cardsBefore = null;
+    untrack(() => void playCards(table, before));
+  });
+
   const spare = $derived(view.spare ? view.cards[view.spare] : undefined);
   const passes = $derived(legal.filter((a) => a.type === "pass"));
 </script>
 
-<section class="table">
+<section class="table" bind:this={table}>
   <div class="status" aria-live="polite">
     <strong>{statusLine}</strong>
     {#if hint || notice}<span class="message">{hint || notice}</span>{/if}
@@ -195,9 +214,12 @@
   </div>
 
   <div class="middle">
-    <Board
+    <SceneBoard
       board={view.board}
       pieces={view.pieces}
+      events={view.lastEvents}
+      stamp={game}
+      masked={Object.values(view.modules.onikage?.ninja ?? {}).filter((id): id is string => !!id)}
       selected={selectedFrom}
       {targets}
       {revealTargets}

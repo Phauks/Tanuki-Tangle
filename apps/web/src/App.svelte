@@ -12,6 +12,8 @@
   import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
   import Setup from "./lib/Setup.svelte";
+  import { PRINT_STYLE_IDS, type PrintStyleId } from "./lib/scene/print";
+  import { setSceneEnabled, setSceneStyle, sceneSettings } from "./lib/scene/settings.svelte";
   import { sound } from "./lib/sound";
   import {
     loadCustomCards,
@@ -146,6 +148,18 @@
       <p class="subtitle">{t("app.tagline")}</p>
     </div>
     <div class="settings">
+      <label>
+        <input type="checkbox" checked={sceneSettings.enabled} onchange={(e) => setSceneEnabled((e.currentTarget as HTMLInputElement).checked)} />
+        {t("scene.label")}
+      </label>
+      {#if sceneSettings.enabled}
+        <label>
+          {t("scene.look")}
+          <select value={sceneSettings.style} onchange={(e) => setSceneStyle((e.currentTarget as HTMLSelectElement).value as PrintStyleId)}>
+            {#each PRINT_STYLE_IDS as id (id)}<option value={id}>{t(`scene.looks.${id}`)}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <label class="sound-toggle">
         <input type="checkbox" checked={!levels.muted} onchange={(e) => (levels.muted = !(e.currentTarget as HTMLInputElement).checked)} />
         {t("sound.label")}

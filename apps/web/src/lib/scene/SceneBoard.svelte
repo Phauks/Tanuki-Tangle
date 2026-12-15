@@ -1,0 +1,166 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/rules";
+  import Board from "../Board.svelte";
+  import { StoryScene } from "./scene";
+  import { motionAllowed, sceneSettings } from "./settings.svelte";
+
+  /**
+   * The board, drawn as an animated woodblock-print scene when the browser can.
+   * The plain SVG board stays on top as a see-through layer, so clicks,
+   * keyboard play and screen reader labels work exactly as before.
+   */
+  interface Props {
+    board: BoardDefinition;
+    pieces: Piece[];
+    /** What happened in the latest change, acted out by the scene. */
+    events: GameEvent[];
+    /** Changes identity whenever the game state does (pass the state object). */
+    stamp: unknown;
+    /** False when jumping to a position instead of playing into it. */
+    animate?: boolean;
+    /** Pieces the viewer may see as Ninjas. */
+    masked?: PieceId[];
+    selected: CellId | null;
+    targets: Set<CellId>;
+    revealTargets: Set<CellId>;
+    spiritTargets: Set<CellId>;
+    clickable: Set<CellId>;
+    ninja: string | null;
+    lastMove: { from: CellId; to: CellId } | null;
+    oncell: (cell: CellId) => void;
+  }
+
+  let {
+    board,
+    pieces,
+    events,
+    stamp,
+    animate = true,
+    masked = [],
+    selected,
+    targets,
+    revealTargets,
+    spiritTargets,
+    clickable,
+    ninja,
+    lastMove,
+    oncell,
+  }: Props = $props();
+
+  let host = $state<HTMLDivElement | null>(null);
+  let svg = $state<SVGSVGElement | null>(null);
+  let scene = $state<StoryScene | null>(null);
+  const motion = $derived(motionAllowed());
+
+  // Start the scene when it is switched on, and tear it down when it is switched off.
+  $effect(() => {
+    if (!sceneSettings.enabled || !host) return;
+    const element = host;
+    let alive = true;
+    let made: StoryScene | null = null;
+    void StoryScene.create(element, untrack(() => motion)).then((created) => {
+      if (!alive) {
+        created?.destroy();
+        return;
+      }
+      made = created;
+      scene = created;
+    });
+    return () => {
+      alive = false;
+      made?.destroy();
+      scene = null;
+    };
+  });
+
+  $effect(() => {
+    scene?.setMotion(motion);
+  });
+
+  $effect(() => {
+    scene?.setStyle(sceneSettings.style);
+  });
+
+  // Keep the scene lined up with the SVG board as the page resizes.
+  $effect(() => {
+    const s = scene;
+    if (!s || !host || !svg) return;
+    const element = host;
+    const board = svg;
+    const measure = () => {
+      const outer = element.getBoundingClientRect();
+      const inner = board.getBoundingClientRect();
+      const box = board.viewBox.baseVal;
+      s.setFrame({
+        left: inner.left - outer.left,
+        top: inner.top - outer.top,
+        width: inner.width,
+        viewBox: { x: box.x, y: box.y, width: box.width, height: box.height },
+      });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    observer.observe(board);
+    measure();
+    return () => observer.disconnect();
+  });
+
+  // A new game state: act out its events, then settle on its pieces.
+  const boardKey = $derived(JSON.stringify(board));
+  let shownKey = "";
+  $effect(() => {
+    const s = scene;
+    void stamp;
+    if (!s) return;
+    untrack(() => {
+      const fresh = boardKey !== shownKey;
+      if (fresh) {
+        s.setBoard($state.snapshot(board) as BoardDefinition);
+        shownKey = boardKey;
+      }
+      s.update($state.snapshot(pieces) as Piece[], animate ? ($state.snapshot(events) as GameEvent[]) : [], masked);
+    });
+  });
+
+  $effect(() => {
+    scene?.setHighlights({ selected, targets, revealTargets, spiritTargets, clickable, lastMove });
+  });
+</script>
+
+<div class="stage" class:live={!!scene} bind:this={host}>
+  <div class="board-slot">
+    <Board
+      {board}
+      {pieces}
+      {selected}
+      {targets}
+      {revealTargets}
+      {spiritTargets}
+      {clickable}
+      {ninja}
+      {lastMove}
+      {oncell}
+      overlay={!!scene}
+      bind:element={svg}
+    />
+  </div>
+</div>
+
+<style>
+  .stage {
+    position: relative;
+    display: inline-block;
+    border-radius: 1rem;
+    overflow: hidden;
+  }
+  .stage.live {
+    padding: clamp(4rem, 16vw, 8rem) clamp(0.8rem, 4vw, 2rem) clamp(1.6rem, 6vw, 3rem);
+    box-shadow: 0 0.4rem 1.2rem rgb(43 38 34 / 0.18);
+  }
+  .board-slot {
+    position: relative;
+    z-index: 1;
+    line-height: 0;
+  }
+</style>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { replayRecord, viewFor } from "@game/rules";
   import type { CellId, GameState } from "@game/rules";
-  import Board from "./Board.svelte";
+  import SceneBoard from "./scene/SceneBoard.svelte";
   import Card from "./Card.svelte";
   import { t } from "./i18n/index.svelte";
   import { cuesForEvents, moodFor, sound } from "./sound";
@@ -24,6 +24,8 @@
   let step = $state(0);
   let playing = $state(false);
   let speed = $state(1);
+  /** True when the last step went one move forward, so the scene acts it out instead of jumping. */
+  let forward = $state(false);
 
   const EMPTY = new Set<CellId>();
   const current = $derived(states[step] as GameState | undefined);
@@ -38,7 +40,9 @@
   const lines = $derived(current ? describe(current.lastEvents, current) : []);
 
   function goTo(next: number, withSound = false) {
-    step = Math.max(0, Math.min(total, next));
+    const target = Math.max(0, Math.min(total, next));
+    forward = target === step + 1;
+    step = target;
     const s = states[step];
     if (withSound && s) sound.playAll(cuesForEvents(s.lastEvents, s, null));
   }
@@ -113,9 +117,13 @@
       {/each}
     </div>
     <div class="middle">
-      <Board
+      <SceneBoard
         board={view.board}
         pieces={view.pieces}
+        events={view.lastEvents}
+        stamp={current}
+        animate={forward}
+        masked={Object.values(view.modules.onikage?.ninja ?? {}).filter((id): id is string => !!id)}
         selected={null}
         targets={EMPTY}
         revealTargets={EMPTY}

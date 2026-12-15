@@ -1,0 +1,241 @@
+import { Container, Graphics } from "pixi.js";
+import { gsap } from "gsap";
+import type { BoardDefinition, CellId, Terrain } from "@game/rules";
+import { type BoardLayout, hexCorners } from "./layout";
+import { print } from "./print";
+
+const ink = (scale = 1) => ({
+  width: print.style.line * scale,
+  color: print.colors.key,
+  join: "round" as const,
+  cap: "round" as const,
+});
+
+/**
+ * The board, printed like the rest of the scene: a wooden table block, then
+ * one tile per cell in its terrain's color with the key block's outline, and
+ * a small printed detail per terrain (grass tufts that sway, waves that roll,
+ * pebbles, planks, sand).
+ *
+ * Terrain here is only a look; if a later rule module gives terrain an effect,
+ * the same tiles show it.
+ */
+export class BoardView {
+  readonly node = new Container();
+  private readonly tiles = new Container();
+  private readonly details = new Container();
+  private readonly markers = new Container();
+  private readonly highlights = new Graphics();
+  private readonly lastMove = new Graphics();
+  private readonly loops: gsap.core.Tween[] = [];
+  private pulse: gsap.core.Tween | null = null;
+
+  constructor(
+    private readonly board: BoardDefinition,
+    private readonly layout: BoardLayout,
+    motion: boolean,
+  ) {
+    this.drawBase();
+    this.node.addChild(this.tiles, this.lastMove, this.details, this.markers);
+    for (const cell of board.cells) this.drawTile(cell.id, cell.terrain ?? "plain", motion);
+    this.markers.addChild(this.highlights);
+    if (motion)
+      this.pulse = gsap.to(this.highlights, {
+        alpha: 0.6,
+        duration: 0.8,
+        yoyo: true,
+        repeat: -1,
+        ease: "sine.inOut",
+      });
+  }
+
+  private cellShape(g: Graphics, x: number, y: number, inset: number): Graphics {
+    if (this.board.topology === "square") {
+      const half = this.layout.cellSize / 2 - inset;
+      return g.roundRect(x - half, y - half, half * 2, half * 2, 5);
+    }
+    const corners = hexCorners(x, y, this.layout.cellSize / Math.sqrt(3) - inset);
+    return g.poly(corners.flatMap((c) => [c.x, c.y]));
+  }
+
+  /** The table under the tiles, with a darker edge so it reads as a raised block. */
+  private drawBase(): void {
+    const { minX, minY, maxX, maxY } = this.layout;
+    const pad = 12;
+    const base = new Graphics();
+    base
+      .roundRect(minX - pad, minY - pad + 8, maxX - minX + pad * 2, maxY - minY + pad * 2, 10)
+      .fill(print.colors.key);
+    base
+      .roundRect(minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2, 10)
+      .fill(print.colors.table)
+      .stroke(ink());
+    this.node.addChild(base);
+  }
+
+  private drawTile(id: CellId, terrain: Terrain | "plain", motion: boolean): void {
+    const cell = this.board.cells.find((c) => c.id === id);
+    if (!cell) return;
+    const { x, y } = this.layout.pos(cell);
+    const size = this.layout.cellSize;
+    const tile = new Graphics();
+    this.cellShape(tile, x, y, 3)
+      .fill(print.colors.terrain[terrain] ?? print.colors.terrain.plain)
+      .stroke(ink(0.8));
+    this.tiles.addChild(tile);
+
+    const detail = new Container();
+    detail.position.set(x, y);
+    const r = size * 0.3;
+    switch (terrain) {
+      case "grass":
+        for (const [dx, dy] of [
+          [-0.55, 0.5],
+          [0.5, -0.45],
+          [0.15, 0.75],
+        ] as const) {
+          const tuft = new Graphics();
+          tuft.position.set(dx * r, dy * r);
+          for (const lean of [-5, 0, 5])
+            tuft
+              .moveTo(-2, 0)
+              .quadraticCurveTo(lean * 0.5, -6, lean, -12)
+              .quadraticCurveTo(lean * 0.3, -5, 2, 0);
+          tuft.fill(0x6c8d44).stroke(ink(0.5));
+          detail.addChild(tuft);
+          if (motion)
+            this.loops.push(
+              gsap.to(tuft, {
+                rotation: 0.22,
+                duration: 1.3 + Math.random(),
+                yoyo: true,
+                repeat: -1,
+                ease: "sine.inOut",
+              }),
+            );
+        }
+        break;
+      case "water":
+        // Two printed wave crests that bob.
+        for (let i = 0; i < 2; i++) {
+          const wave = new Graphics();
+          const w = r * 1.5;
+          wave.moveTo(-w, 0);
+          for (let k = 0; k < 3; k++)
+            wave.quadraticCurveTo(-w + ((k + 0.5) * (w * 2)) / 3, -7, -w + ((k + 1) * (w * 2)) / 3, 0);
+          wave
+            .lineTo(w, 4)
+            .lineTo(-w, 4)
+            .closePath()
+            .fill(i ? 0x8fb4cc : 0x7aa3bf)
+            .stroke(ink(0.5));
+          wave.position.set(0, (i - 0.4) * r * 0.9);
+          detail.addChild(wave);
+          if (motion)
+            this.loops.push(
+              gsap.to(wave, {
+                x: i ? 4 : -4,
+                y: wave.y - 2,
+                duration: 1.8,
+                yoyo: true,
+                repeat: -1,
+                ease: "sine.inOut",
+                delay: i * 0.6,
+              }),
+            );
+        }
+        break;
+      case "stone": {
+        const g = new Graphics();
+        g.ellipse(-r * 0.5, r * 0.4, 8, 5.5)
+          .ellipse(r * 0.45, -r * 0.3, 10, 6.5)
+          .ellipse(r * 0.2, r * 0.75, 5.5, 4)
+          .fill(0xb3ab9c)
+          .stroke(ink(0.5));
+        detail.addChild(g);
+        break;
+      }
+      case "wood": {
+        const g = new Graphics();
+        for (const dy of [-0.55, 0.05, 0.65]) g.rect(-r * 1.2, dy * r * 1.4, r * 2.4, 3);
+        g.fill(0xb58e57);
+        detail.addChild(g);
+        break;
+      }
+      case "sand": {
+        const g = new Graphics();
+        for (let i = 0; i < 9; i++) g.circle((Math.sin(i * 7.3) * r) | 0, (Math.cos(i * 4.1) * r) | 0, 1.8);
+        g.fill(0xc4a464);
+        detail.addChild(g);
+        break;
+      }
+      default:
+        break;
+    }
+    this.details.addChild(detail);
+
+    const temple = this.board.temples.red === id ? "red" : this.board.temples.blue === id ? "blue" : null;
+    if (temple) this.drawGate(x, y, size, temple);
+  }
+
+  /** A small torii gate on each home shrine, in its owner's color. */
+  private drawGate(x: number, y: number, size: number, seat: "red" | "blue"): void {
+    const color = print.colors[seat].main;
+    const gate = new Graphics();
+    gate.position.set(x, y);
+    gate.scale.set(size / 80);
+    gate.rect(-17, -10, 5, 30).rect(12, -10, 5, 30);
+    gate
+      .moveTo(-27, -17)
+      .quadraticCurveTo(0, -23, 27, -17)
+      .lineTo(25, -11)
+      .quadraticCurveTo(0, -16, -25, -11)
+      .closePath();
+    gate.rect(-20, -6, 40, 4);
+    gate.fill({ color, alpha: 0.7 }).stroke(ink(0.5));
+    this.details.addChild(gate);
+  }
+
+  /** Redraws where the picked piece may go, and which cells the last move touched. */
+  setHighlights(h: {
+    selected: CellId | null;
+    targets: Set<CellId>;
+    revealTargets: Set<CellId>;
+    spiritTargets: Set<CellId>;
+    lastMove: { from: CellId; to: CellId } | null;
+  }): void {
+    const pos = (id: CellId) => {
+      const cell = this.board.cells.find((c) => c.id === id);
+      return cell ? this.layout.pos(cell) : null;
+    };
+    const size = this.layout.cellSize;
+    this.lastMove.clear();
+    for (const id of h.lastMove ? [h.lastMove.from, h.lastMove.to] : []) {
+      const p = pos(id);
+      if (p)
+        this.cellShape(this.lastMove, p.x, p.y, 6).fill({
+          color: print.colors.highlight.lastMove,
+          alpha: 0.22,
+        });
+    }
+    const g = this.highlights;
+    g.clear();
+    // Rings and dots in flat color.
+    const ring = (id: CellId, color: number, dot: boolean) => {
+      const p = pos(id);
+      if (!p) return;
+      g.circle(p.x, p.y, size * 0.33).stroke({ width: size * 0.06, color, alpha: 0.85 });
+      if (dot) g.circle(p.x, p.y, size * 0.11).fill({ color, alpha: 0.85 });
+    };
+    if (h.selected) ring(h.selected, print.colors.highlight.selected, false);
+    for (const id of h.targets)
+      ring(id, h.revealTargets.has(id) ? print.colors.highlight.reveal : print.colors.highlight.target, true);
+    for (const id of h.spiritTargets) ring(id, print.colors.highlight.spirit, true);
+  }
+
+  destroy(): void {
+    this.pulse?.kill();
+    for (const loop of this.loops) loop.kill();
+    this.node.destroy({ children: true });
+  }
+}
