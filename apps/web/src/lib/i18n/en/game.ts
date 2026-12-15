@@ -7,12 +7,18 @@ export default {
     spirit: "the Wind Spirit",
     spiritTitle: "Wind Spirit",
     hiddenNinja: "{piece} (your hidden Ninja)",
+    stuck: "{piece}, stuck in the mire",
   },
   board: {
     label: "Game board",
     cell: "Cell {cell}",
     cellTemple: "Cell {cell}, {seat} temple",
     cellHill: "Cell {cell}, hill",
+    cellClosed: {
+      one: "Cell {cell}, caved-in sinkhole, closed for {count} more turn",
+      other: "Cell {cell}, caved-in sinkhole, closed for {count} more turns",
+    },
+    closedTitle: { one: "Closed for {count} more turn", other: "Closed for {count} more turns" },
   },
   card: {
     students: "Students",
@@ -116,6 +122,8 @@ export default {
     winResign: "{seat} wins because the other player resigned.",
     winHill: "{seat} wins by holding the hill.",
     hillHeld: "{seat} holds the hill ({count} of {needed}).",
+    stuck: "{piece} is stuck in the mire and cannot move next turn.",
+    closed: "The sinkhole caves in behind it.",
     over: "The game is over.",
   },
 };

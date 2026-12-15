@@ -91,6 +91,20 @@ export function positionKey(state: GameState, toMove: Seat): string {
       `${o.revealed.red ? 1 : 0}${o.revealed.blue ? 1 : 0}${cellOf(o.ninja.red)}/${cellOf(o.ninja.blue)}`,
     );
   }
+  const terrain = state.modules.terrain;
+  if (terrain) {
+    // Held pieces and closed sinkholes, as turns still to go, so the same hold reached later matches.
+    const left = (until: number) => until - state.moveNumber;
+    const stuck = state.pieces
+      .filter((p) => (terrain.stuck[p.id] ?? -1) >= state.moveNumber)
+      .map((p) => `${p.cell}:${left(terrain.stuck[p.id] as number)}`)
+      .sort();
+    const closed = Object.entries(terrain.closed)
+      .filter(([, until]) => until >= state.moveNumber)
+      .map(([cell, until]) => `${cell}:${left(until)}`)
+      .sort();
+    if (stuck.length || closed.length) parts.push(stuck.join(","), closed.join(","));
+  }
   return parts.join("|");
 }
 

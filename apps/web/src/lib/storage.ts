@@ -24,6 +24,8 @@ export interface Preferences {
   modules: ModuleId[];
   /** Hold the hill: turns in a row on a hill needed to win. */
   hillTurns: number;
+  /** Terrain rules: turns a sinkhole stays closed after a piece leaves it. */
+  sinkholeTurns: number;
   opponent: "local" | "computer" | "online";
   computerSeat: Seat;
   /** How strong the computer opponent plays. */
@@ -43,6 +45,7 @@ export function defaultPreferences(): Preferences {
     board: "classic",
     modules: [],
     hillTurns: 3,
+    sinkholeTurns: 2,
     opponent: "computer",
     computerSeat: "blue",
     level: "medium",

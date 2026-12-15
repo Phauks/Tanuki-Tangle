@@ -79,6 +79,12 @@
               <input type="number" min="1" max="20" bind:value={prefs.hillTurns} />
             </label>
           {/if}
+          {#if id === "terrain" && prefs.modules.includes("terrain")}
+            <label class="sub-option">
+              {t("setup.sinkholeTurns")}
+              <input type="number" min="1" max="10" bind:value={prefs.sinkholeTurns} />
+            </label>
+          {/if}
         {/each}
       </fieldset>
     </Tabs.Content>

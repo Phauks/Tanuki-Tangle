@@ -233,6 +233,14 @@ export class SoundDirector {
       case "step-sand":
         this.noise(t, 0.2, 2600, 0.5, 0.25);
         break;
+      case "step-mire":
+        this.noise(t, 0.3, 500, 0.7, 0.4, "lowpass");
+        this.tone(140, t + 0.05, 0.25, "sine", 0.15, undefined, 90);
+        break;
+      case "step-sinkhole":
+        this.noise(t, 0.25, 1400, 0.6, 0.3);
+        this.tone(120, t + 0.08, 0.3, "triangle", 0.12, undefined, 70);
+        break;
       case "capture":
         this.noise(t, 0.3, 400, 0.7, 0.6, "lowpass");
         this.tone(220, t, 0.25, "triangle", 0.25, undefined, 110);

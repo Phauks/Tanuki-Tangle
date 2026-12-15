@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { terrainMarks } from "./terrain-marks";
   import { hillsOf, replayRecord, viewFor } from "@game/rules";
   import type { CellId, GameState } from "@game/rules";
   import SceneBoard from "./scene/SceneBoard.svelte";
@@ -132,6 +133,7 @@
         ninja={null}
         {lastMove}
         hills={current?.modules.hill ? hillsOf(current.board) : []}
+        marks={terrainMarks(view)}
         oncell={() => {}}
       />
       <aside class="side">

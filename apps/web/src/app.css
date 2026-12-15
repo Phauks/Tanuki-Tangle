@@ -24,6 +24,11 @@
   --terrain-wood: #e4c99e;
   --terrain-water: #bcd8ea;
   --terrain-sand: #f0e2b8;
+  --terrain-mire: #b7a888;
+  --terrain-sinkhole: #dccaa0;
+  /* A sinkhole that has caved in, and the mud that holds a piece in a mire. */
+  --sinkhole-open: #4a3b2c;
+  --mire-mud: #8a7656;
   --page: #efe5d0;
 
   /*
