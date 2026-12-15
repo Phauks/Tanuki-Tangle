@@ -14,10 +14,14 @@
     seat?: "red" | "blue" | "waiting";
     /** Smaller drawing for long lists. */
     compact?: boolean;
+    /** One of the cards to pick between: drawn with a pulsing ring. */
+    choosing?: boolean;
+    /** A second drawing of a card already on the table, left out of the card glide. */
+    copy?: boolean;
     onclick?: () => void;
   }
 
-  let { card, seat, flipped = false, selected = false, highlighted = false, dimmed = false, note, compact = false, onclick }: Props = $props();
+  let { card, seat, flipped = false, selected = false, highlighted = false, dimmed = false, note, compact = false, choosing = false, copy = false, onclick }: Props = $props();
 
   const SQRT3 = Math.sqrt(3);
 
@@ -96,12 +100,13 @@
   class:selected
   class:highlighted
   class:dimmed
+  class:choosing
   class:flipped
   type="button"
   {onclick}
   aria-pressed={selected}
   title={description || undefined}
-  data-flip-id={card.id}
+  data-flip-id={copy ? undefined : card.id}
 >
   <span class="name">{cardName(card)}</span>
   <span class="grids">
@@ -189,6 +194,14 @@
   .card.compact[class*="seat-"] .name {
     margin: 0 -0.4rem;
   }
+  svg {
+    transition: transform 0.35s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    svg {
+      transition: none;
+    }
+  }
   .card.flipped svg {
     transform: rotate(180deg);
   }
@@ -200,6 +213,25 @@
   }
   .card.highlighted {
     border-color: var(--accent);
+  }
+  .card.choosing {
+    border-color: var(--accent);
+    animation: choose-pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes choose-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 var(--keyline) var(--accent), var(--shadow-print);
+    }
+    50% {
+      box-shadow: 0 0 0 calc(3 * var(--keyline)) var(--accent), var(--shadow-print);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card.choosing {
+      animation: none;
+      box-shadow: 0 0 0 calc(2 * var(--keyline)) var(--accent), var(--shadow-print);
+    }
   }
   .card.dimmed {
     opacity: 0.55;
