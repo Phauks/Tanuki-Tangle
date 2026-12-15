@@ -1,0 +1,195 @@
+import { env } from "cloudflare:workers";
+import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { describe, expect, it } from "vite-plus/test";
+import { KEEP_FINISHED_MATCH_MS, KEEP_IDLE_MATCH_MS } from "../src/match";
+import { Player, api, createMatch, startMatch } from "./helpers";
+
+describe("joining", () => {
+  it("seats two players, then the rest watch", async () => {
+    const code = await createMatch();
+    const a = await Player.connect(code);
+    a.send({ type: "join", name: "Ada" });
+    const welcomeA = await a.next("welcome");
+    expect(welcomeA.seat).toBe("red");
+    expect(welcomeA.token).toEqual(expect.any(String));
+    const waiting = await a.next("state");
+    expect(waiting.phase).toBe("waiting");
+    expect(waiting.players.red).toEqual({ claimed: true, connected: true, name: "Ada" });
+
+    const b = await Player.connect(code);
+    b.send({ type: "join" });
+    expect((await b.next("welcome")).seat).toBe("blue");
+    const playing = await a.next("state");
+    expect(playing.phase).toBe("playing");
+    expect(playing.moveNumber).toBe(0);
+
+    const c = await Player.connect(code);
+    c.send({ type: "join" });
+    const welcomeC = await c.next("welcome");
+    expect(welcomeC.seat).toBeNull();
+    expect(welcomeC.token).toBeUndefined();
+    expect((await c.next("state")).view.mySecret).toBeNull();
+  });
+
+  it("lets a player take their seat back with the token", async () => {
+    const { code, tokens } = await startMatch();
+    const again = await Player.connect(code);
+    again.send({ type: "join", token: tokens.red! });
+    const welcome = await again.next("welcome");
+    expect(welcome.seat).toBe("red");
+    expect(welcome.token).toBeUndefined();
+  });
+
+  it("refuses a wrong token and lets the socket join again", async () => {
+    const code = await createMatch();
+    const p = await Player.connect(code);
+    p.send({ type: "join", token: "not-a-real-token" });
+    expect((await p.next("rejected")).code).toBe("bad-token");
+    p.send({ type: "join" });
+    expect((await p.next("welcome")).seat).toBe("red");
+  });
+
+  it("can join as a spectator even when a seat is free", async () => {
+    const code = await createMatch();
+    const p = await Player.connect(code);
+    p.send({ type: "join", spectate: true });
+    expect((await p.next("welcome")).seat).toBeNull();
+  });
+
+  it("refuses a socket for a match that doesn't exist", async () => {
+    const response = await api("/api/matches/ZZZZZ2/socket", { headers: { Upgrade: "websocket" } });
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("playing", () => {
+  it("plays a move and sends each player their own view", async () => {
+    const { first, second } = await startMatch();
+    first.send({ type: "action", action: { type: "step" }, moveNumber: 0 });
+
+    const mine = await first.next("state");
+    const theirs = await second.next("state");
+    expect(mine.moveNumber).toBe(1);
+    expect(mine.lastMove).toMatchObject({ action: { type: "step" }, moveNumber: 1 });
+    expect(theirs.lastMove).toEqual(mine.lastMove);
+    expect(mine.view.steps).toEqual(theirs.view.steps);
+    // Each seat sees only its own secret.
+    expect(mine.view.mySecret).not.toBeNull();
+    expect(theirs.view.mySecret).not.toBeNull();
+    expect(mine.view).not.toEqual(theirs.view);
+  });
+
+  it("refuses moves out of turn, stale moves and junk", async () => {
+    const { first, second } = await startMatch();
+
+    second.send({ type: "action", action: { type: "step" }, moveNumber: 0 });
+    expect(await second.next("rejected")).toMatchObject({ code: "illegal" });
+
+    first.send({ type: "action", action: { type: "step" }, moveNumber: 7 });
+    expect(await first.next("rejected")).toMatchObject({ code: "stale" });
+    expect((await first.next("state")).moveNumber).toBe(0);
+
+    first.send({ type: "action", action: { type: "teleport" }, moveNumber: 0 });
+    expect(await first.next("rejected")).toMatchObject({ code: "illegal" });
+
+    first.sendRaw("this is not json");
+    expect(await first.next("rejected")).toMatchObject({ code: "bad-message" });
+  });
+
+  it("refuses moves before both seats are taken and from spectators", async () => {
+    const code = await createMatch();
+    const a = await Player.connect(code);
+    a.send({ type: "join" });
+    await a.next("welcome");
+    a.send({ type: "action", action: { type: "step" }, moveNumber: 0 });
+    expect(await a.next("rejected")).toMatchObject({ code: "waiting" });
+
+    const watcher = await Player.connect(code);
+    watcher.send({ type: "action", action: { type: "step" }, moveNumber: 0 });
+    expect(await watcher.next("rejected")).toMatchObject({ code: "not-seated" });
+  });
+
+  it("plays a whole game to the end and then refuses further moves", async () => {
+    const { first, second } = await startMatch();
+    let moveNumber = 0;
+    // Stand-in game: first to 3 steps wins, so the first mover wins on move 5.
+    for (const player of [first, second, first, second, first]) {
+      player.send({ type: "action", action: { type: "step" }, moveNumber });
+      const expected = moveNumber + 1;
+      moveNumber = (await player.next("state", (m) => m.moveNumber === expected)).moveNumber;
+    }
+    const final = await second.next("state", (m) => m.moveNumber === 5);
+    expect(final.phase).toBe("finished");
+    expect(final.status).toMatchObject({ kind: "finished" });
+
+    second.send({ type: "action", action: { type: "step" }, moveNumber });
+    expect(await second.next("rejected")).toMatchObject({ code: "finished" });
+  });
+
+  it("tells the other player when someone disconnects", async () => {
+    const { first, second } = await startMatch();
+    second.close();
+    const presence = await first.next("presence");
+    const seats = Object.values(presence.players);
+    expect(seats.filter((p) => p.connected)).toHaveLength(1);
+  });
+});
+
+describe("storage and hibernation", () => {
+  it("keeps the game and the sockets' seats across hibernation", async () => {
+    const { code, first, second } = await startMatch();
+    first.send({ type: "action", action: { type: "step" }, moveNumber: 0 });
+    await second.next("state");
+
+    // Tear the object out of memory; its sockets hibernate and stay open.
+    await evictDurableObject(env.MATCHES.getByName(code));
+
+    second.send({ type: "action", action: { type: "step" }, moveNumber: 1 });
+    const state = await first.next("state", (m) => m.moveNumber === 2);
+    expect(state.view.steps.red + state.view.steps.blue).toBe(2);
+  });
+
+  it("records every move in the move log", async () => {
+    const { code, first } = await startMatch();
+    first.send({ type: "action", action: { type: "step" }, moveNumber: 0 });
+    await first.next("state");
+    const moves = await runInDurableObject(env.MATCHES.getByName(code), (_instance, state) =>
+      state.storage.sql.exec("SELECT move_number, action FROM moves").toArray(),
+    );
+    expect(moves).toEqual([{ move_number: 1, action: '{"type":"step"}' }]);
+  });
+
+  it("deletes a match after it sits idle, and keeps it before then", async () => {
+    const code = await createMatch();
+    const stub = env.MATCHES.getByName(code);
+
+    // Not idle long enough yet: the alarm only reschedules.
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await stub.summary()).not.toBeNull();
+
+    await runInDurableObject(stub, async (_instance, state) => {
+      state.storage.sql.exec("UPDATE match SET updated_at = ?", Date.now() - KEEP_IDLE_MATCH_MS - 1);
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await stub.summary()).toBeNull();
+    expect((await api(`/api/matches/${code}`)).status).toBe(404);
+  });
+
+  it("keeps a finished match for a shorter time", async () => {
+    const code = await createMatch();
+    const stub = env.MATCHES.getByName(code);
+    await runInDurableObject(stub, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE match SET finished = 1, updated_at = ?",
+        Date.now() - KEEP_FINISHED_MATCH_MS - 1,
+      );
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await stub.summary()).toBeNull();
+  });
+
+  it("won't create two matches under one code", async () => {
+    const code = await createMatch();
+    expect(await env.MATCHES.getByName(code).create(code)).toEqual({ ok: false, reason: "exists" });
+  });
+});

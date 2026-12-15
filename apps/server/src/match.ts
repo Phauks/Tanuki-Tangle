@@ -1,0 +1,417 @@
+/**
+ * One Durable Object per match.
+ *
+ * It holds the authoritative game state in its own SQLite database, accepts
+ * both players' WebSockets with the Hibernation API (so an idle match costs
+ * nothing while players think), runs every move through the shared rules
+ * engine, and sends each connection its own filtered view.
+ */
+import { DurableObject } from "cloudflare:workers";
+import {
+  PING_MESSAGE,
+  PONG_MESSAGE,
+  SEATS,
+  parseClientMessage,
+  type ActionMessage,
+  type JoinMessage,
+  type MatchPhase,
+  type MatchSummary,
+  type PlayersInfo,
+  type RejectionCode,
+  type Seat,
+  type ServerMessage,
+  type StateMessage,
+} from "@game/protocol";
+import { rules } from "./rules";
+
+/** How long a match is kept after its last move. */
+export const KEEP_IDLE_MATCH_MS = 30 * 24 * 60 * 60 * 1000;
+/** How long a finished match is kept, so players can look back at it. */
+export const KEEP_FINISHED_MATCH_MS = 7 * 24 * 60 * 60 * 1000;
+
+export type CreateResult =
+  | { ok: true }
+  | { ok: false; reason: "exists" }
+  | { ok: false; reason: "invalid-config"; message: string };
+
+/** Stored on each socket; survives hibernation. Must stay under 16 KB. */
+interface SocketAttachment {
+  joined: boolean;
+  seat: Seat | null;
+}
+
+interface MatchRow {
+  code: string;
+  created_at: number;
+  updated_at: number;
+  seed: string;
+  config: string;
+  state: string;
+  move_number: number;
+  finished: number;
+  [key: string]: SqlStorageValue;
+}
+
+interface SeatRow {
+  seat: string;
+  token_hash: string;
+  name: string | null;
+  [key: string]: SqlStorageValue;
+}
+
+export class Match extends DurableObject<Env> {
+  private readonly sql: SqlStorage;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    // Runs again each time the object wakes from hibernation, so keep it small.
+    ctx.blockConcurrencyWhile(async () => this.createTables());
+    // Keep-alive pings are answered without waking the object.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING_MESSAGE, PONG_MESSAGE));
+  }
+
+  private createTables(): void {
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS match (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        code TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        seed TEXT NOT NULL,
+        config TEXT NOT NULL,
+        state TEXT NOT NULL,
+        move_number INTEGER NOT NULL DEFAULT 0,
+        finished INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS seats (
+        seat TEXT PRIMARY KEY,
+        token_hash TEXT NOT NULL UNIQUE,
+        name TEXT,
+        claimed_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS moves (
+        move_number INTEGER PRIMARY KEY,
+        seat TEXT NOT NULL,
+        action TEXT NOT NULL,
+        played_at INTEGER NOT NULL
+      );
+    `);
+  }
+
+  // ------------------------------------------------------------ RPC methods
+
+  /** Sets up a new match under this room code. Called once by the Worker. */
+  async create(code: string, config?: unknown): Promise<CreateResult> {
+    if (this.loadMatch()) return { ok: false, reason: "exists" };
+
+    const chosenConfig = config ?? rules.defaultMatchConfig;
+    const seed = randomToken(16);
+    let state: unknown;
+    try {
+      state = rules.createInitialState(chosenConfig, seed);
+    } catch (error) {
+      return { ok: false, reason: "invalid-config", message: errorMessage(error) };
+    }
+
+    const now = Date.now();
+    this.sql.exec(
+      `INSERT INTO match (id, code, created_at, updated_at, seed, config, state, move_number, finished)
+       VALUES (1, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      code,
+      now,
+      now,
+      seed,
+      JSON.stringify(chosenConfig),
+      JSON.stringify(state),
+      rules.getStatus(state).kind === "finished" ? 1 : 0,
+    );
+    await this.ctx.storage.setAlarm(now + KEEP_IDLE_MATCH_MS);
+    return { ok: true };
+  }
+
+  /** Public facts about the match, or null if there is none. */
+  async summary(): Promise<MatchSummary | null> {
+    const row = this.loadMatch();
+    if (!row) return null;
+    return {
+      code: row.code,
+      createdAt: row.created_at,
+      phase: this.phase(row),
+      players: this.players(),
+    };
+  }
+
+  // -------------------------------------------------------------- WebSocket
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      return new Response("Expected a WebSocket upgrade", { status: 426 });
+    }
+    if (!this.loadMatch()) return new Response("No such match", { status: 404 });
+
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server);
+    setAttachment(server, { joined: false, seat: null });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    const message = typeof raw === "string" ? parseClientMessage(raw) : null;
+    if (!message) return reject(ws, "bad-message", "That message could not be read.");
+
+    const row = this.loadMatch();
+    if (!row) {
+      ws.close(1011, "This match no longer exists.");
+      return;
+    }
+
+    if (message.type === "join") return this.handleJoin(ws, message);
+    return this.handleAction(ws, row, message);
+  }
+
+  async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    // Finish the closing handshake, echoing the code when it is one we may send.
+    if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) {
+      ws.close(code, reason);
+    } else {
+      ws.close();
+    }
+    if (getAttachment(ws).seat) this.broadcastPresence(ws);
+  }
+
+  async webSocketError(ws: WebSocket, error: unknown): Promise<void> {
+    console.warn("match socket error", errorMessage(error));
+    if (getAttachment(ws).seat) this.broadcastPresence(ws);
+  }
+
+  // ----------------------------------------------------------------- alarm
+
+  /** Deletes the match once it has sat unused long enough; otherwise checks again later. */
+  async alarm(): Promise<void> {
+    const row = this.loadMatch();
+    if (!row) {
+      await this.ctx.storage.deleteAll();
+      this.createTables();
+      return;
+    }
+    const keepFor = row.finished ? KEEP_FINISHED_MATCH_MS : KEEP_IDLE_MATCH_MS;
+    const expiresAt = row.updated_at + keepFor;
+    if (Date.now() < expiresAt) {
+      await this.ctx.storage.setAlarm(expiresAt);
+      return;
+    }
+    for (const ws of this.ctx.getWebSockets()) ws.close(1001, "This match has expired.");
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    // This instance may still get requests before it leaves memory.
+    this.createTables();
+  }
+
+  // -------------------------------------------------------------- handlers
+
+  private async handleJoin(ws: WebSocket, message: JoinMessage): Promise<void> {
+    if (getAttachment(ws).joined) {
+      // Already joined: just resend the current state.
+      this.sendState(ws);
+      return;
+    }
+
+    // Hash before touching storage, so the check-and-claim below runs with
+    // no await in between and two players can't take the same seat.
+    const presentedHash = message.token ? await sha256(message.token) : null;
+    const newToken = randomToken(32);
+    const newHash = await sha256(newToken);
+
+    let seat: Seat | null = null;
+    let issuedToken: string | undefined;
+
+    if (presentedHash) {
+      const owned = this.sql
+        .exec<SeatRow>("SELECT seat, token_hash, name FROM seats WHERE token_hash = ?", presentedHash)
+        .toArray()[0];
+      if (!owned) return reject(ws, "bad-token", "That seat token isn't valid for this match.");
+      seat = owned.seat as Seat;
+      if (message.name) this.sql.exec("UPDATE seats SET name = ? WHERE seat = ?", message.name, seat);
+    } else if (!message.spectate) {
+      const taken = new Set(
+        this.sql
+          .exec<SeatRow>("SELECT seat FROM seats")
+          .toArray()
+          .map((r) => r.seat),
+      );
+      const free = SEATS.find((s) => !taken.has(s));
+      if (free) {
+        this.sql.exec(
+          "INSERT INTO seats (seat, token_hash, name, claimed_at) VALUES (?, ?, ?, ?)",
+          free,
+          newHash,
+          message.name ?? null,
+          Date.now(),
+        );
+        seat = free;
+        issuedToken = newToken;
+      }
+    }
+
+    setAttachment(ws, { joined: true, seat });
+    send(ws, { type: "welcome", seat, ...(issuedToken ? { token: issuedToken } : {}) });
+    // Everyone gets fresh state: the players list changed, and the phase may have.
+    this.broadcastState();
+  }
+
+  private handleAction(ws: WebSocket, row: MatchRow, message: ActionMessage): void {
+    const { joined, seat } = getAttachment(ws);
+    if (!joined || !seat) return reject(ws, "not-seated", "Only a seated player can move.");
+
+    const phase = this.phase(row);
+    if (phase === "waiting") return reject(ws, "waiting", "Waiting for the other player to join.");
+    if (phase === "finished") return reject(ws, "finished", "The game is over.");
+    if (message.moveNumber !== row.move_number) {
+      reject(ws, "stale", "The game moved on before your move arrived.");
+      this.sendState(ws);
+      return;
+    }
+
+    const state: unknown = JSON.parse(row.state);
+    let result;
+    try {
+      result = rules.applyAction(state, seat, message.action);
+    } catch (error) {
+      console.error("rules threw on an action", errorMessage(error));
+      return reject(ws, "illegal", "That move isn't allowed.");
+    }
+    if (!result.ok) return reject(ws, "illegal", result.reason);
+
+    const moveNumber = row.move_number + 1;
+    const finished = rules.getStatus(result.state).kind === "finished";
+    const now = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(
+        "UPDATE match SET state = ?, move_number = ?, finished = ?, updated_at = ? WHERE id = 1",
+        JSON.stringify(result.state),
+        moveNumber,
+        finished ? 1 : 0,
+        now,
+      );
+      this.sql.exec(
+        "INSERT INTO moves (move_number, seat, action, played_at) VALUES (?, ?, ?, ?)",
+        moveNumber,
+        seat,
+        JSON.stringify(message.action),
+        now,
+      );
+    });
+
+    this.broadcastState({ seat, action: message.action, moveNumber });
+  }
+
+  // ---------------------------------------------------------------- helpers
+
+  private loadMatch(): MatchRow | null {
+    return this.sql.exec<MatchRow>("SELECT * FROM match WHERE id = 1").toArray()[0] ?? null;
+  }
+
+  private phase(row: MatchRow): MatchPhase {
+    if (row.finished) return "finished";
+    const seated = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM seats").one().n;
+    return seated < SEATS.length ? "waiting" : "playing";
+  }
+
+  /** Who holds each seat and whether they are connected. Leave out a socket that is closing. */
+  private players(closing?: WebSocket): PlayersInfo {
+    const connected = new Set<Seat>();
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === closing) continue;
+      const { joined, seat } = getAttachment(ws);
+      if (joined && seat) connected.add(seat);
+    }
+    const seats = this.sql.exec<SeatRow>("SELECT seat, name FROM seats").toArray();
+    const info = {} as PlayersInfo;
+    for (const seat of SEATS) {
+      const row = seats.find((r) => r.seat === seat);
+      info[seat] = { claimed: Boolean(row), connected: connected.has(seat), name: row?.name ?? null };
+    }
+    return info;
+  }
+
+  private stateFor(row: MatchRow, seat: Seat | null, lastMove?: StateMessage["lastMove"]): StateMessage {
+    const state: unknown = JSON.parse(row.state);
+    return {
+      type: "state",
+      phase: this.phase(row),
+      moveNumber: row.move_number,
+      view: rules.viewFor(state, seat ?? "spectator"),
+      status: rules.getStatus(state),
+      players: this.players(),
+      ...(lastMove ? { lastMove } : {}),
+    };
+  }
+
+  private sendState(ws: WebSocket): void {
+    const row = this.loadMatch();
+    if (row) send(ws, this.stateFor(row, getAttachment(ws).seat));
+  }
+
+  private broadcastState(lastMove?: StateMessage["lastMove"]): void {
+    const row = this.loadMatch();
+    if (!row) return;
+    // Build each viewer's message once, not once per socket.
+    const cache = new Map<Seat | null, StateMessage>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const { joined, seat } = getAttachment(ws);
+      if (!joined) continue;
+      let message = cache.get(seat);
+      if (!message) {
+        message = this.stateFor(row, seat, lastMove);
+        cache.set(seat, message);
+      }
+      send(ws, message);
+    }
+  }
+
+  private broadcastPresence(closing?: WebSocket): void {
+    const message: ServerMessage = { type: "presence", players: this.players(closing) };
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws !== closing && getAttachment(ws).joined) send(ws, message);
+    }
+  }
+}
+
+// ------------------------------------------------------------------ utilities
+
+function getAttachment(ws: WebSocket): SocketAttachment {
+  return (ws.deserializeAttachment() as SocketAttachment | null) ?? { joined: false, seat: null };
+}
+
+function setAttachment(ws: WebSocket, attachment: SocketAttachment): void {
+  ws.serializeAttachment(attachment);
+}
+
+function send(ws: WebSocket, message: ServerMessage): void {
+  try {
+    ws.send(JSON.stringify(message));
+  } catch {
+    // The socket closed between our check and the send; its close handler tidies up.
+  }
+}
+
+function reject(ws: WebSocket, code: RejectionCode, reason: string): void {
+  send(ws, { type: "rejected", code, reason });
+}
+
+function randomToken(bytes: number): string {
+  const data = crypto.getRandomValues(new Uint8Array(bytes));
+  let text = "";
+  for (const byte of data) text += String.fromCharCode(byte);
+  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
