@@ -2,6 +2,7 @@ import { Application, Container } from "pixi.js";
 import { gsap } from "gsap";
 import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/rules";
 import { type Layer, buildBackdrop, stopBackdrop } from "./backdrop";
+import { animationStarted } from "./activity";
 import { BEAT_SECONDS, type Beat, catchUpSpeed, planBeats } from "./beats";
 import { BoardView } from "./board";
 import { coinFlip, gust, inkSplash, leafFlutter, leafShower, smokePuff } from "./effects";
@@ -61,6 +62,8 @@ export class StoryScene {
   private highlights: Highlights | null = null;
   private masked: readonly PieceId[] = [];
   private destroyed = false;
+  /** Animations queued or playing, so the game can wait until the board is quiet (see activity.ts). */
+  private readonly inFlight = new Set<() => void>();
 
   private constructor(private motion: boolean) {}
 
@@ -184,6 +187,8 @@ export class StoryScene {
     const beats = this.motion ? planBeats(events) : [];
     const seconds = beats.reduce((sum, b) => sum + BEAT_SECONDS[b.kind], 0);
     this.secondsQueued += seconds;
+    const finished = beats.length ? animationStarted() : null;
+    if (finished) this.inFlight.add(finished);
     this.queue = this.queue
       .then(async () => {
         if (this.destroyed) return;
@@ -194,6 +199,10 @@ export class StoryScene {
       .catch((error: unknown) => console.warn("Scene beat failed", error))
       .finally(() => {
         this.secondsQueued = Math.max(0, this.secondsQueued - seconds);
+        if (finished) {
+          this.inFlight.delete(finished);
+          finished();
+        }
       });
   }
 
@@ -451,6 +460,8 @@ export class StoryScene {
 
   destroy(): void {
     this.destroyed = true;
+    for (const finished of this.inFlight) finished();
+    this.inFlight.clear();
     this.host?.removeEventListener("pointermove", this.onPointer);
     this.host?.removeEventListener("pointerleave", this.onPointerLeave);
     stopBackdrop(this.layers);

@@ -1,10 +1,13 @@
 <script lang="ts">
   /** A game on this device: two players taking turns, or one against the computer. */
+  import { untrack } from "svelte";
   import type { LevelId } from "@game/opponent";
   import { applyAction, createInitialState, newRecord, recordAction, viewFor } from "@game/rules";
   import type { Action, GameRecord, GameState, MatchConfig, Seat } from "@game/rules";
   import { t } from "./i18n/index.svelte";
   import { think } from "./opponent";
+  import { computerPace } from "./opponent/pace.svelte";
+  import { sceneQuiet } from "./scene/activity";
   import { cuesForEvents, moodFor, sound } from "./sound";
   import { saveGame } from "./storage";
   import Table from "./Table.svelte";
@@ -77,25 +80,31 @@
     sound.setMood(moodFor(game));
   });
 
-  // The computer opponent thinks in a Web Worker, seeing only its own view, and
-  // never answers sooner than a short pause so its moves can be followed.
+  // The computer opponent thinks in a Web Worker, seeing only its own view. It
+  // moves only once the last move has finished playing out on the board and a
+  // pause the player can set in the settings menu has passed, so each move can be followed.
   $effect(() => {
     if (opponent !== "computer") return;
     const s = game.status;
     const waiting = s.kind === "playing" ? s.toMove === computerSeat : s.kind === "setup" ? s.waitingFor.includes(computerSeat) : false;
     if (!waiting) return;
     const current = game;
-    const started = performance.now();
+    // Setup choices (a draft pick, a hidden Ninja) need no pause to follow.
+    const pauseMs = s.kind === "playing" ? untrack(() => computerPace.seconds) * 1000 : 0;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    void think(viewFor(current, computerSeat), computerSeat, level).then((action) => {
+    let quietAt = 0;
+    const quiet = sceneQuiet().then(() => {
+      quietAt = performance.now();
+    });
+    void Promise.all([think(viewFor(current, computerSeat), computerSeat, level), quiet]).then(([action]) => {
       if (cancelled) return;
       timer = setTimeout(
         () => {
           if (cancelled || game !== current || !action) return;
           act(computerSeat, action);
         },
-        Math.max(0, 650 - (performance.now() - started)),
+        Math.max(0, quietAt + pauseMs - performance.now()),
       );
     });
     return () => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LANGUAGES, languageCode, setLanguage, t } from "./i18n/index.svelte";
+  import { PAUSE_MAX, PAUSE_MIN, computerPace, setComputerPause } from "./opponent/pace.svelte";
   import { PRINT_STYLE_IDS, type PrintStyleId } from "./scene/print";
   import { setSceneEnabled, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
   import { session } from "./session.svelte";
@@ -88,6 +89,21 @@
           </select>
         </label>
       </div>
+      <div class="section">
+        <span class="heading">{t("settings.computer")}</span>
+        <label class="row">
+          <span>{t("settings.computerPause")}</span>
+          <input
+            type="range"
+            min={PAUSE_MIN}
+            max={PAUSE_MAX}
+            step="0.25"
+            value={computerPace.seconds}
+            oninput={(e) => setComputerPause(Number((e.currentTarget as HTMLInputElement).value))}
+          />
+        </label>
+        <span class="hint">{t("settings.computerPauseValue", { count: computerPace.seconds, seconds: computerPace.seconds })}</span>
+      </div>
       {#if LANGUAGES.length > 1}
         <div class="section">
           <label class="row">
@@ -171,6 +187,10 @@
   }
   .row input[type="range"] {
     width: 8rem;
+  }
+  .hint {
+    font-size: smaller;
+    color: var(--muted);
   }
   .danger {
     width: 100%;
