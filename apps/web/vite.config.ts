@@ -1,6 +1,7 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { minimal2023Preset } from "@vite-pwa/assets-generator/config";
 import { VitePWA } from "vite-plugin-pwa";
+import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite-plus";
 
@@ -14,7 +15,42 @@ const appConfig = JSON.parse(
   readFileSync(new URL("../../packages/config/app.json", import.meta.url), "utf8"),
 ) as { displayName: string; shortDescription: string };
 
+/**
+ * Which build this is, baked into the client as __BUILD_INFO__ (see
+ * src/build-info.ts). The commit comes from Cloudflare's Git builds
+ * (WORKERS_CI_COMMIT_SHA), then GitHub Actions (GITHUB_SHA), then local git.
+ */
+function readBuildInfo() {
+  const env = process.env;
+  const git = (args: string) => {
+    try {
+      return execSync(`git ${args}`, { stdio: ["ignore", "pipe", "ignore"] })
+        .toString()
+        .trim();
+    } catch {
+      return "";
+    }
+  };
+  const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
+    version: string;
+  };
+  return {
+    version: pkg.version,
+    commit: env.WORKERS_CI_COMMIT_SHA || env.GITHUB_SHA || git("rev-parse HEAD") || null,
+    branch:
+      env.WORKERS_CI_BRANCH ||
+      env.GITHUB_HEAD_REF ||
+      env.GITHUB_REF_NAME ||
+      git("rev-parse --abbrev-ref HEAD") ||
+      null,
+    builtAt: new Date().toISOString(),
+  };
+}
+
 export default defineConfig({
+  define: {
+    __BUILD_INFO__: JSON.stringify(readBuildInfo()),
+  },
   plugins: [
     svelte(),
     // Makes the game installable as an app and playable offline. The plugin

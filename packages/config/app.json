@@ -2,5 +2,6 @@
   "displayName": "Tanuki Tangle",
   "shortDescription": "A storybook board game of shifting moves.",
   "workerName": "tanuki-tangle",
-  "hostname": "tanukitangle.trevorgoldsmith.dev"
+  "hostname": "tanukitangle.trevorgoldsmith.dev",
+  "repository": "https://github.com/Phauks/Tanuki-Tangle"
 }

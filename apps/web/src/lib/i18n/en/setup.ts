@@ -6,7 +6,12 @@ export default {
     history: "History",
     language: "Language",
   },
-  app: { tagline: "Placeholder board for testing the rules. Art and animation come later." },
+  app: {
+    tagline: "Placeholder board for testing the rules. Art and animation come later.",
+    build: "Version {version} · built {time}",
+    buildCommit: "commit {commit}",
+    buildDetails: "Built from commit {commit} on branch {branch}, {time}",
+  },
   setup: {
     board: "Board",
     yourMaps: "Your maps",
