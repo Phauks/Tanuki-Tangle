@@ -68,7 +68,7 @@ export class StoryScene {
   /** Animations queued or playing, so the game can wait until the board is quiet (see activity.ts). */
   private readonly inFlight = new Set<() => void>();
 
-  /** Whether plain square boards use the painted garden art (see board-art.ts). */
+  /** Whether plain square boards are drawn as the garden (see garden.ts). */
   private painted = true;
 
   private constructor(private motion: boolean) {}
@@ -152,7 +152,15 @@ export class StoryScene {
     this.layers = buildBackdrop(width, height, horizon, this.motion);
     for (const layer of this.layers)
       (layer.front ? this.backdropFront : this.backdropBack).addChild(layer.node);
+    this.showBackdrop();
   };
+
+  /** The garden is seen from above, so it hides the sky, mountain and waves and shows its own pond instead. */
+  private showBackdrop(): void {
+    const show = !this.board?.garden;
+    this.backdropBack.visible = show;
+    this.backdropFront.visible = show;
+  }
 
   /** Lines the scene up with the SVG board on top of it, so clicks land on the right cell. */
   setFrame(frame: Frame): void {
@@ -172,6 +180,7 @@ export class StoryScene {
     this.layout = boardLayout(board, upsideDown);
     this.board = new BoardView(board, this.layout, this.motion, this.painted);
     this.boardLayer.addChild(this.board.node);
+    this.showBackdrop();
     for (const puppet of this.puppets.values()) puppet.destroy();
     this.puppets.clear();
     if (this.highlights) this.setHighlights(this.highlights);
@@ -453,7 +462,7 @@ export class StoryScene {
     }
   }
 
-  /** Switches plain square boards between the painted garden art and the printed tiles. */
+  /** Switches plain square boards between the drawn garden and the printed tiles. */
   setPaintedBoard(on: boolean): void {
     if (this.painted === on) return;
     this.painted = on;

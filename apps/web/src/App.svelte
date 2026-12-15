@@ -14,6 +14,7 @@
   import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
   import { opponentColor, showSeats, type PlayerColor } from "./lib/seat-colors.svelte";
+  import { REPLAY_PATH, decodeGame } from "./lib/share";
   import { sound } from "./lib/sound";
   import {
     loadCustomCards,
@@ -23,6 +24,7 @@
     saveCustomCards,
     saveCustomMaps,
     savePreferences,
+    saveGame,
     saveSoundSettings,
   } from "./lib/storage";
   import type { SavedGame, SoundSettings } from "./lib/storage";
@@ -53,6 +55,40 @@
   }
 
   let room = $state<Room | null>(roomFromAddress());
+
+  /**
+   * A game someone shared: its whole record rides in the link after "#" (see
+   * lib/share.ts). "loading" while it unpacks, "broken" if the link is damaged.
+   */
+  let shared = $state<SavedGame | "loading" | "broken" | null>(null);
+
+  async function openShared() {
+    if (location.pathname !== REPLAY_PATH) {
+      shared = null;
+      return;
+    }
+    shared = "loading";
+    const found = await decodeGame(location.hash);
+    if (location.pathname !== REPLAY_PATH) return;
+    shared = found
+      ? {
+          // The seed names the game, so saving the same link twice keeps one copy.
+          id: `shared-${found.record.seed}`,
+          record: found.record,
+          opponent: "local",
+          computerSeat: "blue",
+          shared: true,
+          ...(found.names ? { names: found.names } : {}),
+        }
+      : "broken";
+    screen = "play";
+  }
+  void openShared();
+
+  function leaveShared() {
+    if (location.pathname === REPLAY_PATH) history.pushState(null, "", "/");
+    shared = null;
+  }
   let creating = $state(false);
   let createFailure = $state("");
 
@@ -71,6 +107,7 @@
   function onAddressChange() {
     room = roomFromAddress();
     if (room) screen = "play";
+    void openShared();
   }
 
   // A deleted map can't be chosen any more.
@@ -100,12 +137,13 @@
 
   // Leaving the table or a replay quiets the music.
   $effect(() => {
-    if (!match && !watching && !room) sound.setMood("silent");
+    if (!match && !watching && !room && (!shared || typeof shared === "string")) sound.setMood("silent");
   });
 
   function go(next: Screen) {
     screen = next;
     watching = null;
+    if (shared) leaveShared();
   }
 
   async function start(config: MatchConfig) {
@@ -171,7 +209,15 @@
   </header>
 
   {#if screen === "play"}
-    {#if room}
+    {#if shared === "loading"}
+      <p>{t("share.opening")}</p>
+    {:else if shared === "broken"}
+      <p class="problem">{t("share.broken")}</p>
+      <button type="button" onclick={leaveShared}>{t("share.backToMenu")}</button>
+    {:else if shared}
+      {@const game = shared}
+      <Replay {game} onback={leaveShared} backLabel={t("share.backToMenu")} onkeep={() => saveGame($state.snapshot(game) as SavedGame)} />
+    {:else if room}
       {#key room.key}
         <OnlineGame code={room.code} spectate={room.spectate} name={prefs.playerName} onexit={leaveRoom} />
       {/key}
@@ -237,6 +283,9 @@
   }
   .build a {
     color: inherit;
+  }
+  .problem {
+    color: var(--red);
   }
   nav {
     display: flex;

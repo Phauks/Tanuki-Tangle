@@ -47,6 +47,8 @@
   --page: #efe5d0;
   /* The widest the page grows, on every screen: menus and games alike. */
   --page-width: 110rem;
+  /* A player's picture beside their name. */
+  --avatar-size: 1.5rem;
 
   /*
    * Design tokens for the woodblock print look: ink key lines, flat blocks of

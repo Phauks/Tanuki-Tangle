@@ -22,6 +22,8 @@ Besides sharing a room code, there are two ways to meet a stranger. Both go thro
 
 A join may carry `picture`, a PNG, JPEG or WebP data URL of at most 32,768 characters (about a 96 pixel square). The match stores it with the seat, and the players list gives every viewer an address for it, `/api/matches/CODE/pictures/SEAT?v=HASH`, which the Worker serves as an image. The hash changes with the picture, so browsers may cache each address for good.
 
+A join may also carry `color`, one of the ids in `PLAYER_COLORS` (red, blue, green, gold, purple, teal, pink, black); anything else is ignored. Each player picks their own, the players list shows it as `color`, and both players may pick the same one: each client then shows the other player in a different color on its own screen.
+
 ## The seam with the rules engine
 
 The server never looks inside the game. [`src/rules-contract.ts`](src/rules-contract.ts) lists the five things it needs from `@game/rules` (`defaultMatchConfig`, `createInitialState`, `applyAction`, `viewFor`, `getStatus`), and [`src/rules.ts`](src/rules.ts) is the only file that imports the rules, with a compile-time check that the real package fits. Until `packages/rules` exists, the server runs on a stand-in game ([`test/stand-in-rules.ts`](test/stand-in-rules.ts)); the server's own tests always use the stand-in, so they test the server and not the rules.

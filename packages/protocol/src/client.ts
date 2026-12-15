@@ -23,9 +23,11 @@ import {
   type ClientMessage,
   type CreateMatchRequest,
   type CreateMatchResponse,
+  type MatchRecordResponse,
   type MatchSummary,
   type MatchmakingRequest,
   type MatchmakingResponse,
+  type PlayerColor,
   type PublicRoomsResponse,
   type Seat,
   type ServerMessage,
@@ -45,6 +47,8 @@ export interface MatchConnectionOptions<View, Status, Action> {
   name?: string;
   /** The player's picture as a data URL; see JoinMessage.picture for the limits. */
   picture?: string;
+  /** The color the player picked for their pieces. */
+  color?: PlayerColor;
   /** Watch without taking a free seat. */
   spectate?: boolean;
   onMessage: (message: ServerMessage<View, Status, Action>) => void;
@@ -85,6 +89,16 @@ export class MatchConnection<View = unknown, Status = unknown, Action = unknown>
     return this.send(
       "text" in line ? { type: "chat", text: line.text } : { type: "chat", phrase: line.phrase },
     );
+  }
+
+  /** Asks the other player to let this seat take back its last move (moveNumber from the latest state). */
+  requestUndo(moveNumber: number): boolean {
+    return this.send({ type: "undo-request", moveNumber });
+  }
+
+  /** Answers the other player's request to take back their move. */
+  answerUndo(accept: boolean, moveNumber: number): boolean {
+    return this.send({ type: "undo-reply", accept, moveNumber });
   }
 
   /** Closes the connection for good. */
@@ -149,11 +163,12 @@ export class MatchConnection<View = unknown, Status = unknown, Action = unknown>
     });
   }
 
-  /** The name and picture sent with every join. */
-  private identity(): { name?: string; picture?: string } {
+  /** The name, picture and color sent with every join. */
+  private identity(): { name?: string; picture?: string; color?: PlayerColor } {
     return {
       ...(this.options.name ? { name: this.options.name } : {}),
       ...(this.options.picture ? { picture: this.options.picture } : {}),
+      ...(this.options.color ? { color: this.options.color } : {}),
     };
   }
 
@@ -193,6 +208,20 @@ export async function getMatch(code: string, baseUrl = location.origin): Promise
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(await errorText(response));
   return (await response.json()) as MatchSummary;
+}
+
+/**
+ * Fetches a finished match's record for a replay. Returns null when there is no
+ * such match or it isn't over yet (its seed stays secret until then).
+ */
+export async function getMatchRecord<Config = unknown, Action = unknown, Status = unknown>(
+  code: string,
+  baseUrl = location.origin,
+): Promise<MatchRecordResponse<Config, Action, Status> | null> {
+  const response = await fetch(new URL(paths.record(code), baseUrl));
+  if (response.status === 404 || response.status === 409) return null;
+  if (!response.ok) throw new Error(await errorText(response));
+  return (await response.json()) as MatchRecordResponse<Config, Action, Status>;
 }
 
 async function errorText(response: Response): Promise<string> {

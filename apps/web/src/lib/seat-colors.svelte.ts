@@ -1,4 +1,7 @@
+import { PLAYER_COLORS, isPlayerColor, type PlayerColor } from "@game/protocol";
 import type { Seat } from "@game/rules";
+
+export { PLAYER_COLORS, type PlayerColor };
 
 /**
  * Player colours. The engine's seats are always "red" and "blue"; what the
@@ -6,13 +9,11 @@ import type { Seat } from "@game/rules";
  * bottom of the screen and is picked in Settings. The opponent's colour is
  * theirs to pick: the computer's in the game setup (random by default), a
  * second player's on this device in the game setup, an online opponent's on
- * their own screen. Two players never share a colour.
+ * their own screen and sent to the match server. Two players never share a colour.
  *
  * The colours themselves are design tokens in app.css (--seat-<id>); this
  * points --red and --blue at the picked ones, so every style follows.
  */
-export const PLAYER_COLORS = ["red", "blue", "green", "gold", "purple", "teal", "pink", "black"] as const;
-export type PlayerColor = (typeof PLAYER_COLORS)[number];
 
 const KEY = "game:colors:v1";
 
@@ -22,9 +23,7 @@ interface Picks {
   theirs: PlayerColor;
 }
 
-function isColor(value: unknown): value is PlayerColor {
-  return typeof value === "string" && (PLAYER_COLORS as readonly string[]).includes(value);
-}
+const isColor = isPlayerColor;
 
 function load(): Picks {
   try {
