@@ -8,6 +8,7 @@ import game from "./game";
 import history from "./history";
 import install from "./install";
 import makers from "./makers";
+import menu from "./menu";
 import online from "./online";
 import opponent from "./opponent";
 import scene from "./scene";
@@ -18,6 +19,7 @@ export default {
   ...data,
   ...game,
   ...makers,
+  ...menu,
   ...history,
   ...install,
   ...online,

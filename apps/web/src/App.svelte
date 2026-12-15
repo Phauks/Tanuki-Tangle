@@ -7,13 +7,12 @@
   import CardMaker from "./lib/CardMaker.svelte";
   import Game from "./lib/Game.svelte";
   import History from "./lib/History.svelte";
-  import JoinMatch from "./lib/JoinMatch.svelte";
   import { initLanguage, languageCode, t } from "./lib/i18n/index.svelte";
+  import MainMenu from "./lib/menu/MainMenu.svelte";
   import MapMaker from "./lib/MapMaker.svelte";
   import SettingsMenu from "./lib/SettingsMenu.svelte";
   import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
-  import Setup from "./lib/Setup.svelte";
   import { sound } from "./lib/sound";
   import {
     loadCustomCards,
@@ -180,8 +179,7 @@
         />
       {/key}
     {:else}
-      <JoinMatch bind:name={prefs.playerName} showName={prefs.opponent !== "online"} onjoin={openRoom} />
-      <Setup bind:prefs {maps} {customCards} onstart={start} busy={creating} failure={createFailure} />
+      <MainMenu bind:prefs {maps} {customCards} onstart={start} onjoin={openRoom} busy={creating} failure={createFailure} />
     {/if}
   {:else if screen === "cards"}
     <CardMaker cards={customCards} onsave={onCards} />

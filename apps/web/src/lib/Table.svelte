@@ -9,6 +9,7 @@
   import { hillsOf, legalActions, takeChoices } from "@game/rules";
   import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
   import { Tabs } from "bits-ui";
+  import { fly } from "svelte/transition";
   import { untrack, type Snippet } from "svelte";
   import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
@@ -223,6 +224,9 @@
 
   let tab = $state("history");
 
+  /** When a game starts, the cards and the panel slide in from the right beside the board. */
+  const slideIn = (node: Element, delay = 0) => fly(node, { x: 120, delay, duration: motionAllowed() ? 420 : 0 });
+
   // Size the board to the screen: as tall as the window allows below the
   // table's top edge, and no wider than the space left by the card rail and panel.
   let boardMaxHeight = $state(0);
@@ -261,7 +265,7 @@
     />
   </div>
 
-  <div class="rail" aria-label={t("game.cardsInPlay")}>
+  <div class="rail" aria-label={t("game.cardsInPlay")} in:slideIn|global={60}>
     <div class="hand blue" aria-label={t("game.handOf", { seat: seatName("blue") })}>
       {#each view.hands.blue as id (id)}
         {@const card = view.cards[id]}
@@ -302,7 +306,7 @@
     </div>
   </div>
 
-  <div class="panel">
+  <div class="panel" in:slideIn|global={160}>
     <div class="status" aria-live="polite">
       <strong>{statusLine}</strong>
       {#if hint || notice}<span class="message">{hint || notice}</span>{/if}

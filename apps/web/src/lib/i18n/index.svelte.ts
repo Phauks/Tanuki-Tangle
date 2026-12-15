@@ -3,7 +3,7 @@
  * folder beside `en`. English is complete and is the fallback: a language may
  * leave out any message and English fills the gap.
  *
- *   t("setup.start")                      -> "Flip the coin and start"
+ *   t("setup.start")                      -> "Start game"
  *   t("history.moves", { count: 3 })      -> "3 moves"
  *
  * A message is a string with {placeholders}, or a set of plural forms keyed by
