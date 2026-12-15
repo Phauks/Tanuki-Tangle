@@ -11,6 +11,7 @@ import {
   recordAction,
   replayRecord,
   validateConfig,
+  validateCustomCard,
 } from "../src";
 import type { GameRecord, MatchConfig, Seat } from "../src";
 
@@ -116,6 +117,44 @@ describe("custom cards", () => {
         after.state,
       );
     expect(replayRecord(record).ok).toBe(true);
+  });
+
+  it("gives the Master and the Students their own move sets on one custom card", () => {
+    const split = {
+      id: "custom/split",
+      name: "Split",
+      set: "custom" as const,
+      topology: "square" as const,
+      flavorText: "The teacher leaps; the pupils step.",
+      glyph: "分",
+      moves: [
+        { offset: [0, 2] as [number, number], piece: "master" as const },
+        { offset: [0, 1] as [number, number], piece: "student" as const },
+      ],
+    };
+    expect(validateCustomCard(split)).toBeNull();
+    const config: MatchConfig = {
+      board: "classic",
+      cardSets: [],
+      cards: ["custom/split", "base/crab", "base/monkey", "base/ox", "base/boar"],
+      customCards: [split],
+      modules: [],
+      firstPlayer: "red",
+    };
+    const s = createInitialState(config, "d");
+    const play = (from: string, to: string) =>
+      applyAction(s, "red", { type: "move", card: "custom/split", from, to }).ok;
+    expect(play("2,0", "2,2")).toBe(true);
+    expect(play("2,0", "2,1")).toBe(false);
+    expect(play("0,0", "0,1")).toBe(true);
+    expect(play("0,0", "0,2")).toBe(false);
+  });
+
+  it("checks a custom card's character", () => {
+    expect(validateCustomCard({ ...leap, glyph: "虎" })).toBeNull();
+    expect(validateCustomCard({ ...leap, glyph: "蟷螂" })).toBeNull();
+    expect(validateCustomCard({ ...leap, glyph: "" })).not.toBeNull();
+    expect(validateCustomCard({ ...leap, glyph: "一二三四五" })).not.toBeNull();
   });
 
   it("refuses broken or oversized custom cards", () => {
