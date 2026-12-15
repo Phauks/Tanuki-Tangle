@@ -12,11 +12,12 @@
     "test": "npm run test --workspaces --if-present",
     "check": "vp check",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "deploy": "npm run build --workspaces --if-present && npm run deploy -w apps/server"
+    "deploy": "npm run deploy -w apps/server"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
-    "vite-plus": "^1.10.0"
+    "vite-plus": "^1.10.0",
+    "wrangler": "^4.173.1"
   },
   "engines": {
     "node": ">=22.18.0"

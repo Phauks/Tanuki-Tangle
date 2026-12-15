@@ -1,7 +1,8 @@
 name: Checks
 
-# Runs on every pull request and on main. Needs no secrets: the Worker is
-# bundled with a dry run, which checks it builds without deploying anything.
+# Runs on every pull request and on main. Needs no secrets: the last step is
+# the same `wrangler deploy` that Cloudflare runs on main, as a dry run, so a
+# change that would fail to deploy turns this red without deploying anything.
 on:
   pull_request:
   push:
@@ -28,11 +29,11 @@ jobs:
         run: npm ci
       - name: Format and lint
         run: npx vp check
+      - name: Check wrangler.jsonc matches packages/config/app.json
+        run: npm run configure && git diff --exit-code wrangler.jsonc
       - name: Type check every package
         run: npm run typecheck
       - name: Test every package
         run: npm test
-      - name: Build the web client
-        run: npm run build --workspaces --if-present
-      - name: Bundle the Worker without deploying
-        run: npm run bundle -w apps/server
+      - name: Build the client and bundle the Worker without deploying
+        run: npx wrangler deploy --dry-run --outdir dist
