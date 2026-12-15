@@ -199,12 +199,11 @@
 
 <style>
   main {
-    max-width: 72rem;
+    max-width: var(--page-width);
     margin: 0 auto;
     padding: var(--space-4);
   }
   main.in-game {
-    max-width: 110rem;
     padding: var(--space-3) var(--space-4);
   }
   header {

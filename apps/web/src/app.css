@@ -45,6 +45,8 @@
   --terrain-water: #bcd8ea;
   --terrain-sand: #f0e2b8;
   --page: #efe5d0;
+  /* The widest the page grows, on every screen: menus and games alike. */
+  --page-width: 110rem;
 
   /*
    * Design tokens for the woodblock print look: ink key lines, flat blocks of
