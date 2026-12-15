@@ -51,6 +51,7 @@ export default {
     log: "Game log",
     cardsLeft: "Cards left in the deck: {count}",
     hillCount: "Hill: {red} {redCount} of {needed}, {blue} {blueCount} of {needed}",
+    pickPieceFirst: "More than one piece can reach that square with this card. Pick the piece first.",
     lookingBack: "Looking back",
     lookingBackHint:
       "This is the board after the highlighted line. Click any line in the history to look at another moment.",
