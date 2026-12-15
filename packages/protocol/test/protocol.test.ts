@@ -8,6 +8,8 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   cleanName,
+  cleanChatText,
+  MAX_CHAT_LENGTH,
   makeRoomCode,
   normalizeRoomCode,
   parseClientMessage,
@@ -114,5 +116,33 @@ describe("cleanLabel", () => {
     expect(cleanLabel("   ")).toBeNull();
     expect(cleanLabel(undefined)).toBeNull();
     expect(cleanLabel(42)).toBeNull();
+  });
+});
+
+describe("chat", () => {
+  it("reads typed text and ready-made phrases", () => {
+    expect(parseClientMessage(JSON.stringify({ type: "chat", text: "  hi\nthere  " }))).toEqual({
+      type: "chat",
+      text: "hi there",
+    });
+    expect(parseClientMessage(JSON.stringify({ type: "chat", phrase: "good-game" }))).toEqual({
+      type: "chat",
+      phrase: "good-game",
+    });
+  });
+
+  it("refuses empty text, unknown phrases and both at once", () => {
+    expect(parseClientMessage(JSON.stringify({ type: "chat", text: " \u0007 " }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: "chat", phrase: "shout" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: "chat", text: "hi", phrase: "hello" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: "chat", text: 5 }))).toBeNull();
+  });
+
+  it("caps the length without cutting an emoji in half", () => {
+    expect(cleanChatText("a".repeat(500))).toHaveLength(MAX_CHAT_LENGTH);
+    const emoji = "\u{1F43E}";
+    const capped = cleanChatText(emoji.repeat(MAX_CHAT_LENGTH + 5));
+    expect(Array.from(capped)).toHaveLength(MAX_CHAT_LENGTH);
+    expect(capped.endsWith(emoji)).toBe(true);
   });
 });

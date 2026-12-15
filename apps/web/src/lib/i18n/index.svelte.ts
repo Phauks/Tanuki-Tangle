@@ -132,3 +132,8 @@ export function formatDate(iso: string): string {
     new Date(iso),
   );
 }
+
+/** A time of day in the current language, such as a chat line's. Takes milliseconds since 1970. */
+export function formatTime(time: number): string {
+  return new Intl.DateTimeFormat(current.code, { timeStyle: "short" }).format(new Date(time));
+}

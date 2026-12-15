@@ -8,12 +8,18 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import {
+  CHAT_BURST,
+  CHAT_HISTORY_LIMIT,
+  CHAT_WINDOW_MS,
   PING_MESSAGE,
   PONG_MESSAGE,
   SEATS,
   paths,
   parseClientMessage,
   type ActionMessage,
+  type ChatLine,
+  type ChatPhrase,
+  type ChatSendMessage,
   type JoinMessage,
   type MatchPhase,
   type MatchSummary,
@@ -79,11 +85,22 @@ interface SeatRow {
   [key: string]: SqlStorageValue;
 }
 
+interface ChatRow {
+  id: number;
+  seat: string;
+  text: string | null;
+  phrase: string | null;
+  sent_at: number;
+  [key: string]: SqlStorageValue;
+}
+
 /** Bump when createTables adds columns to existing tables. */
 const SCHEMA_VERSION = 2;
 
 export class Match extends DurableObject<Env> {
   private readonly sql: SqlStorage;
+  /** When each seat last sent chat, for the rate limit. Lost on hibernation, which only relaxes it. */
+  private readonly chatTimes = new Map<Seat, number[]>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -118,6 +135,13 @@ export class Match extends DurableObject<Env> {
         seat TEXT NOT NULL,
         action TEXT NOT NULL,
         played_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS chat (
+        id INTEGER PRIMARY KEY,
+        seat TEXT NOT NULL,
+        text TEXT,
+        phrase TEXT,
+        sent_at INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS meta (
         key TEXT PRIMARY KEY,
@@ -223,6 +247,7 @@ export class Match extends DurableObject<Env> {
     }
 
     if (message.type === "join") return this.handleJoin(ws, message);
+    if (message.type === "chat") return this.handleChat(ws, message);
     return this.handleAction(ws, row, message);
   }
 
@@ -334,6 +359,10 @@ export class Match extends DurableObject<Env> {
     send(ws, { type: "welcome", seat, ...(issuedToken ? { token: issuedToken } : {}) });
     // Everyone gets fresh state: the players list changed, and the phase may have.
     this.broadcastState();
+    if (seat) {
+      const lines = this.chatHistory();
+      if (lines.length) send(ws, { type: "chat", lines, history: true });
+    }
     if (seat) await this.syncLobby();
   }
 
@@ -387,7 +416,51 @@ export class Match extends DurableObject<Env> {
     this.broadcastState({ seat, action: message.action, moveNumber });
   }
 
+  private handleChat(ws: WebSocket, message: ChatSendMessage): void {
+    const { joined, seat } = getAttachment(ws);
+    if (!joined || !seat) return reject(ws, "not-seated", "Only the two players can chat.");
+
+    const now = Date.now();
+    const recent = (this.chatTimes.get(seat) ?? []).filter((at) => now - at < CHAT_WINDOW_MS);
+    if (recent.length >= CHAT_BURST) {
+      this.chatTimes.set(seat, recent);
+      return reject(ws, "chat-too-fast", "Slow down a little before sending more chat.");
+    }
+    recent.push(now);
+    this.chatTimes.set(seat, recent);
+
+    const text = message.text ?? null;
+    const phrase = message.phrase ?? null;
+    let id = 0;
+    this.ctx.storage.transactionSync(() => {
+      id = this.sql
+        .exec<{ id: number }>(
+          "INSERT INTO chat (seat, text, phrase, sent_at) VALUES (?, ?, ?, ?) RETURNING id",
+          seat,
+          text,
+          phrase,
+          now,
+        )
+        .one().id;
+      this.sql.exec("DELETE FROM chat WHERE id <= ?", id - CHAT_HISTORY_LIMIT);
+    });
+
+    const line = toChatLine({ id, seat, text, phrase, sent_at: now });
+    for (const other of this.ctx.getWebSockets()) {
+      const attachment = getAttachment(other);
+      // The players' chat is for the players: spectators don't get it.
+      if (attachment.joined && attachment.seat) send(other, { type: "chat", lines: [line] });
+    }
+  }
+
   // ---------------------------------------------------------------- helpers
+
+  private chatHistory(): ChatLine[] {
+    return this.sql
+      .exec<ChatRow>("SELECT id, seat, text, phrase, sent_at FROM chat ORDER BY id")
+      .toArray()
+      .map(toChatLine);
+  }
 
   private loadMatch(): MatchRow | null {
     return this.sql.exec<MatchRow>("SELECT * FROM match WHERE id = 1").toArray()[0] ?? null;
@@ -516,6 +589,15 @@ function addColumn(sql: SqlStorage, table: string, definition: string): void {
     // Already there: a new table got it from CREATE TABLE.
     if (!/duplicate column/i.test(errorMessage(error))) throw error;
   }
+}
+
+function toChatLine(row: ChatRow): ChatLine {
+  return {
+    id: row.id,
+    seat: row.seat as Seat,
+    sentAt: row.sent_at,
+    ...(row.phrase ? { phrase: row.phrase as ChatPhrase } : { text: row.text ?? "" }),
+  };
 }
 
 function getAttachment(ws: WebSocket): SocketAttachment {
