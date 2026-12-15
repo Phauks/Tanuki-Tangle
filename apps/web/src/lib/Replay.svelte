@@ -75,6 +75,21 @@
     return () => job.cancel();
   });
 
+  // The room below the top of the replay, so board, player and review fit the window without scrolling.
+  let stage = $state<HTMLDivElement | null>(null);
+  let room = $state(0);
+  let playerHeight = $state(0);
+  function measure() {
+    if (!stage) return;
+    const top = stage.getBoundingClientRect().top + window.scrollY;
+    const bottom = parseFloat(getComputedStyle(stage).getPropertyValue("--replay-bottom")) || 0;
+    room = Math.max(320, window.innerHeight - top - bottom);
+  }
+  $effect(() => {
+    void stage;
+    measure();
+  });
+
   const EMPTY = new Set<CellId>();
   const current = $derived(states[step] as GameState | undefined);
   // Replays show everything: both hands, hidden Ninjas and the deck.
@@ -152,7 +167,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onresize={measure} />
 
 <section class="replay">
   <div class="top">
@@ -168,7 +183,7 @@
   {#if !replay.ok}<p class="problem">{game.shared ? t("share.olderRules") : t("replay.broken", { step: total })}</p>{/if}
 
   {#if view && current}
-    <div class="stage">
+    <div class="stage" bind:this={stage} style:--replay-room="{room}px" style:--player-height="{playerHeight}px">
       <div class="left">
       <div class="board-area">
         <div
@@ -225,7 +240,7 @@
         </div>
       </div>
 
-      <div class="player-slot">
+      <div class="player-slot" bind:clientHeight={playerHeight}>
         <PlayerBar {step} {total} {playing} {speed} {reviews} onseek={seek} ontoggle={togglePlay} onspeed={nextSpeed} />
       </div>
       </div>
@@ -261,6 +276,8 @@
     --card-grid-size: var(--card-grid-size-compact);
     --board-max-w: calc(100vw - 2 * var(--space-4) - var(--eval-bar-width) - var(--space-2));
     --board-max-h: var(--replay-board-h);
+    /* Pixels left at the window's bottom; read by measure(). */
+    --replay-bottom: 24;
     display: grid;
     gap: var(--space-3);
     grid-template-columns: minmax(0, 1fr);
@@ -297,7 +314,11 @@
   @media (min-width: 60rem) {
     .stage {
       --board-max-w: var(--replay-board-w);
+      --board-max-h: calc(var(--replay-room) - var(--player-height) - var(--space-3));
       grid-template-columns: auto minmax(var(--panel-min-width), 1fr);
+    }
+    .panel {
+      height: var(--replay-room);
     }
     .left {
       grid-template-columns: auto auto;
@@ -342,7 +363,19 @@
     .rail {
       flex-direction: column;
       flex-wrap: nowrap;
-      width: var(--rail-width);
+      width: var(--replay-rail-width);
+      max-height: calc(var(--replay-room) - var(--player-height) - var(--space-3));
+    }
+    .hand {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hand .seat-label {
+      grid-column: 1 / -1;
+    }
+    .hand.waiting > :global(.card) {
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: calc(50% - var(--space-1) / 2);
     }
   }
   .hand {

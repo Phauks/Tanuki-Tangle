@@ -184,11 +184,25 @@
 </div>
 
 <style>
+  /* Fills the height it is given; the move list takes what is left and scrolls inside. */
   .review {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-3);
-    align-content: start;
+    height: 100%;
     min-width: 0;
+  }
+  .summary,
+  .coach,
+  .counts,
+  .review > .note {
+    flex: none;
+  }
+  .moves {
+    flex: 1 1 auto;
+    min-height: var(--review-list-min);
+    display: flex;
+    flex-direction: column;
   }
   section,
   details {
@@ -330,7 +344,8 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    max-height: var(--review-list-height);
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
   }
   .row {
@@ -360,6 +375,16 @@
   .text {
     flex: 1;
     min-width: 0;
+  }
+  /* Stacked under the board on a narrow screen: a list of fixed height. */
+  @media (max-width: 59.99rem) {
+    .moves {
+      flex: none;
+    }
+    .moves ol {
+      flex: none;
+      max-height: var(--review-list-height);
+    }
   }
   summary {
     cursor: pointer;

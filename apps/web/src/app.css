@@ -74,9 +74,11 @@
   --player-button-size: 2.4rem;
   --eval-bar-width: 0.9rem;
   --review-list-height: 16rem;
+  --review-list-min: 6rem;
   /* Room the replay board may take: a share of the window, so the player and review fit beside or under it. */
   --replay-board-w: 46vw;
   --replay-board-h: 62vh;
+  --replay-rail-width: 15rem;
   /* The play screen's card rail and panel. */
   --rail-width: 10.5rem;
   --panel-min-width: 17rem;
