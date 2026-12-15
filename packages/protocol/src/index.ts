@@ -140,8 +140,13 @@ export interface StateMessage<View = unknown, Status = unknown, Action = unknown
   view: View;
   status: Status;
   players: PlayersInfo;
-  /** The move that produced this state, for animating it. Absent on the first state and on resync. */
-  lastMove?: { seat: Seat; action: Action; moveNumber: number };
+  /**
+   * The move that produced this state. Absent on the first state and on resync.
+   * Only the seat that played it gets the action itself, because an action can
+   * hold a secret (such as which Student became a hidden Ninja). Everyone else
+   * animates from the events in the view.
+   */
+  lastMove?: { seat: Seat; action?: Action; moveNumber: number };
 }
 
 export interface PresenceMessage {
