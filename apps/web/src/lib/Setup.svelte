@@ -109,8 +109,8 @@
           <label class="field">
             {t("setup.computerPlays")}
             <select bind:value={prefs.computerSeat}>
-              <option value="blue">{t("setup.blueTop")}</option>
-              <option value="red">{t("setup.redBottom")}</option>
+              <option value="blue">{t("seats.blue")}</option>
+              <option value="red">{t("seats.red")}</option>
             </select>
           </label>
           <label class="field">

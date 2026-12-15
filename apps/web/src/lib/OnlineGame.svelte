@@ -281,6 +281,7 @@
         {statusLine}
         notice={notice || (sending ? t("online.sending") : "")}
         {log}
+        bottomSeat={seat ?? "red"}
         onact={act}
         chat={seat ? chatPanel : undefined}
         {chatUnread}

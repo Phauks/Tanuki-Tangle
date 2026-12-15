@@ -225,6 +225,7 @@ export class BoardView {
     revealTargets: Set<CellId>;
     spiritTargets: Set<CellId>;
     lastMove: { from: CellId; to: CellId } | null;
+    choices?: Set<CellId>;
   }): void {
     const pos = (id: CellId) => {
       const cell = this.board.cells.find((c) => c.id === id);
@@ -250,6 +251,7 @@ export class BoardView {
       if (dot) g.circle(p.x, p.y, size * 0.11).fill({ color, alpha: 0.85 });
     };
     if (h.selected) ring(h.selected, print.colors.highlight.selected, false);
+    for (const id of h.choices ?? []) ring(id, print.colors.highlight.selected, false);
     for (const id of h.targets)
       ring(id, h.revealTargets.has(id) ? print.colors.highlight.reveal : print.colors.highlight.target, true);
     for (const id of h.spiritTargets) ring(id, print.colors.highlight.spirit, true);
