@@ -207,7 +207,31 @@ export type ChatSendMessage =
   | { type: "chat"; text: string; phrase?: never }
   | { type: "chat"; phrase: ChatPhrase; text?: never };
 
-export type ClientMessage<Action = unknown> = JoinMessage | ActionMessage<Action> | ChatSendMessage;
+/**
+ * Asks the other player to let the sender take back their last move. Only
+ * the move just played can be taken back, and only by the seat that played
+ * it, before the other player has moved.
+ */
+export interface UndoRequestMessage {
+  type: "undo-request";
+  /** The move to take back: the moveNumber of the latest state. */
+  moveNumber: number;
+}
+
+/** The other player's answer to an undo request. */
+export interface UndoReplyMessage {
+  type: "undo-reply";
+  accept: boolean;
+  /** The move the request was about, so a late answer can't take back a newer one. */
+  moveNumber: number;
+}
+
+export type ClientMessage<Action = unknown> =
+  | JoinMessage
+  | ActionMessage<Action>
+  | UndoRequestMessage
+  | UndoReplyMessage
+  | ChatSendMessage;
 
 /** Sent as text; the server answers PONG_MESSAGE without waking from hibernation. */
 export const PING_MESSAGE = '{"type":"ping"}';
@@ -239,6 +263,22 @@ export interface StateMessage<View = unknown, Status = unknown, Action = unknown
    * animates from the events in the view.
    */
   lastMove?: { seat: Seat; action?: Action; moveNumber: number };
+  /** Where a request to take back a move stands. Absent when there is none. */
+  undo?: UndoInfo;
+}
+
+/**
+ * A request to take back a move. "asked" is sent with every state while the
+ * request waits for an answer. "accepted" comes once, with the state the move
+ * was taken back to (its moveNumber is one less). "declined" comes once, with
+ * the unchanged state. Playing a move instead of answering declines too.
+ */
+export interface UndoInfo {
+  /** The seat that asked, which played the move. */
+  seat: Seat;
+  /** The move asked about. */
+  moveNumber: number;
+  answer: "asked" | "accepted" | "declined";
 }
 
 /**
@@ -265,6 +305,7 @@ export type RejectionCode =
   | "waiting"
   | "finished"
   | "stale"
+  | "no-undo"
   | "illegal"
   | "chat-too-fast";
 
@@ -353,6 +394,14 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const text = cleanChatText(data.text);
       return text ? { type: "chat", text } : null;
     }
+    case "undo-request": {
+      if (!isMoveNumber(data.moveNumber)) return null;
+      return { type: "undo-request", moveNumber: data.moveNumber };
+    }
+    case "undo-reply": {
+      if (!isMoveNumber(data.moveNumber) || typeof data.accept !== "boolean") return null;
+      return { type: "undo-reply", accept: data.accept, moveNumber: data.moveNumber };
+    }
     default:
       return null;
   }
@@ -399,6 +448,10 @@ export function cleanChatText(input: string): string {
     .trim();
   // Count by code points, so an emoji at the end isn't cut in half.
   return Array.from(tidy).slice(0, MAX_CHAT_LENGTH).join("").trim();
+}
+
+function isMoveNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

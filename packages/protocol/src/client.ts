@@ -87,6 +87,16 @@ export class MatchConnection<View = unknown, Status = unknown, Action = unknown>
     );
   }
 
+  /** Asks the other player to let this seat take back its last move (moveNumber from the latest state). */
+  requestUndo(moveNumber: number): boolean {
+    return this.send({ type: "undo-request", moveNumber });
+  }
+
+  /** Answers the other player's request to take back their move. */
+  answerUndo(accept: boolean, moveNumber: number): boolean {
+    return this.send({ type: "undo-reply", accept, moveNumber });
+  }
+
   /** Closes the connection for good. */
   close(): void {
     this.stopped = true;
