@@ -1,0 +1,41 @@
+/**
+ * Words for the Changelog screen: what changed for players, newest first.
+ * Each entry's id is listed, with its date, in ../../changelog.ts.
+ */
+export default {
+  changelog: {
+    title: "Changelog",
+    intro: "What's new in the game, newest first.",
+    items: {
+      menu: "A new main menu: New Game, Join Game, Design Card, Design Map, History, Changelog and Settings, with the game's board, rules and cards always on the right. Room codes go in six boxes, rooms can be listed publicly, and Find a player pairs you with someone.",
+      noScroll: "Every screen fits a laptop without scrolling.",
+      cardSeal:
+        "Cards can carry flavor text and a seal character, and one card can give the Master and the Students different moves.",
+      shareReplay: "Share a finished game as a replay link.",
+      colors:
+        "Pick your color, and your name and picture. The computer picks a different color; a friend online picks their own.",
+      bottom:
+        "Your side is always at the bottom of the screen. Hold the hill shows turns held, the Rules tab lists every way to win, and turned cards are clearly marked.",
+      takeBack: "Take back moves: ask the other player online, or any time against the computer.",
+      chat: "Chat with the other player in online games.",
+      gardenBoard: "The square board can be drawn as a painted garden.",
+      cardReach: "Click any card to see every square it reaches.",
+      lookBack: "Click a line in the history to look back at the board at that moment.",
+      cardsInView:
+        "Every card stays in view beside the board; turn a card around to see it from the other side; pick between two cards that make the same move.",
+      cardRail:
+        "A new play screen: the board on the left, the cards beside it, and the history and rules on the right.",
+      computerPace: "The computer waits for each move to finish, then pauses, before it moves.",
+      hill: "The Hold the hill rule, card descriptions and card highlights.",
+      scene: "An animated woodblock print scene under the board.",
+      mapMaker: "The map maker can make any width, with several temples.",
+      promos: "The Dice Tower promo cards.",
+      computer: "A computer opponent with five levels.",
+      online: "Play online with a friend by room code, or watch a game.",
+      terrain: "Terrain rules and the Way of the Wind Scorpion card.",
+      makers: "Card picker, card and map makers, game history, sound and translations.",
+      installable: "Install the game as an app and play offline.",
+      firstGame: "The first playable version of the game.",
+    },
+  },
+};

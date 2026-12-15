@@ -126,6 +126,14 @@ export function cardName(card: { id: string; name: string } | undefined): string
   return tDynamic(`cards.${card.id}`, {}, card.name);
 }
 
+/** A calendar day ("2026-12-15") in the current language, with no time. */
+export function formatDay(day: string): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Intl.DateTimeFormat(current.code, { dateStyle: "long" }).format(
+    new Date(year ?? 0, (month ?? 1) - 1, date ?? 1),
+  );
+}
+
 /** Dates and times in the current language. */
 export function formatDate(iso: string): string {
   return new Intl.DateTimeFormat(current.code, { dateStyle: "medium", timeStyle: "short" }).format(
