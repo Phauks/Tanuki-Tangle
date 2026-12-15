@@ -8,6 +8,7 @@ export default {
     won: "{seat} won",
     vsComputer: "Against the computer",
     local: "Two players",
+    shared: "Shared with you",
     watch: "Watch",
     delete: "Delete",
     clearAll: "Delete all",

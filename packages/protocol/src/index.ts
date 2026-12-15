@@ -23,6 +23,8 @@ export const paths = {
   socket: (code: string) => `${API_PREFIX}/matches/${code}/socket`,
   /** A seated player's picture, as an image. PlayerInfo.picture gives the full address. */
   picture: (code: string, seat: Seat) => `${API_PREFIX}/matches/${code}/pictures/${seat}`,
+  /** A finished match's seed, rules and every move, so anyone can replay it. */
+  record: (code: string) => `${API_PREFIX}/matches/${code}/record`,
   /** Public rooms waiting for a second player. */
   rooms: `${API_PREFIX}/rooms`,
   /** Pairs a player with someone waiting for the same rules. */
@@ -112,6 +114,26 @@ export interface MatchSummary {
   public: boolean;
   phase: MatchPhase;
   players: PlayersInfo;
+}
+
+/**
+ * Everything needed to replay a finished match exactly: the rules are
+ * deterministic, so the config, the seed and the moves rebuild every position.
+ * The server gives this out only once the match is over, because the seed
+ * would reveal the deck and hidden choices while it is still being played.
+ */
+export interface MatchRecordResponse<Config = unknown, Action = unknown, Status = unknown> {
+  code: string;
+  config: Config;
+  seed: string;
+  /** Every accepted action, in order. */
+  actions: { seat: Seat; action: Action }[];
+  status: Status;
+  /** Milliseconds since 1970. */
+  startedAt: number;
+  updatedAt: number;
+  /** The names the players chose, if any. */
+  names: Record<Seat, string | null>;
 }
 
 export interface AppInfo {

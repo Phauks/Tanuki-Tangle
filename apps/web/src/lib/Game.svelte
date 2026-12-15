@@ -9,6 +9,7 @@
   import { computerPace } from "./opponent/pace.svelte";
   import { sceneQuiet } from "./scene/activity";
   import { cuesForEvents, moodFor, sound } from "./sound";
+  import ShareGame from "./ShareGame.svelte";
   import { saveGame } from "./storage";
   import Table from "./Table.svelte";
   import { describe, seatName } from "./words";
@@ -168,6 +169,7 @@
   onact={act}
 >
   {#snippet controls()}
+    {#if game.status.kind === "finished"}<ShareGame variant="primary" load={() => ({ record })} />{/if}
     {#if opponent === "computer" && takeBacks.length}
       <button type="button" class="quiet" onclick={takeBack}>{t("undo.takeBack")}</button>
     {/if}

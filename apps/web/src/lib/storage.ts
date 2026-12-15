@@ -91,6 +91,10 @@ export interface SavedGame {
   computerSeat: Seat;
   /** The computer's difficulty, for games against it. */
   level?: LevelId;
+  /** Opened from a link someone shared, rather than played on this device. */
+  shared?: boolean;
+  /** The players' names, when a shared game carried them. */
+  names?: Partial<Record<Seat, string>>;
 }
 
 export function loadHistory(): SavedGame[] {
