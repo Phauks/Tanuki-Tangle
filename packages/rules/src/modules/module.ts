@@ -29,6 +29,12 @@ export interface RuleModule {
   ): string | null | undefined;
   /** Extra moves this module allows on a turn (OniKage's shuriken move). */
   extraMoves?(state: GameState, seat: Seat, helpers: MoveHelpers): Action[];
+  /**
+   * Whether a piece (or the Wind Spirit) may go from one cell to another. Runs
+   * after the card and the pieces in the way have allowed the move. `occupant`
+   * is the piece being captured or swapped, if any.
+   */
+  allowsMove?(state: GameState, mover: Piece, from: string, to: string, occupant: Piece | undefined): boolean;
   /** Runs after a move action is applied, before the card exchange. */
   afterMove?(
     state: GameState,
@@ -50,4 +56,6 @@ export interface MoveHelpers {
   /** Where an offset lands from a cell for this seat, or null when off the board. */
   step(from: string, offset: [number, number]): string | null;
   pieceAt(cell: string): Piece | undefined;
+  /** Whether the active rule modules let `mover` go from `from` to `to`. */
+  allows(mover: Piece, from: string, to: string): boolean;
 }

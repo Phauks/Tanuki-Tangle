@@ -51,7 +51,7 @@ export default {
     toolStudent: "Red's Students",
     toolCenter: "Wind Spirit start",
     mirror: "Mirror cells and terrain for Blue",
-    hint: "Blue always starts on the cells opposite Red's, so both sides play the same board. Terrain only changes the look for now.",
+    hint: "Blue always starts on the cells opposite Red's, so both sides play the same board. Terrain changes play only in games with the Terrain rules switched on.",
     save: "Save map",
     saveChanges: "Save changes",
     startOver: "Start over",

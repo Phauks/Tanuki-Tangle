@@ -4,6 +4,7 @@ import { FORGOTTEN_MOVES_CARDS } from "./forgotten-moves";
 import { HEXITAMA_CARDS } from "./hexitama";
 import { ONIKAGE_CARDS } from "./onikage";
 import { PROMO_CARDS, SENSEIS_PATH_CARDS } from "./senseis-path";
+import { WAY_OF_THE_WIND_CARDS } from "./way-of-the-wind";
 
 export interface CardSetInfo {
   name: string;
@@ -23,6 +24,11 @@ export const CARD_SETS: Record<Exclude<CardSetId, "custom">, CardSetInfo> = {
     name: "Promo cards",
     description: "Goat and Sheep, two official promotional cards.",
     cards: PROMO_CARDS,
+  },
+  "way-of-the-wind": {
+    name: "Way of the Wind",
+    description: "The official Wind Spirit expansion. Only Scorpion is printed in its rulebook so far.",
+    cards: WAY_OF_THE_WIND_CARDS,
   },
   "forgotten-moves": {
     name: "Forgotten Moves",
@@ -49,4 +55,12 @@ export const ALL_CARDS: Record<CardId, CardDefinition> = Object.fromEntries(
 export { CARD_KINDS, cardKinds } from "./categories";
 export type { CardKind } from "./categories";
 
-export { BASE_CARDS, FORGOTTEN_MOVES_CARDS, HEXITAMA_CARDS, ONIKAGE_CARDS, PROMO_CARDS, SENSEIS_PATH_CARDS };
+export {
+  BASE_CARDS,
+  FORGOTTEN_MOVES_CARDS,
+  HEXITAMA_CARDS,
+  ONIKAGE_CARDS,
+  PROMO_CARDS,
+  SENSEIS_PATH_CARDS,
+  WAY_OF_THE_WIND_CARDS,
+};
