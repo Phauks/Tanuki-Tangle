@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { replayRecord, viewFor } from "@game/rules";
+  import { hillsOf, replayRecord, viewFor } from "@game/rules";
   import type { CellId, GameState } from "@game/rules";
   import SceneBoard from "./scene/SceneBoard.svelte";
   import Card from "./Card.svelte";
@@ -131,6 +131,7 @@
         clickable={EMPTY}
         ninja={null}
         {lastMove}
+        hills={current?.modules.hill ? hillsOf(current.board) : []}
         oncell={() => {}}
       />
       <aside class="side">

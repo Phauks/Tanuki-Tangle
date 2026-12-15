@@ -21,6 +21,8 @@ export type CardMode = "random" | "chosen";
 export interface Preferences {
   board: BoardChoice;
   modules: ModuleId[];
+  /** Hold the hill: turns in a row on a hill needed to win. */
+  hillTurns: number;
   opponent: "local" | "computer" | "online";
   computerSeat: Seat;
   /** How strong the computer opponent plays. */
@@ -39,6 +41,7 @@ export function defaultPreferences(): Preferences {
   return {
     board: "classic",
     modules: [],
+    hillTurns: 3,
     opponent: "computer",
     computerSeat: "blue",
     level: "medium",

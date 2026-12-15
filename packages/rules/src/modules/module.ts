@@ -1,4 +1,4 @@
-import type { Action, CardId, GameEvent, GameState, ModuleId, Piece, Seat } from "../types";
+import type { Action, CardId, GameEvent, GameState, ModuleId, Piece, Seat, WinReason } from "../types";
 
 /**
  * A rule module changes one part of the game through these hooks. Base Onitama
@@ -42,6 +42,11 @@ export interface RuleModule {
     action: Extract<Action, { type: "move" }>,
     events: GameEvent[],
   ): void;
+  /**
+   * Runs at the end of every turn that did not already end the game, after the
+   * card exchange. Returns a winner to end the game.
+   */
+  endTurn?(state: GameState, seat: Seat, events: GameEvent[]): { winner: Seat; reason: WinReason } | null;
   /** Runs when a piece is captured. */
   onCapture?(state: GameState, piece: Piece, events: GameEvent[]): void;
   /** Cards a seat may take instead of the waiting card (Knowledge). */

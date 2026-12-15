@@ -537,6 +537,14 @@ export function applyAction(state: GameState, seat: Seat, action: Action): Actio
 
 function endTurn(state: GameState, seat: Seat, events: GameEvent[]): ActionResult {
   state.moveNumber += 1;
+  for (const m of activeModules(state)) {
+    const won = m.endTurn?.(state, seat, events);
+    if (won) {
+      state.status = { kind: "finished", winner: won.winner, reason: won.reason };
+      events.push({ type: "game-over", winner: won.winner, reason: won.reason });
+      return finish(state, events);
+    }
+  }
   state.status = { kind: "playing", toMove: otherSeat(seat) };
   return finish(state, events);
 }
