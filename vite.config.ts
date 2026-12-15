@@ -9,11 +9,6 @@ export default defineConfig({
   },
   fmt: {
     printWidth: 110,
-    ignorePatterns: [
-      "**/dist/**",
-      "**/.wrangler/**",
-      "**/worker-configuration.d.ts",
-      "apps/server/wrangler.jsonc",
-    ],
+    ignorePatterns: ["**/dist/**", "**/.wrangler/**", "**/worker-configuration.d.ts", "wrangler.jsonc"],
   },
 });
