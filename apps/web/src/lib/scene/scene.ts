@@ -59,8 +59,6 @@ export class StoryScene {
   private readonly puppets = new Map<PieceId, Puppet>();
   private queue: Promise<void> = Promise.resolve();
   private secondsQueued = 0;
-  private pointer = { x: 0, y: 0 };
-  private eased = { x: 0, y: 0 };
   private host: HTMLElement | null = null;
   private highlights: Highlights | null = null;
   private masked: readonly PieceId[] = [];
@@ -105,39 +103,18 @@ export class StoryScene {
     this.pieceLayer.sortableChildren = true;
     this.world.addChild(this.boardLayer, this.pieceLayer, this.effectLayer);
     this.app.stage.addChild(this.backdropBack, this.world, this.backdropFront);
+    this.printFilter.density = this.app.renderer.resolution;
     this.app.stage.filters = [this.printFilter];
     this.applyStyle();
 
-    host.addEventListener("pointermove", this.onPointer);
-    host.addEventListener("pointerleave", this.onPointerLeave);
     this.app.renderer.on("resize", this.rebuildBackdrop);
     this.app.ticker.add(this.tick);
     this.rebuildBackdrop();
   }
 
-  private onPointer = (e: PointerEvent): void => {
-    if (!this.host) return;
-    const rect = this.host.getBoundingClientRect();
-    this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    this.pointer.y = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-  };
-
-  private onPointerLeave = (): void => {
-    this.pointer.x = 0;
-    this.pointer.y = 0;
-  };
-
   private tick = (): void => {
     this.printFilter.time = performance.now() / 1000;
-    // Parallax: ease toward the pointer, then shift each layer by its depth.
-    const k = this.motion ? 0.06 : 1;
-    const target = this.motion ? this.pointer : { x: 0, y: 0 };
-    this.eased.x += (target.x - this.eased.x) * k;
-    this.eased.y += (target.y - this.eased.y) * k;
-    for (const layer of this.layers) {
-      layer.node.position.set(-this.eased.x * layer.depth, -this.eased.y * layer.depth * 0.4);
-    }
-    this.world.pivot.set(this.eased.x * 3, this.eased.y * 1.2);
+    // No parallax: the scene stays still under the pointer, lined up with the click layer.
     // Nearer pieces (lower on screen) draw in front.
     for (const puppet of this.puppets.values()) puppet.root.zIndex = puppet.root.y;
   };
@@ -485,8 +462,6 @@ export class StoryScene {
     this.destroyed = true;
     for (const finished of this.inFlight) finished();
     this.inFlight.clear();
-    this.host?.removeEventListener("pointermove", this.onPointer);
-    this.host?.removeEventListener("pointerleave", this.onPointerLeave);
     stopBackdrop(this.layers);
     for (const puppet of this.puppets.values()) puppet.destroy();
     this.puppets.clear();

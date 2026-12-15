@@ -6,15 +6,15 @@ import { print } from "./print";
  * The world behind and in front of the board, printed as a landscape in the
  * manner of a woodblock print: a bokashi sky (a gradient wiped onto the block
  * by hand), a snow-capped mountain, banded clouds, pines and a sea of curling
- * wave crests in front. Each is its own layer and slides by a different amount
- * when the pointer moves (parallax), so the flat print gains depth.
+ * wave crests in front. Each is its own layer, back to front. (The pointer
+ * parallax was removed: Trevor found it disorienting.)
  *
  * In the finished game each layer is a painted or generated image; these
  * shapes stand in for them at the same depths.
  */
 export interface Layer {
   node: Container;
-  /** How many pixels the layer shifts at full pointer travel. 0 never moves. */
+  /** How far back the layer sits (0 is furthest). Kept for ordering; nothing moves with the pointer now. */
   depth: number;
   /** Whether it sits in front of the board. */
   front: boolean;
