@@ -14,6 +14,7 @@ import {
   PING_MESSAGE,
   PONG_MESSAGE,
   SEATS,
+  isPlayerColor,
   paths,
   parseClientMessage,
   type ActionMessage,
@@ -85,6 +86,7 @@ interface SeatRow {
   name: string | null;
   picture: string | null;
   picture_hash: string | null;
+  color: string | null;
   [key: string]: SqlStorageValue;
 }
 
@@ -98,7 +100,7 @@ interface ChatRow {
 }
 
 /** Bump when createTables adds columns to existing tables. */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 export class Match extends DurableObject<Env> {
   private readonly sql: SqlStorage;
@@ -162,6 +164,10 @@ export class Match extends DurableObject<Env> {
       addColumn(this.sql, "match", "listed INTEGER NOT NULL DEFAULT 0");
       addColumn(this.sql, "seats", "picture TEXT");
       addColumn(this.sql, "seats", "picture_hash TEXT");
+    }
+    if (version < 3) {
+      // Version 3: each player picks their own color.
+      addColumn(this.sql, "seats", "color TEXT");
     }
     if (version < SCHEMA_VERSION) {
       this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)", SCHEMA_VERSION);
@@ -328,6 +334,7 @@ export class Match extends DurableObject<Env> {
       if (!owned) return reject(ws, "bad-token", "That seat token isn't valid for this match.");
       seat = owned.seat as Seat;
       if (message.name) this.sql.exec("UPDATE seats SET name = ? WHERE seat = ?", message.name, seat);
+      if (message.color) this.sql.exec("UPDATE seats SET color = ? WHERE seat = ?", message.color, seat);
       if (picture) {
         this.sql.exec(
           "UPDATE seats SET picture = ?, picture_hash = ? WHERE seat = ?",
@@ -346,14 +353,15 @@ export class Match extends DurableObject<Env> {
       const free = SEATS.find((s) => !taken.has(s));
       if (free) {
         this.sql.exec(
-          `INSERT INTO seats (seat, token_hash, name, claimed_at, picture, picture_hash)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO seats (seat, token_hash, name, claimed_at, picture, picture_hash, color)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
           free,
           newHash,
           message.name ?? null,
           Date.now(),
           picture,
           pictureHash,
+          message.color ?? null,
         );
         seat = free;
         issuedToken = newToken;
@@ -603,7 +611,7 @@ export class Match extends DurableObject<Env> {
       if (joined && seat) connected.add(seat);
     }
     const code = this.loadMatch()?.code ?? "";
-    const seats = this.sql.exec<SeatRow>("SELECT seat, name, picture_hash FROM seats").toArray();
+    const seats = this.sql.exec<SeatRow>("SELECT seat, name, picture_hash, color FROM seats").toArray();
     const info = {} as PlayersInfo;
     for (const seat of SEATS) {
       const row = seats.find((r) => r.seat === seat);
@@ -613,6 +621,7 @@ export class Match extends DurableObject<Env> {
         name: row?.name ?? null,
         // The hash in the address changes with the picture, so browsers can cache it forever.
         picture: row?.picture_hash ? `${paths.picture(code, seat)}?v=${row.picture_hash}` : null,
+        color: isPlayerColor(row?.color) ? row.color : null,
       };
     }
     return info;

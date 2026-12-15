@@ -26,6 +26,7 @@ import {
   type MatchSummary,
   type MatchmakingRequest,
   type MatchmakingResponse,
+  type PlayerColor,
   type PublicRoomsResponse,
   type Seat,
   type ServerMessage,
@@ -45,6 +46,8 @@ export interface MatchConnectionOptions<View, Status, Action> {
   name?: string;
   /** The player's picture as a data URL; see JoinMessage.picture for the limits. */
   picture?: string;
+  /** The color the player picked for their pieces. */
+  color?: PlayerColor;
   /** Watch without taking a free seat. */
   spectate?: boolean;
   onMessage: (message: ServerMessage<View, Status, Action>) => void;
@@ -159,11 +162,12 @@ export class MatchConnection<View = unknown, Status = unknown, Action = unknown>
     });
   }
 
-  /** The name and picture sent with every join. */
-  private identity(): { name?: string; picture?: string } {
+  /** The name, picture and color sent with every join. */
+  private identity(): { name?: string; picture?: string; color?: PlayerColor } {
     return {
       ...(this.options.name ? { name: this.options.name } : {}),
       ...(this.options.picture ? { picture: this.options.picture } : {}),
+      ...(this.options.color ? { color: this.options.color } : {}),
     };
   }
 

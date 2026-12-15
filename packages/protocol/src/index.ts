@@ -129,9 +129,22 @@ export interface PlayerInfo {
   name: string | null;
   /** The address of the player's picture (use it as an image source), or null. */
   picture: string | null;
+  /** The color the player picked for their pieces, or null if they haven't picked one. */
+  color: PlayerColor | null;
 }
 
 export type PlayersInfo = Record<Seat, PlayerInfo>;
+
+/**
+ * The colors a player can pick for their own pieces. The opponent picks theirs;
+ * when both pick the same, each client shows the other player in another color.
+ */
+export const PLAYER_COLORS = ["red", "blue", "green", "gold", "purple", "teal", "pink", "black"] as const;
+export type PlayerColor = (typeof PLAYER_COLORS)[number];
+
+export function isPlayerColor(value: unknown): value is PlayerColor {
+  return typeof value === "string" && (PLAYER_COLORS as readonly string[]).includes(value);
+}
 
 // --------------------------------------------------------------------- chat
 
@@ -184,6 +197,8 @@ export interface JoinMessage {
    * base64), at most MAX_PICTURE_LENGTH characters. About 96 pixels square is plenty.
    */
   picture?: string;
+  /** The color the player picked for their pieces. A color not in PLAYER_COLORS is ignored. */
+  color?: PlayerColor;
   /** Set to watch without taking a free seat. */
   spectate?: boolean;
 }
@@ -372,6 +387,9 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         if (typeof data.picture !== "string" || !isValidPicture(data.picture)) return null;
         message.picture = data.picture;
       }
+      // An unknown color is dropped rather than refused, so an older server or
+      // a newer client's color never stops a player from joining.
+      if (isPlayerColor(data.color)) message.color = data.color;
       if (data.spectate !== undefined) {
         if (typeof data.spectate !== "boolean") return null;
         message.spectate = data.spectate;
