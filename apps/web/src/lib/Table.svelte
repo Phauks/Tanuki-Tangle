@@ -131,6 +131,7 @@
 
   function clearSelection() {
     selectedCard = null;
+    previewCard = null;
     selectedFrom = null;
     pendingSpirit = null;
     pendingCards = null;
@@ -162,7 +163,30 @@
     ),
   );
   const hills = $derived(view.modules.hill ? hillsOf(view.board) : []);
-  const targets = $derived(new Set(selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom).map((m) => m.to) : []));
+  /*
+   * Looking at a card: clicking any card in a hand shows every square its
+   * owner could reach with it now. For the player to move this is the normal
+   * selection (and a target can be clicked to play); for anyone else it is
+   * only a look, worked out as if it were their turn.
+   */
+  let previewCard = $state<{ card: CardId; seat: Seat } | null>(null);
+  const previewTargets = $derived.by(() => {
+    if (!previewCard || game.status.kind !== "playing") return [];
+    const { card, seat } = previewCard;
+    const asIfTheirTurn = { ...game, status: { kind: "playing" as const, toMove: seat } };
+    return legalActions(asIfTheirTurn, seat)
+      .filter((a): a is MoveAction => a.type === "move" && a.card === card && !a.reveal)
+      .map((m) => m.to);
+  });
+  const targets = $derived(
+    new Set(
+      selectedFrom
+        ? movesForSelection.filter((m) => m.from === selectedFrom).map((m) => m.to)
+        : selectedCard
+          ? movesForSelection.map((m) => m.to)
+          : previewTargets,
+    ),
+  );
   const revealTargets = $derived(
     new Set(revealMode && selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom && m.reveal).map((m) => m.to) : []),
   );
@@ -225,6 +249,16 @@
       finishMove(options);
       return;
     }
+    if (selectedCard && !selectedFrom && targets.has(cell)) {
+      const options = movesForSelection.filter((m) => m.to === cell);
+      const froms = new Set(options.map((m) => m.from));
+      if (froms.size > 1) {
+        hint = t("game.pickPieceFirst");
+        return;
+      }
+      finishMove(options);
+      return;
+    }
     if (clickable.has(cell)) {
       selectedFrom = selectedFrom === cell ? null : cell;
       if (selectedFrom) sound.play("select");
@@ -244,6 +278,12 @@
   }
 
   function onCard(card: CardId, owner: Seat | "spare" | "draft" | "reserve") {
+    const isSeat = owner === "red" || owner === "blue";
+    if (isSeat && !pendingCards && (owner !== actor || !canAct)) {
+      // Not this player's move with this card: just show where it reaches.
+      previewCard = previewCard?.card === card ? null : { card, seat: owner };
+      return;
+    }
     if (!actor || !canAct) return;
     if (owner === "draft") {
       act(actor, { type: "draft-pick", card });
@@ -261,6 +301,8 @@
     }
     if (owner !== actor) return;
     selectedCard = selectedCard === card ? null : card;
+    // Keep the picked piece only if the new card can move it.
+    if (selectedCard && selectedFrom && !moves.some((m) => m.from === selectedFrom && m.card === selectedCard)) selectedFrom = null;
   }
 
   // Cards glide to their new places after each move, wherever the move came
@@ -356,7 +398,7 @@
         {@const card = view.cards[id]}
         {#if card}
           <div class="card-slot">
-            <Card {card} seat="blue" flipped={!turned.has(id)} selected={selectedCard === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "blue")} />
+            <Card {card} seat="blue" flipped={!turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "blue")} />
             <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -406,7 +448,7 @@
         {@const card = view.cards[id]}
         {#if card}
           <div class="card-slot">
-            <Card {card} seat="red" flipped={turned.has(id)} selected={selectedCard === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "red")} />
+            <Card {card} seat="red" flipped={turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "red")} />
             <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
