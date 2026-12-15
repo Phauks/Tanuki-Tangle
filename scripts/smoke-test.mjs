@@ -47,8 +47,18 @@ const start = await a.next("state", (m) => m.phase === "playing");
 console.log("match started; to move:", start.status.toMove);
 
 const mover = start.status.toMove === "red" ? a : b;
-const legal = start.view.legalActions ?? null;
-const action = legal?.[0] ?? { type: "step" };
+// Ask the rules engine for a legal first move when it is available (run with
+// `npx vpx scripts/smoke-test.mjs` so its TypeScript loads); the stand-in game
+// only knows "step".
+let action = { type: "step" };
+try {
+  const rules = await import("@game/rules");
+  const legal = rules.legalActions?.(start.view, start.status.toMove);
+  if (legal?.length) action = legal[0];
+} catch {
+  // rules engine not loadable here: keep the stand-in move
+}
+console.log("playing", JSON.stringify(action));
 mover.send({ type: "action", action, moveNumber: 0 });
 const after = await (mover === a ? b : a).next("state", (m) => m.moveNumber === 1);
 console.log("move 1 arrived at the other player:", JSON.stringify(after.lastMove));
