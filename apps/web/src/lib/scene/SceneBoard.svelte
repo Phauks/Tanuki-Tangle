@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/rules";
   import Board from "../Board.svelte";
+  import type { TerrainMarks } from "../terrain-marks";
   import { StoryScene } from "./scene";
   import { motionAllowed, sceneSettings } from "./settings.svelte";
 
@@ -34,6 +35,8 @@
     lastMove: { from: CellId; to: CellId } | null;
     /** Hill cells to mark, when the Hold the hill rule is on. */
     hills?: CellId[];
+    /** Pieces stuck in a mire and caved-in sinkholes. */
+    marks?: TerrainMarks;
     oncell: (cell: CellId) => void;
     /** Arrows over the board, such as a game review's better move. */
     arrows?: { from: CellId; to: CellId }[];
@@ -58,6 +61,7 @@
     ninja,
     lastMove,
     hills = [],
+    marks,
     oncell,
     arrows = [],
     badge = null,
@@ -162,6 +166,7 @@
       {ninja}
       {lastMove}
       {hills}
+      {marks}
       {oncell}
       {arrows}
       {badge}

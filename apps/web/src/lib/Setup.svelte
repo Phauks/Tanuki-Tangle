@@ -8,6 +8,7 @@
   import { LEVEL_ORDER } from "@game/opponent";
   import { buildConfig, resolveChoice } from "./match";
   import type { Preferences } from "./storage";
+  import { PLAYER_COLORS, opponentColor, pickMyColor, playerColors, type PlayerColor } from "./seat-colors.svelte";
 
   interface Props {
     prefs: Preferences;
@@ -79,6 +80,12 @@
               <input type="number" min="1" max="20" bind:value={prefs.hillTurns} />
             </label>
           {/if}
+          {#if id === "terrain" && prefs.modules.includes("terrain")}
+            <label class="sub-option">
+              {t("setup.sinkholeTurns")}
+              <input type="number" min="1" max="10" bind:value={prefs.sinkholeTurns} />
+            </label>
+          {/if}
         {/each}
       </fieldset>
     </Tabs.Content>
@@ -99,18 +106,31 @@
     <Tabs.Content value="players" class="section-body">
       <fieldset>
         <legend class="visually-hidden">{t("setup.players")}</legend>
+          <div class="field" role="radiogroup" aria-label={t(prefs.opponent === "local" ? "setup.firstColor" : "settings.yourColor")}>
+            {t(prefs.opponent === "local" ? "setup.firstColor" : "settings.yourColor")}
+            <span class="swatches">
+              {#each PLAYER_COLORS as color (color)}
+                <button
+                  type="button"
+                  role="radio"
+                  class="swatch"
+                  style:--swatch="var(--seat-{color})"
+                  aria-checked={playerColors.mine === color}
+                  aria-label={t(`colors.${color}`)}
+                  title={t(`colors.${color}`)}
+                  onclick={() => pickMyColor(color)}
+                ></button>
+              {/each}
+            </span>
+          </div>
         {#if prefs.opponent === "online"}
-          <label class="field">
-            {t("online.yourName")}
-            <input bind:value={prefs.playerName} placeholder={t("online.namePlaceholder")} maxlength={MAX_NAME_LENGTH} />
-          </label>
-          <span class="hint flush">{t("online.choiceHint")}</span>
+          <span class="hint flush">{t("online.choiceHint")} {t("online.nameInSettings")}</span>
         {:else if prefs.opponent === "computer"}
           <label class="field">
             {t("setup.computerPlays")}
             <select bind:value={prefs.computerSeat}>
-              <option value="blue">{t("seats.blue")}</option>
-              <option value="red">{t("seats.red")}</option>
+              <option value="blue">{t("sides.foxes")}</option>
+              <option value="red">{t("sides.tanuki")}</option>
             </select>
           </label>
           <label class="field">
@@ -122,8 +142,34 @@
             </select>
           </label>
           <span class="hint flush">{t(`opponent.hints.${prefs.level}`)}</span>
+          <label class="field">
+            {t("setup.computerColor")}
+            <select bind:value={prefs.computerColor}>
+              <option value="random">{t("setup.colorRandom")}</option>
+              {#each PLAYER_COLORS.filter((c) => c !== playerColors.mine) as color (color)}
+                <option value={color}>{t(`colors.${color}`)}</option>
+              {/each}
+            </select>
+          </label>
         {:else}
           <span class="hint flush">{t("setup.twoPlayersHint")}</span>
+          <div class="field" role="radiogroup" aria-label={t("setup.guestColor")}>
+            {t("setup.guestColor")}
+            <span class="swatches">
+              {#each PLAYER_COLORS.filter((c) => c !== playerColors.mine) as color (color)}
+                <button
+                  type="button"
+                  role="radio"
+                  class="swatch"
+                  style:--swatch="var(--seat-{color})"
+                  aria-checked={opponentColor(prefs.guestColor as PlayerColor) === color}
+                  aria-label={t(`colors.${color}`)}
+                  title={t(`colors.${color}`)}
+                  onclick={() => (prefs.guestColor = color)}
+                ></button>
+              {/each}
+            </span>
+          </div>
         {/if}
       </fieldset>
     </Tabs.Content>
@@ -136,6 +182,22 @@
 </section>
 
 <style>
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .swatch {
+    width: calc(0.7 * var(--tap-size));
+    height: calc(0.7 * var(--tap-size));
+    padding: 0;
+    border: var(--keyline) solid var(--ink);
+    border-radius: 50%;
+    background: var(--swatch);
+  }
+  .swatch[aria-checked="true"] {
+    box-shadow: 0 0 0 var(--keyline) var(--paper-light), 0 0 0 calc(2 * var(--keyline)) var(--ink);
+  }
   .setup {
     display: grid;
     gap: var(--space-3);

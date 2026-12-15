@@ -6,6 +6,8 @@
    * with the same rules engine.
    */
   import { paths, type ChatLine, type ChatPhrase, type PlayersInfo, type ServerMessage } from "@game/protocol";
+  import { profile } from "./profile.svelte";
+  import { opponentColor, playerColors } from "./seat-colors.svelte";
   import { MatchConnection, getMatch, getMatchRecord, type ConnectionStatus } from "@game/protocol/client";
   import { RULES_VERSION } from "@game/rules";
   import type { Action, GameRecord, GameState, MatchConfig, Seat } from "@game/rules";
@@ -81,6 +83,8 @@
     connection = new MatchConnection<GameState, GameState["status"], Action>({
       code,
       ...(name.trim() ? { name: name.trim() } : {}),
+      ...(profile.picture ? { picture: profile.picture } : {}),
+      color: playerColors.mine,
       spectate,
       onMessage: receive,
       onStatus: (next) => (status = next),
@@ -194,6 +198,12 @@
   const game = $derived(latest?.view ?? null);
   const viewer = $derived<Seat>(seat ?? "red");
   const opponentSeat = $derived<Seat | null>(seat ? (seat === "red" ? "blue" : "red") : null);
+  /**
+   * The colour the player across the table picked on their own screen. If it
+   * clashes with mine, they show in the next free colour here; the server
+   * never changes anyone's pick.
+   */
+  const theirColor = $derived(opponentColor(players?.[opponentSeat ?? "blue"].color ?? null));
 
   function playerName(of: Seat): string {
     return players?.[of].name || t("online.anonymous", { seat: seatName(of) });
@@ -395,6 +405,7 @@
         notice={notice || (sending ? t("online.sending") : undoWaiting ? t("undo.waiting", { name: playerName(opponentSeat ?? "red") }) : "")}
         {log}
         bottomSeat={seat ?? "red"}
+        opponentColor={theirColor}
         onact={act}
         chat={seat ? chatPanel : undefined}
         {chatUnread}
@@ -413,6 +424,7 @@
                 {@const info = players[each]}
                 <li class={each} class:mine={each === seat}>
                   <span class="dot" class:on={info.connected} aria-hidden="true"></span>
+                  {#if info.picture}<img class="avatar" src={info.picture} alt="" />{/if}
                   <strong>{seatName(each)}</strong>
                   {#if info.claimed}
                     {playerName(each)}
@@ -491,6 +503,14 @@
   }
   .players .blue strong {
     color: var(--blue);
+  }
+  .players .avatar {
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    border-radius: 50%;
+    object-fit: cover;
+    vertical-align: middle;
+    margin-right: var(--space-1);
   }
   .players .mine {
     font-weight: 600;

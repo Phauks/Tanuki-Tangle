@@ -4,6 +4,8 @@
   import { t } from "./i18n/index.svelte";
   import { seatName } from "./words";
   import { HEX, SQUARE, boardLayout, hexCorners } from "./scene/layout";
+  import { NO_TERRAIN_MARKS } from "./terrain-marks";
+  import type { TerrainMarks } from "./terrain-marks";
 
   interface Props {
     board: BoardDefinition;
@@ -26,6 +28,8 @@
     lastMove: { from: CellId; to: CellId } | null;
     /** Hill cells to mark, when the Hold the hill rule is on. */
     hills?: CellId[];
+    /** Pieces stuck in a mire and caved-in sinkholes, when the Terrain rules are on. */
+    marks?: TerrainMarks;
     oncell: (cell: CellId) => void;
     /**
      * When the animated scene draws the board and pieces underneath, this SVG
@@ -41,7 +45,7 @@
     badge?: { cell: CellId; mark: string; color: string; label: string } | null;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, ninja, lastMove, hills = [], oncell, overlay = false, element = $bindable(null), arrows = [], badge = null }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, overlay = false, element = $bindable(null), arrows = [], badge = null }: Props = $props();
 
   const layout = $derived(boardLayout(board, upsideDown));
 
@@ -64,7 +68,16 @@
   function pieceLabel(p: Piece): string {
     if (p.role === "spirit" || !p.owner) return t("pieces.spiritTitle");
     const name = t(p.role === "master" ? "pieces.master" : "pieces.student", { seat: seatName(p.owner) });
-    return p.id === ninja ? t("pieces.hiddenNinja", { piece: name }) : name;
+    const shown = p.id === ninja ? t("pieces.hiddenNinja", { piece: name }) : name;
+    return marks.held.has(p.cell) ? t("pieces.stuck", { piece: shown }) : shown;
+  }
+
+  function cellLabel(cell: CellId, temple: "red" | "blue" | null): string {
+    const closed = marks.closed.get(cell);
+    if (closed !== undefined) return t("board.cellClosed", { cell, count: closed });
+    if (temple) return t("board.cellTemple", { cell, seat: seatName(temple) });
+    if (hills.includes(cell)) return t("board.cellHill", { cell });
+    return t("board.cell", { cell });
   }
 </script>
 
@@ -84,11 +97,7 @@
       class:temple-blue={temple === "blue"}
       role="gridcell"
       tabindex="0"
-      aria-label={temple
-        ? t("board.cellTemple", { cell: cell.id, seat: seatName(temple) })
-        : hills.includes(cell.id)
-          ? t("board.cellHill", { cell: cell.id })
-          : t("board.cell", { cell: cell.id })}
+      aria-label={cellLabel(cell.id, temple)}
       onclick={() => oncell(cell.id)}
       onkeydown={(e) => (e.key === "Enter" || e.key === " ") && oncell(cell.id)}
     >
@@ -99,6 +108,15 @@
       {/if}
       {#if hills.includes(cell.id)}
         <path class="hill-mark" d="M{p.x - 26} {p.y + 24} L{p.x - 8} {p.y + 6} L{p.x} {p.y + 14} L{p.x + 12} {p.y} L{p.x + 26} {p.y + 24} Z" />
+      {/if}
+      {#if marks.closed.has(cell.id)}
+        {@const left = marks.closed.get(cell.id) ?? 0}
+        <g class="sinkhole-mark">
+          <title>{t("board.closedTitle", { count: left })}</title>
+          <ellipse cx={p.x} cy={p.y} rx="27" ry="22" class="hole" />
+          <path class="crack" d="M{p.x - 27} {p.y} l-8 -5 M{p.x + 27} {p.y} l9 4 M{p.x} {p.y - 22} l3 -9 M{p.x - 4} {p.y + 22} l-4 8" />
+          <text x={p.x} y={p.y} font-size="24" class="turns-left">{left}</text>
+        </g>
       {/if}
       {#if temple}
         <path class="temple-mark" d="M{p.x - 16} {p.y + 18} L{p.x - 16} {p.y - 8} M{p.x + 16} {p.y + 18} L{p.x + 16} {p.y - 8} M{p.x - 22} {p.y - 10} L{p.x + 22} {p.y - 10} M{p.x - 19} {p.y - 2} L{p.x + 19} {p.y - 2}" />
@@ -123,6 +141,19 @@
             <circle r="9" class="ninja" />
           {/if}
         {/if}
+      </g>
+    {/if}
+  {/each}
+
+  <!-- Mud around pieces stuck in a mire. Drawn apart from the pieces so it also shows over the animated scene. -->
+  {#each [...marks.held] as cellId (cellId)}
+    {@const c = cellById.get(cellId)}
+    {#if c}
+      {@const p = layout.pos(c)}
+      <g class="mire-mark" pointer-events="none" aria-hidden="true">
+        <path d="M{p.x - 32} {p.y + 14} q8 -7 16 0 t16 0 t16 0 t16 0 l0 10 q-32 10 -64 0 Z" />
+        <circle cx={p.x - 20} cy={p.y + 22} r="2.5" class="bubble" />
+        <circle cx={p.x + 16} cy={p.y + 21} r="2" class="bubble" />
       </g>
     {/if}
   {/each}
@@ -219,6 +250,45 @@
   .cell[data-terrain="sand"] rect,
   .cell[data-terrain="sand"] polygon {
     fill: var(--terrain-sand);
+  }
+  .cell[data-terrain="mire"] rect,
+  .cell[data-terrain="mire"] polygon {
+    fill: var(--terrain-mire);
+  }
+  .cell[data-terrain="sinkhole"] rect,
+  .cell[data-terrain="sinkhole"] polygon {
+    fill: var(--terrain-sinkhole);
+  }
+  .sinkhole-mark {
+    pointer-events: none;
+  }
+  .sinkhole-mark .hole {
+    fill: var(--sinkhole-open);
+    stroke: var(--ink);
+    stroke-width: 2;
+    opacity: 0.85;
+  }
+  .sinkhole-mark .crack {
+    stroke: var(--ink);
+    stroke-width: 2;
+    fill: none;
+    opacity: 0.7;
+  }
+  .sinkhole-mark .turns-left {
+    fill: var(--paper-light);
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .mire-mark path {
+    fill: var(--mire-mud);
+    stroke: var(--ink);
+    stroke-width: 2;
+  }
+  .mire-mark .bubble {
+    fill: var(--terrain-mire);
+    stroke: var(--ink);
+    stroke-width: 1;
   }
   .hill-mark {
     fill: var(--terrain-grass);

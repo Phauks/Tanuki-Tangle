@@ -5,12 +5,25 @@
   import { setPaintedBoard, setSceneEnabled, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
   import { session } from "./session.svelte";
   import type { SoundSettings } from "./storage";
+  import { MAX_NAME_LENGTH } from "@game/protocol";
+  import { clearPicture, profile, setPictureFromFile } from "./profile.svelte";
 
   interface Props {
     levels: SoundSettings;
+    /** The player's name, shown to the other player online. */
+    name: string;
   }
 
-  let { levels = $bindable() }: Props = $props();
+  let { levels = $bindable(), name = $bindable() }: Props = $props();
+
+  let pictureProblem = $state("");
+  async function onPicture(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    pictureProblem = (await setPictureFromFile(file)) ? "" : t("settings.pictureFailed");
+  }
 
   let open = $state(false);
   let confirmConcede = $state(false);
@@ -54,6 +67,27 @@
 
   {#if open}
     <div class="panel" role="dialog" aria-label={t("settings.label")}>
+      <div class="section">
+        <span class="heading">{t("settings.player")}</span>
+        <div class="player">
+          <label class="avatar" title={t("settings.pictureChoose")}>
+            {#if profile.picture}
+              <img src={profile.picture} alt={t("settings.picture")} />
+            {:else}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" /><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" /></svg>
+            {/if}
+            <input type="file" accept="image/*" class="visually-hidden" onchange={onPicture} aria-label={t("settings.pictureChoose")} />
+          </label>
+          <label class="name-field">
+            <span>{t("online.yourName")}</span>
+            <input bind:value={name} placeholder={t("online.namePlaceholder")} maxlength={MAX_NAME_LENGTH} />
+          </label>
+        </div>
+        {#if profile.picture}
+          <button type="button" class="quiet small-button" onclick={clearPicture}>{t("settings.pictureRemove")}</button>
+        {/if}
+        {#if pictureProblem}<span class="hint problem">{pictureProblem}</span>{/if}
+      </div>
       {#if session.concede}
         <div class="section">
           <button type="button" class="danger" onclick={concede}>
@@ -108,7 +142,8 @@
         </label>
         <span class="hint">{t("settings.computerPauseValue", { count: computerPace.seconds, seconds: computerPace.seconds })}</span>
       </div>
-      {#if LANGUAGES.length > 1}
+      <!-- Shown even with one language, so players know where to find it. -->
+      {#if LANGUAGES.length > 0}
         <div class="section">
           <label class="row">
             <span>{t("nav.language")}</span>
@@ -153,14 +188,16 @@
     right: 0;
     top: calc(100% + 0.4rem);
     z-index: 50;
-    min-width: 15rem;
+    width: min(20rem, calc(100vw - 2 * var(--space-4)));
+    max-height: calc(100dvh - 6rem);
+    overflow: auto;
     display: grid;
-    gap: 0.6rem;
-    padding: 0.8rem;
-    border: 2px solid var(--line);
-    border-radius: 0.6rem;
-    background: var(--paper-light);
-    box-shadow: 0 0.3rem 1rem rgb(43 38 34 / 0.18);
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-print);
   }
   .section {
     display: grid;
@@ -195,6 +232,63 @@
   .hint {
     font-size: smaller;
     color: var(--muted);
+  }
+  .player {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .avatar {
+    position: relative;
+    flex: none;
+    width: calc(1.4 * var(--tap-size));
+    height: calc(1.4 * var(--tap-size));
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: var(--keyline) solid var(--ink);
+    border-radius: 50%;
+    background: var(--surface-sunken);
+    cursor: pointer;
+  }
+  .avatar:focus-within {
+    outline: var(--keyline) solid var(--accent);
+  }
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .avatar svg {
+    width: 70%;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.6;
+  }
+  .name-field {
+    display: grid;
+    gap: var(--space-1);
+    flex: 1;
+    font-size: var(--text-small);
+  }
+  .name-field input {
+    min-width: 0;
+  }
+  .small-button {
+    justify-self: start;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-small);
+  }
+  .problem {
+    color: var(--red);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .danger {
     width: 100%;

@@ -2,7 +2,7 @@ import { Container, Graphics } from "pixi.js";
 import { gsap } from "gsap";
 import type { BoardDefinition, CellId, Terrain } from "@game/rules";
 import { type BoardLayout, hexCorners } from "./layout";
-import { print } from "./print";
+import { print, teamColors } from "./print";
 import { buildGarden, gardenFits } from "./garden";
 
 const ink = (scale = 1) => ({
@@ -183,6 +183,50 @@ export class BoardView {
         detail.addChild(g);
         break;
       }
+      case "mire": {
+        // Dark mud pools with bubbles that rise and pop.
+        const g = new Graphics();
+        g.ellipse(-r * 0.35, r * 0.15, r * 0.7, r * 0.4)
+          .ellipse(r * 0.45, -r * 0.4, r * 0.45, r * 0.28)
+          .fill(0x8a7656)
+          .stroke(ink(0.5));
+        detail.addChild(g);
+        for (const [bx, by, delay] of [
+          [-0.5, 0.1, 0],
+          [0.45, -0.45, 1.1],
+        ] as const) {
+          const bubble = new Graphics().circle(0, 0, 3).fill(0xcbbd99).stroke(ink(0.4));
+          bubble.position.set(bx * r, by * r);
+          detail.addChild(bubble);
+          if (motion)
+            this.loops.push(
+              gsap.fromTo(
+                bubble.scale,
+                { x: 0.2, y: 0.2 },
+                { x: 1.2, y: 1.2, duration: 1.6, repeat: -1, repeatDelay: 0.8, ease: "sine.out", delay },
+              ),
+            );
+        }
+        break;
+      }
+      case "sinkhole": {
+        // Rings of loose, cracked ground around a soft middle.
+        const g = new Graphics();
+        g.circle(0, 0, r * 0.95).stroke({ width: 2, color: 0xb39463 });
+        g.circle(0, 0, r * 0.55)
+          .fill(0xc8ab78)
+          .stroke(ink(0.5));
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + 0.3;
+          g.moveTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6).lineTo(
+            Math.cos(a) * r * 1.05,
+            Math.sin(a) * r * 1.05,
+          );
+        }
+        g.stroke(ink(0.45));
+        detail.addChild(g);
+        break;
+      }
       default:
         break;
     }
@@ -198,7 +242,7 @@ export class BoardView {
    * (such as a torii gate) would read wrong on a top-down board.
    */
   private drawShrine(x: number, y: number, size: number, seat: "red" | "blue"): void {
-    const color = print.colors[seat].main;
+    const color = teamColors(seat).main;
     const shrine = new Graphics();
     shrine.position.set(x, y);
     shrine.scale.set(size / 80);

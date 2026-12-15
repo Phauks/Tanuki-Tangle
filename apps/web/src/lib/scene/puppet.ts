@@ -1,7 +1,7 @@
 import { Container, Graphics } from "pixi.js";
 import { gsap } from "gsap";
 import type { Piece } from "@game/rules";
-import { print } from "./print";
+import { print, teamColors } from "./print";
 
 const ink = (scale = 1) => ({
   width: print.style.line * scale,
@@ -64,7 +64,7 @@ export class Puppet {
 
   private drawCritter(kind: "tanuki" | "kitsune", master: boolean): void {
     const c = print.colors;
-    const team = this.piece.owner === "blue" ? c.blue : c.red;
+    const team = teamColors(this.piece.owner === "blue" ? "blue" : "red");
     const s = master ? 1.18 : 1;
     const { fur, dark: furDark, belly } = kind === "tanuki" ? c.tanuki : c.kitsune;
     const PAPER = c.foam;

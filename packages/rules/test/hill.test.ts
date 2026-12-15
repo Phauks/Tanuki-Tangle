@@ -73,12 +73,12 @@ describe("hold the hill", () => {
     expect(s.status.kind).toBe("playing");
   });
 
-  it("refuses a hill turn count out of range and checks card descriptions", () => {
+  it("refuses a hill turn count out of range and checks card flavor text", () => {
     const board = rectangleBoard(5, 5);
     const config: MatchConfig = { board, cardSets: ["base"], modules: ["hill"], hillTurns: 0 };
     expect(() => createInitialState(config, "x")).toThrow();
-    const card = { ...(cards[0] as CardDefinition), description: "Stand firm." };
+    const card = { ...(cards[0] as CardDefinition), flavorText: "Stand firm." };
     expect(validateCustomCard(card)).toBeNull();
-    expect(validateCustomCard({ ...card, description: "x".repeat(201) })).not.toBeNull();
+    expect(validateCustomCard({ ...card, flavorText: "x".repeat(201) })).not.toBeNull();
   });
 });

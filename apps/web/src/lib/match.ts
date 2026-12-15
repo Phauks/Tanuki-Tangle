@@ -61,6 +61,9 @@ export function buildConfig(
     ...(modules.includes("hill")
       ? { hillTurns: Math.max(1, Math.min(20, Math.round(prefs.hillTurns) || 3)) }
       : {}),
+    ...(modules.includes("terrain")
+      ? { sinkholeTurns: Math.max(1, Math.min(10, Math.round(prefs.sinkholeTurns ?? 2) || 2)) }
+      : {}),
     ...(excludedCards.length ? { excludedCards } : {}),
     ...(custom.length ? { customCards: JSON.parse(JSON.stringify(custom)) as CardDefinition[] } : {}),
   };

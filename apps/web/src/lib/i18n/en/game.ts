@@ -1,18 +1,36 @@
 /** Words on the play screen: seats, turns, controls and the game log. */
 export default {
   seats: { red: "Red", blue: "Blue" },
+  /** Player colours, also used as the players' names in a game ("Green to move"). */
+  colors: {
+    red: "Red",
+    blue: "Blue",
+    green: "Green",
+    gold: "Gold",
+    purple: "Purple",
+    teal: "Teal",
+    pink: "Pink",
+    black: "Black",
+  },
+  sides: { tanuki: "The tanuki", foxes: "The foxes" },
   pieces: {
     master: "{seat}'s Master",
     student: "{seat}'s Student",
     spirit: "the Wind Spirit",
     spiritTitle: "Wind Spirit",
     hiddenNinja: "{piece} (your hidden Ninja)",
+    stuck: "{piece}, stuck in the mire",
   },
   board: {
     label: "Game board",
     cell: "Cell {cell}",
     cellTemple: "Cell {cell}, {seat} temple",
     cellHill: "Cell {cell}, hill",
+    cellClosed: {
+      one: "Cell {cell}, caved-in sinkhole, closed for {count} more turn",
+      other: "Cell {cell}, caved-in sinkhole, closed for {count} more turns",
+    },
+    closedTitle: { one: "Closed for {count} more turn", other: "Closed for {count} more turns" },
   },
   card: {
     students: "Students",
@@ -89,8 +107,9 @@ export default {
     moveOnlyHint: "Move here only if the square is empty. No capture.",
     captureOnly: "Cross: capture only",
     captureOnlyHint: "Move here only to capture a piece of theirs.",
-    masterOnly: "Brown: Master only",
-    masterOnlyHint: "Only your Master can make this move.",
+    twoSets: "Two grids: Students and Master",
+    twoSetsHint:
+      "One card, two move sets. Your Students use the grid marked Students, your Master the one marked Master.",
     shuriken: "Star: shuriken",
     shurikenHint: "Your Ninja can reveal itself and strike this square.",
     spiritPiece: "Wind Spirit",
@@ -116,6 +135,8 @@ export default {
     winResign: "{seat} wins because the other player resigned.",
     winHill: "{seat} wins by holding the hill.",
     hillHeld: "{seat} holds the hill ({count} of {needed}).",
+    stuck: "{piece} is stuck in the mire and cannot move next turn.",
+    closed: "The sinkhole caves in behind it.",
     over: "The game is over.",
   },
 };

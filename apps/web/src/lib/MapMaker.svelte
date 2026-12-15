@@ -492,6 +492,18 @@
     fill: var(--terrain-sand);
     background: var(--terrain-sand);
   }
+  .slot.present[data-terrain="mire"] rect,
+  .slot.present[data-terrain="mire"] polygon,
+  .swatch[data-terrain="mire"] {
+    fill: var(--terrain-mire);
+    background: var(--terrain-mire);
+  }
+  .slot.present[data-terrain="sinkhole"] rect,
+  .slot.present[data-terrain="sinkhole"] polygon,
+  .swatch[data-terrain="sinkhole"] {
+    fill: var(--terrain-sinkhole);
+    background: var(--terrain-sinkhole);
+  }
   .red {
     fill: var(--red);
   }

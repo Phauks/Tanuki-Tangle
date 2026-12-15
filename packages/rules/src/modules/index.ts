@@ -20,6 +20,6 @@ export const RULE_MODULES: Record<ModuleId, RuleModule> = {
 export const MODULE_ORDER: ModuleId[] = ["wind-spirit", "knowledge", "onikage", "draft", "terrain", "hill"];
 
 export type { MoveHelpers, RuleModule } from "./module";
-export { TERRAIN_RULES } from "./terrain";
+export { DEFAULT_SINKHOLE_TURNS, TERRAIN_RULES, isClosed, isStuck } from "./terrain";
 export { DEFAULT_HILL_TURNS } from "./hill";
 export type { TerrainRule } from "./terrain";

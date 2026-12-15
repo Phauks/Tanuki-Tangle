@@ -24,9 +24,9 @@ export type Topology = "square" | "hex";
  * What a cell is made of. For now terrain only changes how a cell is drawn;
  * rule modules can give it effects later (water that blocks landing, say).
  */
-export type Terrain = "grass" | "stone" | "wood" | "water" | "sand";
+export type Terrain = "grass" | "stone" | "wood" | "water" | "sand" | "mire" | "sinkhole";
 
-export const TERRAINS: readonly Terrain[] = ["grass", "stone", "wood", "water", "sand"];
+export const TERRAINS: readonly Terrain[] = ["grass", "stone", "wood", "water", "sand", "mire", "sinkhole"];
 
 export interface BoardCell {
   id: CellId;
@@ -84,8 +84,17 @@ export interface CardMove {
 export interface CardDefinition {
   id: CardId;
   name: string;
-  /** A short description or saying shown with the card (at most 200 characters for custom cards). */
-  description?: string;
+  /**
+   * Flavor text: a saying or bit of story printed on the card. It never says how
+   * the card plays and has no effect on the rules (at most 200 characters for custom cards).
+   */
+  flavorText?: string;
+  /**
+   * A short character shown on the card like a stamped seal, such as a kanji for
+   * its animal (虎 for Tiger). Any script; at most 4 characters for custom cards.
+   * Shown as typed, never translated.
+   */
+  glyph?: string;
   set: CardSetId;
   topology: Topology;
   moves: CardMove[];
@@ -136,6 +145,8 @@ export interface MatchConfig {
   modules: ModuleId[];
   /** Hold the hill: how many of your turns in a row you must end on a hill to win (1 to 20, default 3). */
   hillTurns?: number;
+  /** Terrain rules: how many turns a sinkhole stays closed after a piece leaves it (1 to 10, default 2). Each player's turn counts. */
+  sinkholeTurns?: number;
   /** Skip the coin flip and give the first turn to this seat. */
   firstPlayer?: Seat;
 }
@@ -182,7 +193,11 @@ export type GameEvent =
   | { type: "setup-finished" }
   | { type: "game-over"; winner: Seat | null; reason: WinReason }
   /** Hold the hill: a seat ended its turn on a hill cell, `count` turns in a row of `needed`. */
-  | { type: "hill-held"; seat: Seat; count: number; needed: number };
+  | { type: "hill-held"; seat: Seat; count: number; needed: number }
+  /** Terrain rules: a piece moved into a mire and is held there; it cannot move until after turn `until`. */
+  | { type: "piece-stuck"; piece: PieceId; at: CellId; until: number }
+  /** Terrain rules: a piece left a sinkhole, which caves in; nothing may enter it until after turn `until`. */
+  | { type: "cell-closed"; at: CellId; until: number };
 
 export interface KnowledgeState {
   /** Face-up cards each player may take instead of the waiting card. */
@@ -210,8 +225,16 @@ export interface HillState {
   needed: number;
 }
 
+export interface TerrainState {
+  /** Pieces held by a mire, with the last turn number (moveNumber) they are held for. */
+  stuck: Record<PieceId, number>;
+  /** Sinkholes that have caved in, with the last turn number (moveNumber) they stay closed for. */
+  closed: Record<CellId, number>;
+}
+
 export interface ModuleStates {
   hill?: HillState;
+  terrain?: TerrainState;
   knowledge?: KnowledgeState;
   onikage?: OniKageState;
   draft?: DraftState;

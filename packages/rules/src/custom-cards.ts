@@ -3,6 +3,9 @@ import type { CardDefinition, CardMove } from "./types";
 /** How far a custom card square may reach from the piece. */
 export const CUSTOM_CARD_REACH = 3;
 
+/** How many characters a custom card's seal character may have. */
+export const CUSTOM_CARD_GLYPH_LENGTH = 4;
+
 function validMove(m: CardMove, topology: CardDefinition["topology"]): string | null {
   if (!m || !Array.isArray(m.offset) || m.offset.length !== 2)
     return "Each square needs an offset of two numbers.";
@@ -30,11 +33,14 @@ export function validateCustomCard(card: CardDefinition): string | null {
     return 'Custom card ids must look like "custom/my-card".';
   if (typeof card.name !== "string" || card.name.trim().length === 0 || card.name.length > 40)
     return "Custom cards need a name of 1 to 40 characters.";
-  if (
-    card.description !== undefined &&
-    (typeof card.description !== "string" || card.description.length > 200)
-  )
-    return "A card description must be text of at most 200 characters.";
+  if (card.flavorText !== undefined && (typeof card.flavorText !== "string" || card.flavorText.length > 200))
+    return "Card flavor text must be text of at most 200 characters.";
+  if (card.glyph !== undefined) {
+    if (typeof card.glyph !== "string") return "A card's character must be text.";
+    const length = Array.from(card.glyph.trim()).length;
+    if (length === 0 || length > CUSTOM_CARD_GLYPH_LENGTH)
+      return `A card's character must be 1 to ${CUSTOM_CARD_GLYPH_LENGTH} characters.`;
+  }
   if (card.set !== "custom") return 'Custom cards belong to the "custom" set.';
   if (card.topology !== "square" && card.topology !== "hex")
     return "Custom cards are for square or hex boards.";

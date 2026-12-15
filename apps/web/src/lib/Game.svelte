@@ -12,6 +12,7 @@
   import ShareGame from "./ShareGame.svelte";
   import { saveGame } from "./storage";
   import type { SavedGame } from "./storage";
+  import type { PlayerColor } from "./seat-colors.svelte";
   import Table from "./Table.svelte";
   import { describe, seatName } from "./words";
 
@@ -21,11 +22,13 @@
     computerSeat: Seat;
     level: LevelId;
     onexit: () => void;
+    /** The opponent's colour, settled when the game started. */
+    opponentColor: PlayerColor;
     /** Opens the finished game in the replay, with its review. */
     onreview?: (game: SavedGame) => void;
   }
 
-  let { config, opponent, computerSeat, level, onexit, onreview }: Props = $props();
+  let { config, opponent, computerSeat, level, onexit, opponentColor, onreview }: Props = $props();
 
   // Each game is saved as its config, its seed and the actions taken, so it can be replayed exactly.
   const seed = crypto.getRandomValues(new Uint32Array(2)).join("-");
@@ -173,6 +176,7 @@
   {notice}
   {log}
   bottomSeat={opponent === "computer" ? viewer : "red"}
+  {opponentColor}
   onact={act}
 >
   {#snippet controls()}

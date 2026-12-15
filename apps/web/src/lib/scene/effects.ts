@@ -1,10 +1,10 @@
 import { Container, Graphics } from "pixi.js";
 import { gsap } from "gsap";
 import type { Seat } from "@game/rules";
-import { print } from "./print";
+import { print, teamColors } from "./print";
 
 const team = (seat: Seat | null) =>
-  seat === "red" ? print.colors.red : seat === "blue" ? print.colors.blue : print.colors.spirit;
+  seat === "red" || seat === "blue" ? teamColors(seat) : print.colors.spirit;
 const ink = (scale = 1) => ({
   width: print.style.line * scale,
   color: print.colors.key,

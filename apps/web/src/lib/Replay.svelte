@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { terrainMarks } from "./terrain-marks";
   import { hillsOf, replayRecord, viewFor } from "@game/rules";
   import type { CellId, GameState, Seat } from "@game/rules";
   import type { MoveReview } from "@game/opponent";
@@ -211,6 +212,7 @@
           ninja={null}
           {lastMove}
           hills={current?.modules.hill ? hillsOf(current.board) : []}
+          marks={terrainMarks(view)}
           oncell={() => {}}
           {arrows}
           {badge}
