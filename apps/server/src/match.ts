@@ -267,13 +267,17 @@ export class Match extends DurableObject<Env> {
     const phase = this.phase(row);
     if (phase === "waiting") return reject(ws, "waiting", "Waiting for the other player to join.");
     if (phase === "finished") return reject(ws, "finished", "The game is over.");
-    if (message.moveNumber !== row.move_number) {
+    const state: unknown = JSON.parse(row.state);
+    // During setup (secret picks, a draft) both seats may act at once, so an
+    // older move number is expected; the rules refuse a repeated pick. Once
+    // play starts, an old move number means a resend or a double click.
+    const inSetup = rules.getStatus(state).kind === "setup";
+    if (!inSetup && message.moveNumber !== row.move_number) {
       reject(ws, "stale", "The game moved on before your move arrived.");
       this.sendState(ws);
       return;
     }
 
-    const state: unknown = JSON.parse(row.state);
     let result;
     try {
       result = rules.applyAction(state, seat, message.action);

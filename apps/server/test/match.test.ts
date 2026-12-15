@@ -109,6 +109,33 @@ describe("playing", () => {
     expect(await watcher.next("rejected")).toMatchObject({ code: "not-seated" });
   });
 
+  it("lets both seats act during setup without waiting on each other", async () => {
+    const code = await createMatch({ stepsToWin: 3, setupPicks: true });
+    const red = await Player.connect(code);
+    red.send({ type: "join" });
+    await red.next("welcome");
+    const blue = await Player.connect(code);
+    blue.send({ type: "join" });
+    await blue.next("welcome");
+    const start = await red.next("state", (m) => m.phase === "playing");
+    expect(start.status).toEqual({ kind: "setup", waitingFor: ["red", "blue"] });
+
+    // Red picks; a repeated pick is refused by the rules, not as stale.
+    red.send({ type: "action", action: { type: "pick" }, moveNumber: 0 });
+    await red.next("state", (m) => m.moveNumber === 1);
+    red.send({ type: "action", action: { type: "pick" }, moveNumber: 0 });
+    expect(await red.next("rejected")).toMatchObject({ code: "illegal" });
+
+    // Blue picks having seen only move 0; that must not be refused as stale.
+    blue.send({ type: "action", action: { type: "pick" }, moveNumber: 0 });
+    const afterSetup = await red.next("state", (m) => m.moveNumber === 2);
+    expect(afterSetup.status.kind).toBe("playing");
+
+    // Once play starts, an old move number is stale again.
+    red.send({ type: "action", action: { type: "step" }, moveNumber: 1 });
+    expect(await red.next("rejected")).toMatchObject({ code: "stale" });
+  });
+
   it("plays a whole game to the end and then refuses further moves", async () => {
     const { first, second } = await startMatch();
     let moveNumber = 0;

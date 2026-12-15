@@ -4,14 +4,16 @@
  *
  * Each turn a player "steps"; the first to 3 steps wins. A seat may also
  * resign. Each player has a secret number that only they can see, so tests
- * can check that each connection gets its own filtered view.
+ * can check that each connection gets its own filtered view. With
+ * `setupPicks`, both seats must first "pick" once, in either order, like
+ * OniKage's secret Ninja picks.
  */
-import type { Seat, Viewer } from "@game/protocol";
-
-export type Seat_ = Seat;
+import { SEATS, type Seat, type Viewer } from "@game/protocol";
+import type { GameStatus } from "../src/rules-contract";
 
 export interface MatchConfig {
   stepsToWin: number;
+  setupPicks?: boolean;
 }
 
 export interface GameState {
@@ -20,11 +22,13 @@ export interface GameState {
   steps: Record<Seat, number>;
   secrets: Record<Seat, number>;
   toMove: Seat;
+  /** Which seats have made their setup pick; null when the match has no setup. */
+  picked: Record<Seat, boolean> | null;
   winner: Seat | null;
   endReason: string | null;
 }
 
-export type Action = { type: "step" } | { type: "resign" };
+export type Action = { type: "step" } | { type: "pick" } | { type: "resign" };
 
 export const defaultMatchConfig: MatchConfig = { stepsToWin: 3 };
 
@@ -45,6 +49,7 @@ export function createInitialState(config: MatchConfig, seed: string): GameState
     steps: { red: 0, blue: 0 },
     secrets: { red: hash % 100, blue: (hash >>> 8) % 100 },
     toMove: hash % 2 === 0 ? "red" : "blue",
+    picked: config.setupPicks ? { red: false, blue: false } : null,
     winner: null,
     endReason: null,
   };
@@ -60,7 +65,15 @@ export function applyAction(
   if (action.type === "resign") {
     return { ok: true, state: { ...state, winner: other(seat), endReason: "resigned" } };
   }
+  if (action.type === "pick") {
+    if (!state.picked) return { ok: false, reason: "There is nothing to pick." };
+    if (state.picked[seat]) return { ok: false, reason: "You have already picked." };
+    return { ok: true, state: { ...state, picked: { ...state.picked, [seat]: true } } };
+  }
   if (action.type !== "step") return { ok: false, reason: "Unknown action." };
+  if (state.picked && !(state.picked.red && state.picked.blue)) {
+    return { ok: false, reason: "Both players must pick first." };
+  }
   if (seat !== state.toMove) return { ok: false, reason: "It is not your turn." };
   const steps = { ...state.steps, [seat]: state.steps[seat] + 1 };
   const won = steps[seat] >= state.stepsToWin;
@@ -81,10 +94,12 @@ export function viewFor(state: GameState, viewer: Viewer) {
   return { ...open, mySecret: viewer === "spectator" ? null : secrets[viewer] };
 }
 
-export function getStatus(state: GameState) {
-  return state.winner
-    ? ({ kind: "finished", winner: state.winner, reason: state.endReason ?? "" } as const)
-    : ({ kind: "playing", toMove: state.toMove } as const);
+export function getStatus(state: GameState): GameStatus {
+  if (state.winner) return { kind: "finished", winner: state.winner, reason: state.endReason ?? "" };
+  if (state.picked && !(state.picked.red && state.picked.blue)) {
+    return { kind: "setup", waitingFor: SEATS.filter((seat) => !state.picked![seat]) };
+  }
+  return { kind: "playing", toMove: state.toMove };
 }
 
 function other(seat: Seat): Seat {
