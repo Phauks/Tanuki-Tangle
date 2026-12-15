@@ -191,6 +191,8 @@
     cursor: pointer;
     transition: fill 0.12s ease;
   }
+  /* No browser focus ring: a clicked cell would get a second frame around the scene's own selection marks. Keyboard focus is shown by the stroke below. */
+  .cell:focus,
   .cell:focus-visible {
     outline: none;
   }

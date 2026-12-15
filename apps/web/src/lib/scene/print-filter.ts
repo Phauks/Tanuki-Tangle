@@ -29,6 +29,7 @@ uniform float uStepRate;
 uniform float uShift;
 uniform float uGrain;
 uniform float uPaper;
+uniform float uDensity;
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -47,8 +48,9 @@ float noise(vec2 p) {
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
 void main() {
-  highp vec2 pixel = vTextureCoord * uInputSize.xy;
-  vec2 px = uInputSize.zw;
+  // Work in screen points, not device pixels, so the paper and grain look the same on sharp screens.
+  highp vec2 pixel = vTextureCoord * uInputSize.xy / uDensity;
+  vec2 px = uInputSize.zw * uDensity;
   float frame = floor(uTime * uStepRate);
 
   // 1. Registration: color blocks and key block each land a little off.
@@ -87,6 +89,9 @@ void main() {
 export class PrintFilter extends Filter {
   constructor() {
     super({
+      // Render at the screen's pixel density with smooth edges; the defaults (1x, no antialiasing) look blurry and jagged.
+      resolution: "inherit",
+      antialias: "inherit",
       glProgram: GlProgram.from({ vertex: defaultFilterVert, fragment, name: "print-filter" }),
       resources: {
         printUniforms: new UniformGroup({
@@ -95,6 +100,7 @@ export class PrintFilter extends Filter {
           uShift: { value: 0, type: "f32" },
           uGrain: { value: 0, type: "f32" },
           uPaper: { value: 0.1, type: "f32" },
+          uDensity: { value: 1, type: "f32" },
         }),
       },
     });
@@ -106,8 +112,14 @@ export class PrintFilter extends Filter {
     uShift: number;
     uGrain: number;
     uPaper: number;
+    uDensity: number;
   } {
     return this.resources.printUniforms.uniforms;
+  }
+
+  /** The screen's pixel density, so the paper texture keeps its size. */
+  set density(ratio: number) {
+    this.uniforms.uDensity = ratio;
   }
 
   set time(seconds: number) {
