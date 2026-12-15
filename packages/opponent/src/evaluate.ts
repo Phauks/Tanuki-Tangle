@@ -1,5 +1,14 @@
-import { boardIndex, otherSeat, stepFrom } from "@game/rules";
-import type { BoardCell, BoardDefinition, CardDefinition, CellId, GameState, Piece, Seat } from "@game/rules";
+import { MODULE_ORDER, RULE_MODULES, boardIndex, otherSeat, stepFrom } from "@game/rules";
+import type {
+  BoardCell,
+  BoardDefinition,
+  CardDefinition,
+  CellId,
+  GameState,
+  Piece,
+  RuleModule,
+  Seat,
+} from "@game/rules";
 
 /**
  * The position evaluation: a guess, in points, of how good a position is for one
@@ -14,6 +23,10 @@ import type { BoardCell, BoardDefinition, CardDefinition, CellId, GameState, Pie
  * - mobility: how many moves each side's two cards give it right now,
  * - danger: whether the other side's cards already reach your Master,
  * - extras from rule modules: Knowledge reserve cards and a still hidden Ninja.
+ *
+ * Rule modules that forbid some moves (such as the Terrain rules, where stone
+ * and water block pieces) are asked about every move counted here, and about
+ * every step of the Master's walk, so blocked cells are walked around.
  *
  * Mobility and material are the usual first terms of a hand-made evaluation
  * (https://www.chessprogramming.org/Evaluation); the Master's walk to the temple
@@ -51,16 +64,23 @@ const HEX_STEPS: [number, number][] = [
 
 export interface BoardFacts {
   index: Map<CellId, BoardCell>;
+  /** Rule modules in play that can forbid a move. */
+  gates: RuleModule[];
   /** Steps from each cell to each seat's temple, walking one cell at a time. */
   toTemple: Record<Seat, Map<CellId, number>>;
   /** The longest such walk, so distances can be turned into "progress". */
   longest: number;
 }
 
-const factsCache = new WeakMap<BoardDefinition, BoardFacts>();
+const factsCache = new WeakMap<BoardDefinition, Map<string, BoardFacts>>();
 
-/** Breadth-first walk from one cell over neighbouring cells. Holes in the board are walked around. */
-function distancesFrom(board: BoardDefinition, index: Map<CellId, BoardCell>, start: CellId) {
+type Gate = (from: CellId, to: CellId) => boolean;
+
+/**
+ * Breadth-first walk out from one cell over neighbouring cells, following steps
+ * a Master could take toward it. Holes and blocked cells are walked around.
+ */
+function distancesFrom(board: BoardDefinition, index: Map<CellId, BoardCell>, start: CellId, gate: Gate) {
   const steps = board.topology === "hex" ? HEX_STEPS : SQUARE_STEPS;
   const out = new Map<CellId, number>([[start, 0]]);
   const queue = [start];
@@ -70,7 +90,7 @@ function distancesFrom(board: BoardDefinition, index: Map<CellId, BoardCell>, st
     const d = out.get(id) as number;
     for (const [dx, dy] of steps) {
       const next = `${cell.x + dx},${cell.y + dy}`;
-      if (!index.has(next) || out.has(next)) continue;
+      if (!index.has(next) || out.has(next) || !gate(next, id)) continue;
       out.set(next, d + 1);
       queue.push(next);
     }
@@ -78,19 +98,37 @@ function distancesFrom(board: BoardDefinition, index: Map<CellId, BoardCell>, st
   return out;
 }
 
-export function boardFacts(board: BoardDefinition): BoardFacts {
-  let facts = factsCache.get(board);
-  if (facts) return facts;
+/** Facts about a board under the rules in play, worked out once per board and set of modules. */
+export function boardFacts(state: GameState): BoardFacts {
+  const board = state.board;
+  const modules = state.config.modules ?? [];
+  const cacheKey = modules.join(",");
+  let byModules = factsCache.get(board);
+  if (!byModules) {
+    byModules = new Map();
+    factsCache.set(board, byModules);
+  }
+  const cached = byModules.get(cacheKey);
+  if (cached) return cached;
   const index = boardIndex(board);
+  const gates = MODULE_ORDER.filter((id) => modules.includes(id))
+    .map((id) => RULE_MODULES[id])
+    .filter((m) => m.allowsMove);
+  const walker = (seat: Seat): Gate => {
+    const mover: Piece = { id: "walker", owner: seat, role: "master", cell: "" };
+    return (from, to) =>
+      gates.every((m) => m.allowsMove?.(state, { ...mover, cell: from }, from, to, undefined) ?? true);
+  };
+  // A seat's Master walks to the other seat's temple.
   const toTemple = {
-    red: distancesFrom(board, index, board.temples.red),
-    blue: distancesFrom(board, index, board.temples.blue),
+    red: distancesFrom(board, index, board.temples.red, walker("blue")),
+    blue: distancesFrom(board, index, board.temples.blue, walker("red")),
   };
   let longest = 1;
   for (const map of [toTemple.red, toTemple.blue])
     for (const d of map.values()) longest = Math.max(longest, d);
-  facts = { index, toTemple, longest };
-  factsCache.set(board, facts);
+  const facts: BoardFacts = { index, gates, toTemple, longest };
+  byModules.set(cacheKey, facts);
   return facts;
 }
 
@@ -126,9 +164,13 @@ export function reach(state: GameState, seat: Seat, facts: BoardFacts, occupied:
         const occupant = occupied.get(to);
         if (occupant) {
           if (occupant.owner === seat || occupant.role === "spirit" || m.when === "move-only") continue;
-          if (occupant.role === "master") winsNow = true;
         } else if (m.when === "capture-only") continue;
-        if (piece.role === "master" && to === enemyTemple) winsNow = true;
+        if (
+          facts.gates.length > 0 &&
+          !facts.gates.every((g) => g.allowsMove?.(state, piece, piece.cell, to, occupant) ?? true)
+        )
+          continue;
+        if (occupant?.role === "master" || (piece.role === "master" && to === enemyTemple)) winsNow = true;
         moves++;
       }
     }
@@ -164,7 +206,7 @@ function sideScore(state: GameState, seat: Seat, facts: BoardFacts, own: Reach):
  * uses to see one move past its horizon at almost no cost.
  */
 export function evaluate(state: GameState, toMove: Seat): { score: number; winsNow: boolean } {
-  const facts = boardFacts(state.board);
+  const facts = boardFacts(state);
   const occupied = occupancy(state);
   const enemy = otherSeat(toMove);
   const mine = reach(state, toMove, facts, occupied);

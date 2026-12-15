@@ -33,11 +33,12 @@ and 6 to 7 at expert, around 50,000 positions a second (measured with the tests'
   [Iterative Deepening](https://www.chessprogramming.org/Iterative_Deepening)). Positions that repeat
   along a line count as even, so it does not chase circles.
 - **Rules**: every move is generated and played by the real engine (`legalActions`, `applyAction`),
-  so hex boards, custom maps, custom cards, Knowledge, the Draft, the Wind Spirit, and any terrain
-  rule added later as a rule module are searched with exactly the rules the game uses.
+  so hex boards, custom maps, custom cards, Knowledge, the Draft, the Wind Spirit and the
+  Terrain rules are searched with exactly the rules the game uses, and so will any rule module added later.
 - **Evaluation** (`src/evaluate.ts`): Students left, the Master's walking distance to the other
   temple, Student advance, mobility from the cards in hand, danger to the Master, Knowledge reserve
-  cards and a still hidden Ninja. Distances come from the board's cell graph, so odd shapes work.
+  cards and a still hidden Ninja. Distances come from the board's cell graph, walking around cells a rule module blocks (stone and
+  water under the Terrain rules), so odd shapes work. Mobility counts only moves the modules allow.
   At the search's last step it also checks whether the side to move can win at once.
 - **Hidden information**: in OniKage the other Ninja is secret. The opponent guesses a few
   Students, searches each guess and lets them vote ([perfect-information Monte Carlo sampling,

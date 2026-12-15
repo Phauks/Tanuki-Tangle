@@ -7,8 +7,8 @@ import { WIN, evaluate, occupancy } from "./evaluate";
  * killer moves and the history heuristic, the standard toolkit of two-player
  * perfect-information game programs (https://www.chessprogramming.org/Alpha-Beta,
  * https://www.chessprogramming.org/Iterative_Deepening). It plays through the
- * real rules engine, so every board shape, card and rule module, and any terrain
- * rule added later as a module, is searched with exactly the rules the game uses.
+ * real rules engine, so every board shape, card and rule module, the Terrain rules
+ * included, is searched with exactly the rules the game uses.
  */
 
 const ABORT = Symbol("out of time");

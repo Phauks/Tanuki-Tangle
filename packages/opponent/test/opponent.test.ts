@@ -27,6 +27,25 @@ const CONFIGS: Record<string, MatchConfig> = {
     modules: ["draft", "wind-spirit"],
   },
   "hex wind": { board: "hexitama", cardSets: ["hexitama"], modules: ["wind-spirit", "draft"] },
+  "terrain rules": {
+    board: {
+      ...rectangleBoard(5, 5, "terrain-test"),
+      cells: rectangleBoard(5, 5).cells.map((c) => ({
+        ...c,
+        terrain: ["1,2", "3,2"].includes(c.id)
+          ? "stone"
+          : c.id === "2,2"
+            ? "water"
+            : c.y === 1
+              ? "sand"
+              : c.y === 3
+                ? "wood"
+                : "grass",
+      })),
+    },
+    cardSets: ["base"],
+    modules: ["terrain"],
+  },
   "7 by 7": { board: rectangleBoard(7, 7), cardSets: ["base", "senseis-path"], modules: ["knowledge"] },
 };
 
@@ -111,6 +130,27 @@ describe("tactics", () => {
         expect(blueWins, `${id} seed ${seed}`).toBe(false);
       }
     }
+  });
+
+  it("follows the Terrain rules: no capturing a Master in wood with a Student", () => {
+    const base = createInitialState(
+      { board: "classic", cardSets: [], cards, modules: ["terrain"], firstPlayer: "red" },
+      "t",
+    );
+    const board = {
+      ...base.board,
+      cells: base.board.cells.map((c) => (c.id === "2,3" ? { ...c, terrain: "wood" as const } : c)),
+    };
+    const state = place({ ...base, board }, [
+      ["red-master", "red", "master", "0,0"],
+      ["red-student-1", "red", "student", "2,1"],
+      ["blue-master", "blue", "master", "2,3"],
+      ["blue-student-1", "blue", "student", "4,4"],
+    ]);
+    // Without the rule the Tiger's two steps would capture the Blue Master.
+    expect(evaluate(state, "red").winsNow).toBe(false);
+    const choice = chooseAction(state, "red", { level: sharp("medium"), seed: 1, timeScale: 0.2 });
+    expect(mustApply(state, "red", choice.action as Action).status.kind).toBe("playing");
   });
 
   it("finds a forced win a few moves ahead and plays it out", () => {
