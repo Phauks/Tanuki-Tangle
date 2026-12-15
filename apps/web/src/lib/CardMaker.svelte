@@ -215,6 +215,15 @@
 </section>
 
 <style>
+  /* SVG cells take focus for the keyboard; the browser's own ring would be scaled by the viewBox. */
+  .grid g {
+    outline: none;
+  }
+  .grid g:focus-visible rect,
+  .grid g:focus-visible polygon {
+    stroke: var(--accent);
+    stroke-width: 0.1;
+  }
   .maker {
     display: flex;
     flex-wrap: wrap;

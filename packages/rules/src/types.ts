@@ -54,6 +54,11 @@ export interface BoardDefinition {
   start: Record<Seat, StartPosition>;
   /** The temple a seat defends. Reaching the other seat's temple with your Master wins. */
   temples: Record<Seat, CellId>;
+  /**
+   * More temples a seat defends, for boards with several winning cells. Use
+   * `templesOf(board, seat)` to get all of a seat's temples.
+   */
+  extraTemples?: Partial<Record<Seat, CellId[]>>;
   /** Where a neutral piece such as the Wind Spirit starts. */
   center: CellId;
 }

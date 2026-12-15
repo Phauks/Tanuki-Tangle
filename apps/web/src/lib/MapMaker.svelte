@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { TERRAINS, cellId, validateBoard } from "@game/rules";
+  import { TERRAINS, cellId, templesOf, validateBoard } from "@game/rules";
   import type { BoardCell, BoardDefinition, CellId, Terrain, Topology } from "@game/rules";
   import { t, tDynamic } from "./i18n/index.svelte";
 
@@ -10,7 +10,7 @@
 
   let { maps, onsave }: Props = $props();
 
-  type Tool = "cells" | "master" | "student" | "center" | Terrain | "plain";
+  type Tool = "cells" | "master" | "student" | "temple" | "center" | Terrain | "plain";
 
   const SQRT3 = Math.sqrt(3);
 
@@ -23,6 +23,8 @@
   let cells = $state<Record<CellId, BoardCell>>({});
   let master = $state<CellId | null>(null);
   let students = $state<CellId[]>([]);
+  /** Red's temples. Blue's are their mirror images. */
+  let temples = $state<CellId[]>([]);
   let center = $state<CellId | null>(null);
   let tool = $state<Tool>("cells");
   let symmetric = $state(true);
@@ -57,7 +59,10 @@
     if (topology === "square") {
       const mid = Math.floor((width - 1) / 2);
       master = cellId(mid, 0);
-      students = Array.from({ length: width }, (_, x) => x).filter((x) => x !== mid).map((x) => cellId(x, 0));
+      students = Array.from({ length: width }, (_, x) => x)
+        .filter((x) => x !== mid)
+        .slice(0, 8)
+        .map((x) => cellId(x, 0));
       center = cellId(mid, Math.floor((height - 1) / 2));
     } else {
       const bottom = (q: number) => Math.min(radius, radius - q);
@@ -65,6 +70,7 @@
       students = [-2, -1, 1, 2].filter((q) => Math.abs(q) <= radius).map((q) => cellId(q, bottom(q)));
       center = cellId(0, 0);
     }
+    temples = master ? [master] : [];
     problem = "";
   }
 
@@ -73,8 +79,8 @@
 
   function resize() {
     if (topology === "square") {
-      width = Math.max(3, Math.min(9, width % 2 === 0 ? width + 1 : width));
-      height = Math.max(3, Math.min(9, height));
+      width = Math.max(3, Math.min(9, Math.round(width) || 5));
+      height = Math.max(3, Math.min(9, Math.round(height) || 5));
     } else radius = Math.max(2, Math.min(5, radius));
     fresh();
   }
@@ -97,6 +103,7 @@
         cells = next;
         if (present) {
           students = students.filter((s) => s !== c);
+          temples = temples.filter((s) => s !== c);
           if (master === c) master = null;
           if (center === c) center = null;
         }
@@ -105,8 +112,12 @@
     }
     if (!cells[id]) return;
     if (tool === "master") {
+      // A temple that sat under the Master moves with it.
+      if (master && temples.length === 1 && temples[0] === master) temples = [id];
       master = id;
       students = students.filter((s) => s !== id);
+    } else if (tool === "temple") {
+      temples = temples.includes(id) ? temples.filter((s) => s !== id) : [...temples, id];
     } else if (tool === "student") {
       students = students.includes(id) ? students.filter((s) => s !== id) : [...students.filter((s) => s !== master), id];
     } else if (tool === "center") {
@@ -124,11 +135,14 @@
 
   function build(): BoardDefinition | string {
     if (!master) return t("mapMaker.needMaster");
+    if (temples.length === 0) return t("mapMaker.needTemple");
     if (!center) return t("mapMaker.needCenter");
     const blueMaster = mirror(master);
     const blueStudents = students.map(mirror);
     if (!cells[blueMaster] || blueStudents.some((s) => !cells[s])) return t("mapMaker.blueOffBoard");
     if ([master, ...students].some((c) => c === blueMaster || blueStudents.includes(c))) return t("mapMaker.overlap");
+    const redTemples = [...temples];
+    if (redTemples.some((c) => redTemples.includes(mirror(c)))) return t("mapMaker.templeOverlap");
     const id = editingId ?? `map-${Math.random().toString(36).slice(2, 10)}`;
     return {
       id,
@@ -136,7 +150,8 @@
       topology,
       cells: Object.values(cells).map((c) => ({ ...c })),
       start: { red: { master, students: [...students] }, blue: { master: blueMaster, students: blueStudents } },
-      temples: { red: master, blue: blueMaster },
+      temples: { red: redTemples[0] as CellId, blue: mirror(redTemples[0] as CellId) },
+      ...(redTemples.length > 1 ? { extraTemples: { red: redTemples.slice(1), blue: redTemples.slice(1).map(mirror) } } : {}),
       center,
     };
   }
@@ -169,6 +184,7 @@
     cells = Object.fromEntries(map.cells.map((c) => [c.id, { ...c }]));
     master = map.start.red.master;
     students = [...map.start.red.students];
+    temples = templesOf(map, "red");
     center = map.center;
     problem = "";
   }
@@ -191,7 +207,14 @@
     return { x: Math.min(...xs) - 1, y: Math.min(...ys) - 1, w: Math.max(...xs) - Math.min(...xs) + 2, h: Math.max(...ys) - Math.min(...ys) + 2 };
   });
 
-  const blue = $derived({ master: master ? mirror(master) : null, students: students.map(mirror) });
+  const blue = $derived({ master: master ? mirror(master) : null, students: students.map(mirror), temples: temples.map(mirror) });
+
+  const pieceTools: { id: Tool; key: "mapMaker.toolMaster" | "mapMaker.toolStudent" | "mapMaker.toolTemple" | "mapMaker.toolCenter"; icon: string }[] = [
+    { id: "master", key: "mapMaker.toolMaster", icon: "master" },
+    { id: "student", key: "mapMaker.toolStudent", icon: "student" },
+    { id: "temple", key: "mapMaker.toolTemple", icon: "temple" },
+    { id: "center", key: "mapMaker.toolCenter", icon: "spirit" },
+  ];
 </script>
 
 <section class="maker">
@@ -204,25 +227,43 @@
     </div>
     <div class="row">
       {#if topology === "square"}
-        <label>{t("mapMaker.width")} <input type="number" min="3" max="9" step="2" bind:value={width} onchange={resize} /></label>
+        <label>{t("mapMaker.width")} <input type="number" min="3" max="9" bind:value={width} onchange={resize} /></label>
         <label>{t("mapMaker.height")} <input type="number" min="3" max="9" bind:value={height} onchange={resize} /></label>
       {:else}
         <label>{t("mapMaker.size")} <input type="number" min="2" max="5" bind:value={radius} onchange={resize} /></label>
       {/if}
     </div>
-    <fieldset>
-      <legend>{t("mapMaker.tool")}</legend>
-      <label><input type="radio" bind:group={tool} value="cells" /> {t("mapMaker.toolCells")}</label>
-      <label><input type="radio" bind:group={tool} value="master" /> {t("mapMaker.toolMaster")}</label>
-      <label><input type="radio" bind:group={tool} value="student" /> {t("mapMaker.toolStudent")}</label>
-      <label><input type="radio" bind:group={tool} value="center" /> {t("mapMaker.toolCenter")}</label>
-      <span class="terrains">
-        <label><input type="radio" bind:group={tool} value="plain" /> {t("terrain.plain")}</label>
-        {#each TERRAINS as terrain (terrain)}
-          <label><input type="radio" bind:group={tool} value={terrain} /> <span class="swatch" data-terrain={terrain}></span>{tDynamic(`terrain.${terrain}`, {}, terrain)}</label>
+    <div class="tools" role="radiogroup" aria-label={t("mapMaker.tool")}>
+      <span class="group-label">{t("mapMaker.pieces")}</span>
+      <div class="chips">
+        {#each pieceTools as item (item.id)}
+          <button type="button" class="chip" role="radio" aria-checked={tool === item.id} onclick={() => (tool = item.id)}>
+            <svg viewBox="-1 -1 2 2" class="icon" aria-hidden="true">
+              {#if item.icon === "master"}<circle r="0.75" class="red master" />
+              {:else if item.icon === "student"}<circle r="0.55" class="red" />
+              {:else if item.icon === "temple"}<rect x="-0.8" y="-0.8" width="1.6" height="1.6" rx="0.2" class="temple-mark red-temple" />
+              {:else}<circle r="0.45" class="spirit" />{/if}
+            </svg>
+            {t(item.key)}
+          </button>
         {/each}
-      </span>
-    </fieldset>
+      </div>
+      {#if tool === "temple"}<p class="hint">{t("mapMaker.toolTempleHint")}</p>{/if}
+      <span class="group-label">{t("mapMaker.ground")}</span>
+      <div class="chips">
+        <button type="button" class="chip" role="radio" aria-checked={tool === "cells"} onclick={() => (tool = "cells")}>
+          <span class="swatch hole"></span>{t("mapMaker.toolCells")}
+        </button>
+        <button type="button" class="chip" role="radio" aria-checked={tool === "plain"} onclick={() => (tool = "plain")}>
+          <span class="swatch" data-terrain="plain"></span>{t("terrain.plain")}
+        </button>
+        {#each TERRAINS as terrain (terrain)}
+          <button type="button" class="chip" role="radio" aria-checked={tool === terrain} onclick={() => (tool = terrain)}>
+            <span class="swatch" data-terrain={terrain}></span>{tDynamic(`terrain.${terrain}`, {}, terrain)}
+          </button>
+        {/each}
+      </div>
+    </div>
     <label><input type="checkbox" bind:checked={symmetric} /> {t("mapMaker.mirror")}</label>
     <p class="hint">{t("mapMaker.hint")}</p>
     {#if problem}<p class="problem">{problem}</p>{/if}
@@ -252,6 +293,8 @@
           <polygon points={hexPoints(p.x, p.y)} />
         {/if}
         {#if cell}
+          {#if temples.includes(slot.id)}<rect x={p.x - 0.36} y={p.y - 0.36} width="0.72" height="0.72" rx="0.1" class="temple-mark red-temple" />{/if}
+          {#if blue.temples.includes(slot.id)}<rect x={p.x - 0.36} y={p.y - 0.36} width="0.72" height="0.72" rx="0.1" class="temple-mark blue-temple" />{/if}
           {#if master === slot.id}<circle cx={p.x} cy={p.y} r="0.34" class="red master" />{/if}
           {#if students.includes(slot.id)}<circle cx={p.x} cy={p.y} r="0.25" class="red" />{/if}
           {#if blue.master === slot.id}<circle cx={p.x} cy={p.y} r="0.34" class="blue master" />{/if}
@@ -298,24 +341,74 @@
     flex-wrap: wrap;
     gap: 0.4rem 1rem;
   }
-  fieldset {
+  .tools {
     display: grid;
-    gap: 0.25rem;
-    border: 2px solid var(--line);
-    border-radius: 0.5rem;
+    gap: 0.35rem;
   }
-  .terrains {
+  .group-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-top: 0.2rem;
+  }
+  .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem 0.8rem;
-    margin-top: 0.3rem;
+    gap: 0.3rem;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.9rem;
+    border-radius: 999px;
+  }
+  .chip[aria-checked="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper-light);
+  }
+  .icon {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  .swatch.hole {
+    background: transparent;
+    border-style: dashed;
+  }
+  .swatch[data-terrain="plain"] {
+    background: var(--paper-light);
+  }
+  .temple-mark {
+    fill: none;
+    stroke-width: 0.08;
+    stroke-dasharray: 0.16 0.08;
+  }
+  .red-temple {
+    stroke: var(--red);
+  }
+  .blue-temple {
+    stroke: var(--blue);
+  }
+  .chip[aria-checked="true"] .temple-mark {
+    stroke: var(--paper-light);
+  }
+  /* SVG cells take focus for the keyboard; the browser's own ring would be scaled by the viewBox. */
+  .slot {
+    outline: none;
+  }
+  .slot:focus-visible rect,
+  .slot:focus-visible polygon {
+    stroke: var(--accent);
+    stroke-width: 0.1;
   }
   .swatch {
     display: inline-block;
     width: 0.8rem;
     height: 0.8rem;
     border-radius: 0.2rem;
-    margin-right: 0.25rem;
     vertical-align: -0.1rem;
     border: 1px solid var(--line);
   }
@@ -345,32 +438,32 @@
     stroke-dasharray: none;
     stroke-width: 0.05;
   }
-  [data-terrain="grass"] rect,
-  [data-terrain="grass"] polygon,
+  .slot.present[data-terrain="grass"] rect,
+  .slot.present[data-terrain="grass"] polygon,
   .swatch[data-terrain="grass"] {
     fill: var(--terrain-grass);
     background: var(--terrain-grass);
   }
-  [data-terrain="stone"] rect,
-  [data-terrain="stone"] polygon,
+  .slot.present[data-terrain="stone"] rect,
+  .slot.present[data-terrain="stone"] polygon,
   .swatch[data-terrain="stone"] {
     fill: var(--terrain-stone);
     background: var(--terrain-stone);
   }
-  [data-terrain="wood"] rect,
-  [data-terrain="wood"] polygon,
+  .slot.present[data-terrain="wood"] rect,
+  .slot.present[data-terrain="wood"] polygon,
   .swatch[data-terrain="wood"] {
     fill: var(--terrain-wood);
     background: var(--terrain-wood);
   }
-  [data-terrain="water"] rect,
-  [data-terrain="water"] polygon,
+  .slot.present[data-terrain="water"] rect,
+  .slot.present[data-terrain="water"] polygon,
   .swatch[data-terrain="water"] {
     fill: var(--terrain-water);
     background: var(--terrain-water);
   }
-  [data-terrain="sand"] rect,
-  [data-terrain="sand"] polygon,
+  .slot.present[data-terrain="sand"] rect,
+  .slot.present[data-terrain="sand"] polygon,
   .swatch[data-terrain="sand"] {
     fill: var(--terrain-sand);
     background: var(--terrain-sand);

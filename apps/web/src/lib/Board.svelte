@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { templesOf } from "@game/rules";
   import type { BoardCell, BoardDefinition, CellId, Piece } from "@game/rules";
   import { t } from "./i18n/index.svelte";
   import { seatName } from "./words";
@@ -50,9 +51,11 @@
     }).join(" ");
   }
 
+  const temples = $derived({ red: new Set(templesOf(board, "red")), blue: new Set(templesOf(board, "blue")) });
+
   function templeOf(cell: CellId): "red" | "blue" | null {
-    if (board.temples.red === cell) return "red";
-    if (board.temples.blue === cell) return "blue";
+    if (temples.red.has(cell)) return "red";
+    if (temples.blue.has(cell)) return "blue";
     return null;
   }
 
