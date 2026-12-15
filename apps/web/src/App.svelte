@@ -184,6 +184,7 @@
           config={match.config}
           opponent={prefs.opponent === "computer" ? "computer" : "local"}
           computerSeat={prefs.computerSeat}
+          level={prefs.level}
           onexit={() => (match = null)}
         />
       {/key}

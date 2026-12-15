@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@game/config": "*",
+    "@game/opponent": "*",
     "@game/protocol": "*",
     "@game/rules": "*"
   },

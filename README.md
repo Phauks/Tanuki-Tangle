@@ -7,6 +7,7 @@ Planned site: tanukitangle.trevorgoldsmith.dev
 ## Repository layout
 
 - `packages/config`: the app's name and address, in one file (`app.json`).
+- `packages/opponent`: the computer opponent, a game-tree search with five difficulty levels.
 - `packages/protocol`: messages between the browser and the match server, plus a browser connection helper.
 - `packages/rules`: the rules engine, shared by browser and server.
 - `apps/server`: the Cloudflare Worker and the per-match Durable Object. See [its README](apps/server/README.md).
