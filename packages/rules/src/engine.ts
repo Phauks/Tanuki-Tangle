@@ -1,4 +1,4 @@
-import { BOARD_PRESETS, boardIndex, stepFrom, validateBoard } from "./boards";
+import { BOARD_PRESETS, boardIndex, stepFrom, templesOf, validateBoard } from "./boards";
 import { ALL_CARDS } from "./cards";
 import { validateCustomCard } from "./custom-cards";
 import { MODULE_ORDER, RULE_MODULES } from "./modules";
@@ -414,7 +414,8 @@ function winner(
   if (!state.pieces.some((p) => p.owner === enemy && p.role === "master"))
     return { winner: seat, reason: "captured-master" };
   const master = state.pieces.find((p) => p.owner === seat && p.role === "master");
-  if (master && master.cell === state.board.temples[enemy]) return { winner: seat, reason: "reached-temple" };
+  if (master && templesOf(state.board, enemy).includes(master.cell))
+    return { winner: seat, reason: "reached-temple" };
   return null;
 }
 

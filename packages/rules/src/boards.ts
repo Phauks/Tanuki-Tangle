@@ -97,6 +97,14 @@ export function stepFrom(
   return index.has(id) ? id : null;
 }
 
+/** Every temple a seat defends: its main temple and any extra ones. */
+export function templesOf(board: BoardDefinition, seat: Seat): CellId[] {
+  const extra = board.extraTemples?.[seat] ?? [];
+  return extra.length
+    ? [board.temples[seat], ...extra.filter((c) => c !== board.temples[seat])]
+    : [board.temples[seat]];
+}
+
 export function boardIndex(board: BoardDefinition): Map<CellId, BoardCell> {
   return new Map(board.cells.map((c) => [c.id, c]));
 }
@@ -127,6 +135,9 @@ export function validateBoard(board: BoardDefinition): string | null {
       used.add(id);
     }
     if (!index.has(board.temples?.[seat])) return `Temple for ${seat} is not on the board.`;
+    const extra = board.extraTemples?.[seat] ?? [];
+    if (!Array.isArray(extra) || extra.length > 64) return `Extra temples for ${seat} must be a short list.`;
+    for (const id of extra) if (!index.has(id)) return `Temple ${id} for ${seat} is not on the board.`;
   }
   if (!index.has(board.center)) return "Center cell is not on the board.";
   return null;

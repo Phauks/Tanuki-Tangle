@@ -25,6 +25,7 @@ export {
   hexitamaBoard,
   rectangleBoard,
   stepFrom,
+  templesOf,
   validateBoard,
 } from "./boards";
 export { ALL_CARDS, CARD_KINDS, CARD_SETS, cardKinds } from "./cards";

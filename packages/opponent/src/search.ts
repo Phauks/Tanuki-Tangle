@@ -1,4 +1,4 @@
-import { applyAction, legalActions, otherSeat, takeChoices } from "@game/rules";
+import { applyAction, legalActions, otherSeat, takeChoices, templesOf } from "@game/rules";
 import type { Action, GameState, Seat } from "@game/rules";
 import { WIN, evaluate, occupancy } from "./evaluate";
 
@@ -105,7 +105,7 @@ export class Searcher {
   /** Orders moves so the likely best come first, which is what makes alpha-beta prune well. */
   private order(state: GameState, seat: Seat, actions: Action[], ttBest: string | null, ply: number) {
     const occupied = occupancy(state);
-    const enemyTemple = state.board.temples[otherSeat(seat)];
+    const enemyTemples = templesOf(state.board, otherSeat(seat));
     const killers = this.killers[ply] ?? [];
     const scored = actions.map((action) => {
       const key = actionKey(action);
@@ -115,7 +115,7 @@ export class Searcher {
         const target = occupied.get(action.to);
         const mover = occupied.get(action.from);
         if (target && target.owner && target.owner !== seat) rank += target.role === "master" ? 1e8 : 1e6;
-        if (mover?.role === "master" && action.to === enemyTemple) rank += 1e8;
+        if (mover?.role === "master" && enemyTemples.includes(action.to)) rank += 1e8;
         if (action.reveal) rank += 1e4;
       }
       if (killers.includes(key)) rank += 1e5;
