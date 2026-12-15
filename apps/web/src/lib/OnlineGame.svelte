@@ -1,0 +1,320 @@
+<script lang="ts">
+  /**
+   * A game against someone else over the internet. The match server holds the
+   * real game and sends this screen the player's own view of it after every
+   * move; moves picked on the table are sent to the server, which checks them
+   * with the same rules engine.
+   */
+  import { paths, type PlayersInfo, type ServerMessage } from "@game/protocol";
+  import { MatchConnection, getMatch, type ConnectionStatus } from "@game/protocol/client";
+  import type { Action, GameState, Seat } from "@game/rules";
+  import { onMount } from "svelte";
+  import { t } from "./i18n/index.svelte";
+  import { cuesForEvents, moodFor, sound } from "./sound";
+  import Table from "./Table.svelte";
+  import { describe, seatName } from "./words";
+
+  interface Props {
+    code: string;
+    /** Shown to the other player. */
+    name: string;
+    /** Watch without taking a free seat. */
+    spectate: boolean;
+    onexit: () => void;
+  }
+
+  let { code, name, spectate, onexit }: Props = $props();
+
+  type Message = ServerMessage<GameState, GameState["status"], Action>;
+  type Latest = Extract<Message, { type: "state" }>;
+
+  let stage = $state<"looking" | "missing" | "unreachable" | "live">("looking");
+  let connection: MatchConnection<GameState, GameState["status"], Action> | null = null;
+  let status = $state<ConnectionStatus>("connecting");
+  /** Set once the server has said which seat this screen plays; null for a spectator. */
+  let welcomed = $state(false);
+  let seat = $state<Seat | null>(null);
+  let latest = $state.raw<Latest | null>(null);
+  let players = $state<PlayersInfo | null>(null);
+  let log = $state<string[]>([]);
+  let notice = $state("");
+  /** A move is on its way and the server hasn't answered yet. */
+  let sending = $state(false);
+  let copyNote = $state("");
+
+  const inviteLink = $derived(new URL(paths.page(code), location.origin).href);
+
+  async function begin() {
+    stage = "looking";
+    try {
+      // A socket to a room that doesn't exist would retry for ever, so look first.
+      const summary = await getMatch(code);
+      if (!summary) {
+        stage = "missing";
+        return;
+      }
+    } catch {
+      stage = "unreachable";
+      return;
+    }
+    stage = "live";
+    connection = new MatchConnection<GameState, GameState["status"], Action>({
+      code,
+      ...(name.trim() ? { name: name.trim() } : {}),
+      spectate,
+      onMessage: receive,
+      onStatus: (next) => (status = next),
+    });
+  }
+
+  onMount(() => {
+    void begin();
+    return () => connection?.close();
+  });
+
+  function receive(message: Message) {
+    switch (message.type) {
+      case "welcome":
+        welcomed = true;
+        seat = message.seat;
+        break;
+      case "presence":
+        players = message.players;
+        break;
+      case "rejected":
+        sending = false;
+        notice = t(`online.rejected.${message.code}`);
+        break;
+      case "state": {
+        const view = message.view;
+        const previous = latest;
+        if (!previous || message.moveNumber < previous.moveNumber) {
+          // First look at the game, or the server started over: the log begins here.
+          log = describe(view.lastEvents, view);
+          if (message.moveNumber === 0 && !previous) sound.playAll(cuesForEvents(view.lastEvents, view, seat));
+        } else if (message.moveNumber > previous.moveNumber) {
+          log = [...log, ...describe(view.lastEvents, view)];
+          sound.playAll(cuesForEvents(view.lastEvents, view, seat));
+          notice = "";
+        }
+        sending = false;
+        latest = message;
+        players = message.players;
+        break;
+      }
+    }
+  }
+
+  const game = $derived(latest?.view ?? null);
+  const viewer = $derived<Seat>(seat ?? "red");
+  const opponentSeat = $derived<Seat | null>(seat ? (seat === "red" ? "blue" : "red") : null);
+
+  function playerName(of: Seat): string {
+    return players?.[of].name || t("online.anonymous", { seat: seatName(of) });
+  }
+
+  /** Who acts now: the player to move, or this screen's seat when a setup step waits on it. */
+  const actor = $derived.by((): Seat | null => {
+    const s = game?.status;
+    if (!s) return null;
+    if (s.kind === "playing") return s.toMove;
+    if (s.kind === "setup") return seat && s.waitingFor.includes(seat) ? seat : (s.waitingFor[0] ?? null);
+    return null;
+  });
+
+  const bothSeated = $derived(latest?.phase === "playing" || latest?.phase === "finished");
+  const canAct = $derived(!!seat && actor === seat && latest?.phase === "playing" && status === "open" && !sending);
+  const canResign = $derived(!!seat && latest?.phase === "playing" && status === "open");
+
+  // The table names the acting seat; the server already knows which seat this connection holds.
+  function act(_seat: Seat, action: Action): boolean {
+    if (!connection || !latest) return false;
+    if (!connection.sendAction(action, latest.moveNumber)) {
+      notice = t("online.reconnecting");
+      return false;
+    }
+    sending = true;
+    notice = "";
+    return true;
+  }
+
+  $effect(() => {
+    sound.setMood(game && bothSeated ? moodFor(game) : "silent");
+  });
+
+  const statusLine = $derived.by(() => {
+    if (!game || !latest) return t("online.connecting");
+    const s = game.status;
+    if (s.kind === "finished") {
+      if (!s.winner) return t("game.over");
+      if (!seat) return t("game.wins", { seat: seatName(s.winner) });
+      return s.winner === seat ? t("online.youWin") : t("online.youLose", { name: playerName(s.winner) });
+    }
+    if (latest.phase === "waiting") return seat ? t("online.waitingForOpponent") : t("online.waitingForPlayers");
+    if (s.kind === "setup") {
+      if (seat && s.waitingFor.includes(seat)) {
+        const order = game.modules.draft?.order ?? [];
+        return order.length ? t("game.draftPick", { seat: seatName(seat) }) : t("game.chooseNinja", { seat: seatName(seat) });
+      }
+      const other = s.waitingFor[0];
+      return other ? t("online.theirSetup", { name: playerName(other) }) : t("online.connecting");
+    }
+    if (!seat) return t("game.toMove", { seat: seatName(s.toMove) });
+    return s.toMove === seat ? t("online.yourTurn") : t("online.theirTurn", { name: playerName(s.toMove) });
+  });
+
+  async function copyInvite() {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      copyNote = t("online.copied");
+    } catch {
+      copyNote = t("online.copyFailed", { link: inviteLink });
+    }
+  }
+
+  function leave() {
+    connection?.close();
+    onexit();
+  }
+</script>
+
+<section class="online">
+  <header class="room">
+    <h2>{t("online.room", { code })}</h2>
+    {#if stage === "live"}
+      <button type="button" onclick={copyInvite}>{t("online.copyLink")}</button>
+      {#if copyNote}<span class="note" role="status">{copyNote}</span>{/if}
+    {/if}
+    <button type="button" class="quiet" onclick={leave}>{t("online.leave")}</button>
+  </header>
+
+  {#if stage === "looking"}
+    <p>{t("online.looking")}</p>
+  {:else if stage === "missing"}
+    <p class="problem">{t("online.missing", { code })}</p>
+  {:else if stage === "unreachable"}
+    <p class="problem">{t("online.unreachable")}</p>
+    <button type="button" onclick={() => void begin()}>{t("online.retry")}</button>
+  {:else}
+    {#if status === "reconnecting"}
+      <p class="banner" role="status">{t("online.reconnecting")}</p>
+    {/if}
+    {#if welcomed}
+      <p class="who">
+        {#if seat}{t("online.youPlay", { seat: seatName(seat) })}{:else if spectate}{t("online.watching")}{:else}{t("online.seatsTaken")}{/if}
+      </p>
+    {/if}
+
+    {#if game}
+      <Table
+        {game}
+        view={game}
+        {viewer}
+        {actor}
+        {canAct}
+        resignAs={canResign ? seat : null}
+        {statusLine}
+        notice={notice || (sending ? t("online.sending") : "")}
+        {log}
+        onact={act}
+      >
+        {#snippet aside()}
+          {#if players}
+            <ul class="players">
+              {#each ["red", "blue"] as const as each (each)}
+                {@const info = players[each]}
+                <li class={each} class:mine={each === seat}>
+                  <span class="dot" class:on={info.connected} aria-hidden="true"></span>
+                  <strong>{seatName(each)}</strong>
+                  {#if info.claimed}
+                    {playerName(each)}
+                    <span class="presence">({info.connected ? t("online.connected") : t("online.away")})</span>
+                  {:else}
+                    <span class="presence">{t("online.open")}</span>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if opponentSeat && !players?.[opponentSeat].claimed}
+            <p class="invite">{inviteLink}</p>
+          {/if}
+        {/snippet}
+      </Table>
+    {:else}
+      <p>{t("online.connecting")}</p>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .online {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .room {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+  }
+  .room h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    letter-spacing: 0.08em;
+  }
+  .note {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .who {
+    margin: 0;
+  }
+  .banner {
+    margin: 0;
+    padding: 0.4rem 0.7rem;
+    border-radius: 0.4rem;
+    background: var(--accent-soft);
+  }
+  .problem {
+    color: var(--red);
+  }
+  .players {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.95rem;
+  }
+  .players .red strong {
+    color: var(--red);
+  }
+  .players .blue strong {
+    color: var(--blue);
+  }
+  .players .mine {
+    font-weight: 600;
+  }
+  .dot {
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--line);
+    margin-right: 0.2rem;
+  }
+  .dot.on {
+    background: #5f9f5f;
+  }
+  .presence {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .invite {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+    word-break: break-all;
+  }
+</style>

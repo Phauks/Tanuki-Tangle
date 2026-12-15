@@ -1,3 +1,5 @@
+import { isLevelId } from "@game/opponent";
+import type { LevelId } from "@game/opponent";
 import { CARD_SETS } from "@game/rules";
 import type { BoardDefinition, CardDefinition, CardId, GameRecord, ModuleId, Seat } from "@game/rules";
 
@@ -19,8 +21,12 @@ export type CardMode = "random" | "chosen";
 export interface Preferences {
   board: BoardChoice;
   modules: ModuleId[];
-  opponent: "local" | "computer";
+  opponent: "local" | "computer" | "online";
   computerSeat: Seat;
+  /** How strong the computer opponent plays. */
+  level: LevelId;
+  /** Shown to the other player in online games. */
+  playerName: string;
   /** "random": deal from every card that is switched on. "chosen": deal exactly the chosen cards. */
   cardMode: CardMode;
   /** Cards switched off in random mode. */
@@ -35,6 +41,8 @@ export function defaultPreferences(): Preferences {
     modules: [],
     opponent: "computer",
     computerSeat: "blue",
+    level: "medium",
+    playerName: "",
     cardMode: "random",
     // Only the base game (and the Hexitama cards for the hex board) start switched on.
     disabledCards: Object.values(CARD_SETS)
@@ -63,7 +71,9 @@ function write(key: string, value: unknown): void {
 }
 
 export function loadPreferences(): Preferences {
-  return { ...defaultPreferences(), ...(read<Partial<Preferences>>(PREFERENCES_KEY) ?? {}) };
+  const prefs = { ...defaultPreferences(), ...(read<Partial<Preferences>>(PREFERENCES_KEY) ?? {}) };
+  if (!isLevelId(prefs.level)) prefs.level = defaultPreferences().level;
+  return prefs;
 }
 
 export function savePreferences(preferences: Preferences): void {
@@ -75,6 +85,8 @@ export interface SavedGame {
   record: GameRecord;
   opponent: "local" | "computer";
   computerSeat: Seat;
+  /** The computer's difficulty, for games against it. */
+  level?: LevelId;
 }
 
 export function loadHistory(): SavedGame[] {

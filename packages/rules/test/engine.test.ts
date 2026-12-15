@@ -34,7 +34,7 @@ describe("card data", () => {
   it("has the expected number of cards in each set", () => {
     expect(CARD_SETS.base.cards).toHaveLength(16);
     expect(CARD_SETS["senseis-path"].cards).toHaveLength(16);
-    expect(CARD_SETS.promo.cards).toHaveLength(2);
+    expect(CARD_SETS.promo.cards).toHaveLength(14);
     expect(CARD_SETS.hexitama.cards).toHaveLength(25);
     expect(CARD_SETS["forgotten-moves"].cards).toHaveLength(14);
     expect(CARD_SETS.onikage.cards).toHaveLength(48);

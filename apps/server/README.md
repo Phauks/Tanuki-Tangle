@@ -6,7 +6,7 @@ A Cloudflare Worker that serves the game's web client and runs online matches. E
 
 1. `POST /api/matches` picks a random six-character room code and creates the match object named by that code. The object rolls a random seed and asks the rules engine for the starting state; the coin flip for who moves first happens inside the rules, from that seed.
 2. Each browser opens `GET /api/matches/CODE/socket` and sends `{"type":"join"}`. The first two get the red and blue seats and a seat token, which the browser keeps so a reload or a dropped connection takes the same seat back. Anyone after that watches.
-3. A player sends `{"type":"action","action":…,"moveNumber":n}`. The object checks it is that player's seat and the latest move number, runs the shared rules engine, saves the new state and the move in one transaction, and sends every connection its own filtered view along with the move that was played, so the client can animate it.
+3. A player sends `{"type":"action","action":…,"moveNumber":n}`. The object checks it is that player's seat and the latest move number, runs the shared rules engine, saves the new state and the move in one transaction, and sends every connection its own filtered view. The player who moved also gets their action back; everyone else learns only who moved, because an action can hold a secret (such as which Student became a hidden Ninja), and animates from the events in the view.
 4. A match is deleted 30 days after its last move, or 7 days after it ends.
 
 The message types are in [`packages/protocol`](../../packages/protocol/src/index.ts), and [`packages/protocol/src/client.ts`](../../packages/protocol/src/client.ts) is a small browser helper that handles joining, reconnecting and the seat token.
