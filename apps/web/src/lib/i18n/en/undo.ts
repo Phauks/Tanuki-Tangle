@@ -1,4 +1,4 @@
-/** Words for asking the other player online to let you take back your last move. */
+/** Words for taking back a move: asking the other player online, or straight away against the computer. */
 export default {
   undo: {
     ask: "Ask to take back your move",
@@ -10,5 +10,7 @@ export default {
     refused: "{name} said no, so your move stands.",
     youAllowed: "You let {name} take back their move.",
     tookBack: "{seat} took back a move.",
+    takeBack: "Take back your move",
+    takenBack: "Move taken back.",
   },
 };
