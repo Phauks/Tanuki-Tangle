@@ -49,6 +49,7 @@ export default {
       waiting: "Waiting for the other player to join.",
       finished: "The game is over.",
       stale: "The game moved on before your move arrived. Try again.",
+      "no-undo": "That move can't be taken back.",
       illegal: "That move isn't allowed right now.",
       "chat-too-fast": "You're sending messages quickly. Wait a few seconds and try again.",
     },

@@ -14,6 +14,7 @@ import opponent from "./opponent";
 import scene from "./scene";
 import setup from "./setup";
 import share from "./share";
+import undo from "./undo";
 
 export default {
   ...setup,
@@ -27,4 +28,5 @@ export default {
   ...opponent,
   ...scene,
   ...share,
+  ...undo,
 };

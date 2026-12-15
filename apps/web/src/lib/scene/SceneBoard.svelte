@@ -26,6 +26,10 @@
     revealTargets: Set<CellId>;
     spiritTargets: Set<CellId>;
     clickable: Set<CellId>;
+    /** Turn the board half a turn, so Blue's side is at the bottom. */
+    upsideDown?: boolean;
+    /** Pieces to pick between. */
+    choices?: Set<CellId>;
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
     /** Hill cells to mark, when the Hold the hill rule is on. */
@@ -45,6 +49,8 @@
     revealTargets,
     spiritTargets,
     clickable,
+    upsideDown = false,
+    choices,
     ninja,
     lastMove,
     hills = [],
@@ -114,7 +120,7 @@
   });
 
   // A new game state: act out its events, then settle on its pieces.
-  const boardKey = $derived(JSON.stringify(board));
+  const boardKey = $derived(JSON.stringify(board) + (upsideDown ? ":upside-down" : ""));
   let shownKey = "";
   $effect(() => {
     const s = scene;
@@ -123,7 +129,7 @@
     untrack(() => {
       const fresh = boardKey !== shownKey;
       if (fresh) {
-        s.setBoard($state.snapshot(board) as BoardDefinition);
+        s.setBoard($state.snapshot(board) as BoardDefinition, upsideDown);
         shownKey = boardKey;
       }
       s.update($state.snapshot(pieces) as Piece[], animate ? ($state.snapshot(events) as GameEvent[]) : [], masked);
@@ -131,7 +137,7 @@
   });
 
   $effect(() => {
-    scene?.setHighlights({ selected, targets, revealTargets, spiritTargets, clickable, lastMove });
+    scene?.setHighlights({ selected, targets, revealTargets, spiritTargets, clickable, lastMove, choices });
   });
 </script>
 
@@ -145,6 +151,8 @@
       {revealTargets}
       {spiritTargets}
       {clickable}
+      {upsideDown}
+      {choices}
       {ninja}
       {lastMove}
       {hills}
