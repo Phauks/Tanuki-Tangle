@@ -16,6 +16,7 @@
     "@game/opponent": "*",
     "@game/protocol": "*",
     "@game/rules": "*",
+    "bits-ui": "^2.24.1",
     "gsap": "^3.15.1",
     "pixi.js": "^8.23.0"
   },

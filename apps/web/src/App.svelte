@@ -131,6 +131,9 @@
     saveCustomMaps($state.snapshot(next) as BoardDefinition[]);
   }
 
+  /** A game is on screen: the page widens and the header slims down so board and cards fit. */
+  const inGame = $derived(screen === "play" && (!!room || !!match));
+
   const tabs: { id: Screen; key: "nav.play" | "nav.cards" | "nav.maps" | "nav.history" }[] = [
     { id: "play", key: "nav.play" },
     { id: "cards", key: "nav.cards" },
@@ -141,26 +144,25 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} onpopstate={onAddressChange} />
 
-<main>
+<main class:in-game={inGame}>
   <header>
     <div class="title">
       <h1>{appConfig.displayName}</h1>
-      <p class="subtitle">{t("app.tagline")}</p>
+      {#if !inGame}<p class="subtitle">{t("app.tagline")}</p>{/if}
       <p class="build" title={t("app.buildDetails", { commit: buildInfo.commit ?? "?", branch: buildInfo.branch ?? "?", time: formatBuildTime(languageCode()) })}>
         {t("app.build", { version: buildInfo.version, time: formatBuildTime(languageCode()) })}
         {#if shortCommit && commitUrl}{" · "}<a href={commitUrl} target="_blank" rel="noopener">{t("app.buildCommit", { commit: shortCommit })}</a>{/if}
       </p>
     </div>
-    <SettingsMenu bind:levels />
+    <nav>
+      {#each tabs as tab (tab.id)}
+        <button type="button" class:active={screen === tab.id} aria-current={screen === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
+          {t(tab.key)}
+        </button>
+      {/each}
+    </nav>
+    <div class="settings-slot"><SettingsMenu bind:levels /></div>
   </header>
-
-  <nav>
-    {#each tabs as tab (tab.id)}
-      <button type="button" class:active={screen === tab.id} aria-current={screen === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
-        {t(tab.key)}
-      </button>
-    {/each}
-  </nav>
 
   {#if screen === "play"}
     {#if room}
@@ -196,27 +198,40 @@
   main {
     max-width: 72rem;
     margin: 0 auto;
-    padding: 1.25rem;
+    padding: var(--space-4);
+  }
+  main.in-game {
+    max-width: 110rem;
+    padding: var(--space-3) var(--space-4);
   }
   header {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 0.8rem;
+    gap: var(--space-3) var(--space-5);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-3);
+    border-bottom: var(--keyline) solid var(--ink);
+  }
+  .title {
+    margin-right: auto;
   }
   header h1 {
     margin: 0;
-    font-size: 2rem;
+    font-size: var(--text-title);
     letter-spacing: 0.03em;
   }
+  .in-game header h1 {
+    font-size: var(--text-title-small);
+  }
   .subtitle {
-    margin: 0.2rem 0 0;
+    margin: var(--space-1) 0 0;
     color: var(--muted);
   }
   .build {
-    margin: 0.15rem 0 0;
-    font-size: 0.75rem;
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-label);
     color: var(--muted);
   }
   .build a {
@@ -224,19 +239,48 @@
   }
   nav {
     display: flex;
-    gap: 0.3rem;
-    margin: 0.9rem 0 1rem;
-    border-bottom: 2px solid var(--line);
+    flex-wrap: wrap;
+    gap: var(--space-1);
   }
   nav button {
-    border-radius: 0.5rem 0.5rem 0 0;
-    border-bottom: none;
-    margin-bottom: -2px;
+    border-color: transparent;
+    background: transparent;
   }
   nav button.active {
-    background: var(--paper);
-    border-color: var(--line);
-    border-bottom: 2px solid var(--paper);
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper-light);
     font-weight: 600;
+  }
+  /* On a phone: title and settings on one line, the screens on a single scrolling line under them. */
+  @media (max-width: 40rem) {
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "title settings"
+        "nav nav";
+      gap: var(--space-2);
+    }
+    .title {
+      grid-area: title;
+    }
+    .settings-slot {
+      grid-area: settings;
+    }
+    nav {
+      grid-area: nav;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+    nav button {
+      white-space: nowrap;
+    }
+  }
+  /* Mid-game on smaller screens the build line gives its room to the board. */
+  @media (max-width: 64rem) {
+    .in-game .build {
+      display: none;
+    }
   }
 </style>

@@ -24,10 +24,42 @@
   --terrain-wood: #e4c99e;
   --terrain-water: #bcd8ea;
   --terrain-sand: #f0e2b8;
+  --page: #efe5d0;
+
+  /*
+   * Design tokens for the woodblock print look: ink key lines, flat blocks of
+   * colour and a hard offset shadow like a block printed slightly off. Components
+   * use these instead of their own numbers, so the look changes in one place.
+   */
+  --keyline: 2px;
+  --radius: 0.4rem;
+  --shadow-print: 3px 3px 0 var(--ink);
+  --surface: var(--paper-light);
+  --surface-sunken: var(--paper);
+  --tab-active-bg: var(--blue);
+  --tab-active-fg: var(--paper-light);
+  --highlight: var(--accent-soft);
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.8rem;
+  --space-4: 1.2rem;
+  --space-5: 1.6rem;
+  --text-small: 0.85rem;
+  --text-label: 0.8rem;
+  --text-status: 1.2rem;
+  --text-title: 2rem;
+  --text-title-small: 1.5rem;
+  --tap-size: 2.6rem;
+  --card-grid-size: 4.2rem;
+  --card-grid-size-compact: 3.1rem;
+  --card-grid-size-wide: 4.2rem;
+  /* The play screen's card rail and panel. */
+  --rail-width: 10.5rem;
+  --panel-min-width: 17rem;
   color-scheme: light;
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   color: var(--ink);
-  background: #efe5d0;
+  background: var(--page);
 }
 
 body {
