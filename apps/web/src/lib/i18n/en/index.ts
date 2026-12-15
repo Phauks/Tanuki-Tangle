@@ -8,7 +8,8 @@ import game from "./game";
 import history from "./history";
 import install from "./install";
 import makers from "./makers";
+import online from "./online";
 import opponent from "./opponent";
 import setup from "./setup";
 
-export default { ...setup, ...data, ...game, ...makers, ...history, ...install, ...opponent };
+export default { ...setup, ...data, ...game, ...makers, ...history, ...install, ...online, ...opponent };

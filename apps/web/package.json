@@ -2,7 +2,7 @@
   "name": "@game/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser client. For now a placeholder renderer for local play; art and animation come later.",
+  "description": "Browser client: local play, play against the computer, and online play through the match server. Art and animation come later.",
   "type": "module",
   "scripts": {
     "dev": "vp dev",
@@ -13,6 +13,7 @@
   "dependencies": {
     "@game/config": "*",
     "@game/opponent": "*",
+    "@game/protocol": "*",
     "@game/rules": "*"
   },
   "devDependencies": {

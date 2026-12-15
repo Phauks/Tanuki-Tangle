@@ -367,7 +367,12 @@ export class Match extends DurableObject<Env> {
       if (!joined) continue;
       let message = cache.get(seat);
       if (!message) {
-        message = this.stateFor(row, seat, lastMove);
+        // The action can hold a secret, so only the seat that played it sees it.
+        const shown =
+          lastMove && seat !== lastMove.seat
+            ? { seat: lastMove.seat, moveNumber: lastMove.moveNumber }
+            : lastMove;
+        message = this.stateFor(row, seat, shown);
         cache.set(seat, message);
       }
       send(ws, message);
