@@ -6,7 +6,7 @@
    * It doesn't decide what happens to a move. The driver around it does: Game
    * plays it on this device, OnlineGame sends it to the match server.
    */
-  import { hillsOf, legalActions, takeChoices } from "@game/rules";
+  import { hillsOf, legalActions, takeChoices, templesOf } from "@game/rules";
   import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
@@ -114,6 +114,8 @@
   let selectedFrom = $state<CellId | null>(null);
   let pendingSpirit = $state<MoveAction[] | null>(null);
   let pendingCards = $state<MoveAction[] | null>(null);
+  /** A card was picked and then a square several pieces can reach with it: which piece moves. */
+  let pendingPieces = $state<MoveAction[] | null>(null);
   let takeCard = $state<CardId | null>(null);
   let revealMode = $state(false);
   let hint = $state("");
@@ -122,7 +124,7 @@
   let lastPointerY = $state<number | null>(null);
   /** The card chooser sits on the half of the board away from where the player clicked. */
   const chooserTop = $derived.by(() => {
-    if (!pendingCards || !boardArea || lastPointerY === null) return false;
+    if (!(pendingCards || pendingPieces) || !boardArea || lastPointerY === null) return false;
     const r = boardArea.getBoundingClientRect();
     return lastPointerY > r.top + r.height / 2;
   });
@@ -144,6 +146,7 @@
     selectedFrom = null;
     pendingSpirit = null;
     pendingCards = null;
+    pendingPieces = null;
     takeCard = null;
     revealMode = false;
     hint = "";
@@ -164,7 +167,7 @@
   const movesForSelection = $derived(
     moves.filter((m) => (!selectedCard || m.card === selectedCard) && (!canReveal || !!m.reveal === revealMode)),
   );
-  const clickable = $derived(new Set(movesForSelection.map((m) => m.from)));
+  const clickable = $derived(new Set((pendingPieces ?? movesForSelection).map((m) => m.from)));
   /** The cards that can move the piece the player picked, lit up so they can see which card does what. */
   const cardsForPiece = $derived(
     new Set(
@@ -189,7 +192,9 @@
   });
   const targets = $derived(
     new Set(
-      selectedFrom
+      pendingPieces
+        ? pendingPieces.map((m) => m.to)
+        : selectedFrom
         ? movesForSelection.filter((m) => m.from === selectedFrom).map((m) => m.to)
         : selectedCard
           ? movesForSelection.map((m) => m.to)
@@ -243,6 +248,14 @@
       if (piece && ninjaChoices.has(cell)) act(actor, { type: "choose-ninja", piece: piece.id });
       return;
     }
+    if (pendingPieces) {
+      const options = pendingPieces.filter((m) => m.from === cell);
+      if (options.length) {
+        pendingPieces = null;
+        finishMove(options);
+      }
+      return;
+    }
     if (pendingSpirit) {
       const choice = pendingSpirit.find((m) => m.spiritTo === cell);
       if (choice) act(actor, withTake(choice));
@@ -262,7 +275,7 @@
       const options = movesForSelection.filter((m) => m.to === cell);
       const froms = new Set(options.map((m) => m.from));
       if (froms.size > 1) {
-        hint = t("game.pickPieceFirst");
+        pendingPieces = options;
         return;
       }
       finishMove(options);
@@ -372,8 +385,8 @@
     {#each view.hands[seat] as id (id)}
       {@const card = view.cards[id]}
       {#if card}
-        <div class="card-slot">
-          <Card {card} {seat} flipped={(place === "top") !== turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, seat)} />
+        <div class="card-slot" class:band-bottom={(place === "top") !== turned.has(id)}>
+          <Card {card} {seat} looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, seat)} />
           <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -383,8 +396,8 @@
     {#each view.modules.knowledge?.reserve[seat] ?? [] as id (id)}
       {@const card = view.cards[id]}
       {#if card}
-        <div class="card-slot">
-          <Card {card} {seat} compact flipped={(place === "top") !== turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
+        <div class="card-slot" class:band-bottom={(place === "top") !== turned.has(id)}>
+          <Card {card} {seat} compact looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
           <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -399,6 +412,7 @@
     <SceneBoard
       board={view.board}
       upsideDown={bottomSeat === "blue"}
+      choices={pendingPieces ? new Set(pendingPieces.map((m) => m.from)) : undefined}
       pieces={view.pieces}
       events={view.lastEvents}
       stamp={game}
@@ -413,6 +427,13 @@
       hills={hills}
       oncell={onCell}
     />
+    {#if pendingPieces}
+      <div class="chooser" class:top={chooserTop} role="group" aria-labelledby="piece-chooser-title" transition:fly={{ y: 16, duration: motionAllowed() ? 180 : 0 }}>
+        <strong id="piece-chooser-title">{t("game.choosePieceTitle")}</strong>
+        <span class="chooser-hint">{t("game.choosePieceHint")}</span>
+        <button type="button" class="quiet" onclick={clearSelection}>{t("game.cancel")}</button>
+      </div>
+    {/if}
     {#if pendingCards}
       <div class="chooser" class:top={chooserTop} bind:this={chooser} role="group" aria-labelledby="chooser-title" transition:fly={{ y: 16, duration: motionAllowed() ? 180 : 0 }}>
         <strong id="chooser-title">{t("game.chooseCardTitle")}</strong>
@@ -436,16 +457,13 @@
     {#if spare && view.spare}
       {@const spareId = view.spare}
       <div class="waiting" data-next={nextTaker} data-toward={nextTaker ? (nextTaker === bottomSeat ? "bottom" : "top") : undefined}>
-        <div class="card-slot">
-          {#if nextTaker}
-            <span class="next-taker {nextTaker}" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d={nextTaker === bottomSeat ? "M12 4v14M5 12l7 7 7-7" : "M12 20V6M5 12l7-7 7 7"} /></svg>
-            </span>
-            <span class="visually-hidden">{t("game.takesNext", { seat: seatName(nextTaker) })}</span>
-          {/if}
+        <div class="card-slot" class:band-bottom={(actor === topSeat) !== turned.has(spareId)}>
+          {#if nextTaker}<span class="visually-hidden">{t("game.takesNext", { seat: seatName(nextTaker) })}</span>{/if}
           <Card
             card={spare}
-            seat="waiting"
+            seat={nextTaker ?? "waiting"}
+            pointer={nextTaker ? (nextTaker === bottomSeat ? "down" : "up") : undefined}
+            looking={turned.has(spareId)}
             flipped={(actor === topSeat) !== turned.has(spareId)}
             selected={choices.length > 1 && (takeCard ?? spareId) === spareId}
             note={spareNote}
@@ -463,15 +481,37 @@
 
   <div class="panel" in:slideIn|global={160}>
     {#if shown}
-      <div class="status reviewing" aria-live="polite">
-        <strong>{t("game.lookingBack")}</strong>
-        <span class="message">{t("game.lookingBackHint")}</span>
-        <button type="button" onclick={backToGame}>{t("game.backToGame")}</button>
+      <div class="status reviewing" aria-live="polite" title={t("game.lookingBackHint")}>
+        <strong class="status-line">{t("game.lookingBack")}</strong>
+        <button type="button" class="status-action" onclick={backToGame}>{t("game.backToGame")}</button>
       </div>
     {:else}
-      <div class="status" aria-live="polite">
-        <strong>{statusLine}</strong>
-        {#if hint || notice}<span class="message">{hint || notice}</span>{/if}
+      <!-- One line, always: a hint or notice takes the line's place for a moment, then the status returns. -->
+      {@const line = notice || hint || statusLine}
+      <div class="status" aria-live="polite" title={line}>
+        <strong class="status-line" class:message={!!(notice || hint)}>{line}</strong>
+      </div>
+    {/if}
+
+    {#if view.modules.hill}
+      {@const hill = view.modules.hill}
+      <div class="hill-meter" role="group" aria-label={t("game.hillTitle")}>
+        <span class="label">
+          <svg class="hill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 9 8l4 6 3-4 6 9Z" /></svg>
+          {t("game.hillTitle")}
+        </span>
+        {#each [topSeat, bottomSeat] as seat (seat)}
+          {@const held = hill.held[seat]}
+          <div class="hill-row {seat}">
+            <span class="hill-seat">{seatName(seat)}</span>
+            <span class="pips" aria-hidden="true">
+              {#each Array.from({ length: hill.needed }, (_, i) => i) as i (i)}<span class="pip" class:held={i < held}></span>{/each}
+            </span>
+            <span class="hill-left">
+              {held >= hill.needed ? t("game.hillWon") : held > 0 ? t("game.hillToGo", { count: hill.needed - held, held, needed: hill.needed }) : t("game.hillNone", { needed: hill.needed })}
+            </span>
+          </div>
+        {/each}
       </div>
     {/if}
 
@@ -496,7 +536,7 @@
           <button type="button" disabled={!canAct} onclick={() => actor && act(actor, withTake(p))}>{t("game.passWith", { card: cardName(view.cards[p.card]) })}</button>
         {/if}
       {/each}
-      {#if pendingSpirit || pendingCards || selectedFrom}
+      {#if pendingSpirit || pendingCards || pendingPieces || selectedFrom || selectedCard}
         <button type="button" onclick={clearSelection}>{t("game.cancel")}</button>
       {/if}
       {#if resignAs && game.status.kind !== "finished"}
@@ -535,21 +575,32 @@
         </Tabs.Content>
       {/if}
       <Tabs.Content value="rules" class="tab-content">
+        <h3 class="rules-heading">{t("win.title")}</h3>
+        <ul class="win-list">
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16l-2-10-4 4-2-6-2 6-4-4Z" /><path d="M5 5l14 14" /></svg>
+            <span><strong>{t("win.captureMaster")}</strong> {t("win.captureMasterHint")}</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M5 5h14M7 8v12M17 8v12" /></svg>
+            <span><strong>{t("win.reachTemple")}</strong> {templesOf(view.board, topSeat).length > 1 ? t("win.reachTemplesHint") : t("win.reachTempleHint")}</span>
+          </li>
+          {#if view.modules.hill}
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 9 8l4 6 3-4 6 9Z" /></svg>
+              <span><strong>{t("win.holdHill")}</strong> {t("win.holdHillHint", { count: view.modules.hill.needed })}</span>
+            </li>
+          {/if}
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h11l-3 4 3 4H6" /></svg>
+            <span><strong>{t("win.resign")}</strong> {t("win.resignHint")}</span>
+          </li>
+        </ul>
+        <h3 class="rules-heading">{t("key.title")}</h3>
         <CardKey cards={Object.values(view.cards).filter((c) => c !== undefined)} />
       </Tabs.Content>
       <Tabs.Content value="game" class="tab-content">
         {@render aside?.()}
-        {#if view.modules.hill}
-          <p class="small">
-            {t("game.hillCount", {
-              red: seatName("red"),
-              blue: seatName("blue"),
-              redCount: view.modules.hill.held.red,
-              blueCount: view.modules.hill.held.blue,
-              needed: view.modules.hill.needed,
-            })}
-          </p>
-        {/if}
         <p class="small">{t("game.cardsLeft", { count: view.deckSize })}</p>
       </Tabs.Content>
     </Tabs.Root>
@@ -656,38 +707,10 @@
     flex: 1 1 auto;
   }
   /*
-   * Who takes the waiting card next: a tab in that seat's colour on the card's
-   * edge, its arrow pointing at their hand, and the card's border on that side
+   * Who takes the waiting card next: the name band in their colour with an
+   * arrow pointing at their hand, and the card's border on that side
    * in the same colour.
    */
-  .next-taker {
-    position: absolute;
-    z-index: 1;
-    left: var(--space-1);
-    bottom: var(--space-1);
-    width: calc(0.7 * var(--tap-size));
-    height: calc(0.7 * var(--tap-size));
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    border: var(--keyline) solid var(--ink);
-    pointer-events: none;
-  }
-  .next-taker.red {
-    background: var(--red);
-  }
-  .next-taker.blue {
-    background: var(--blue);
-  }
-  .next-taker svg {
-    width: 70%;
-    height: 70%;
-    fill: none;
-    stroke: var(--paper-light);
-    stroke-width: 3;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
   .waiting[data-toward="bottom"] :global(.card) {
     border-bottom-width: calc(3 * var(--keyline));
   }
@@ -700,6 +723,88 @@
   .waiting[data-next="blue"] :global(.card) {
     border-color: var(--blue);
   }
+  .rules-heading {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-small);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .win-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-small);
+    line-height: 1.35;
+  }
+  .win-list li {
+    display: grid;
+    grid-template-columns: calc(0.7 * var(--tap-size)) 1fr;
+    gap: var(--space-2);
+    align-items: start;
+  }
+  .win-list svg {
+    width: 100%;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .hill-meter {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: var(--text-small);
+  }
+  .hill-meter .label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: 700;
+  }
+  .hill-icon {
+    width: 1.2em;
+    height: 1.2em;
+    fill: var(--terrain-grass, var(--muted));
+    stroke: var(--ink);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+  .hill-row {
+    display: grid;
+    grid-template-columns: minmax(3.5rem, auto) auto 1fr;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .hill-seat {
+    font-weight: 600;
+  }
+  .pips {
+    display: flex;
+    gap: var(--space-1);
+  }
+  .pip {
+    width: calc(0.4 * var(--tap-size));
+    height: calc(0.4 * var(--tap-size));
+    border: var(--keyline) solid var(--ink);
+    border-radius: 50%;
+    background: var(--surface-sunken);
+  }
+  .hill-row.red .pip.held {
+    background: var(--red);
+  }
+  .hill-row.blue .pip.held {
+    background: var(--blue);
+  }
+  .hill-left {
+    color: var(--muted);
+  }
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -709,18 +814,30 @@
     white-space: nowrap;
   }
   /* The small round button on a card's name band that turns the card around. */
+  /* The turn button sits at the end of the card's name band, top or bottom; the name keeps clear of it. */
+  .card-slot :global(.card .name) {
+    padding-left: var(--space-1);
+    padding-right: calc(0.6 * var(--tap-size) + var(--space-1));
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   .turn {
     position: absolute;
-    bottom: var(--space-1);
+    top: calc(0.5 * var(--space-1));
     right: var(--space-1);
-    width: calc(0.7 * var(--tap-size));
-    height: calc(0.7 * var(--tap-size));
+    width: calc(0.6 * var(--tap-size));
+    height: calc(0.6 * var(--tap-size));
     padding: 0;
     display: grid;
     place-items: center;
     border-radius: 50%;
     border: var(--keyline) solid var(--ink);
     background: var(--surface);
+  }
+  .band-bottom .turn {
+    top: auto;
+    bottom: calc(0.5 * var(--space-1));
   }
   .turn svg {
     width: 70%;
@@ -806,7 +923,7 @@
       min-width: 0;
       min-height: 0;
     }
-    .rail :global(.card svg) {
+    .rail :global(.card .grid svg) {
       flex: 1 1 0;
       min-height: 0;
       width: 100%;
@@ -824,16 +941,26 @@
 
   .status {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-3) var(--space-4);
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--tap-size);
+    padding: var(--space-2) var(--space-4);
     background: var(--surface);
     border: var(--keyline) solid var(--ink);
     border-radius: var(--radius);
     box-shadow: var(--shadow-print);
   }
-  .status strong {
+  .status-line {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
     font-size: var(--text-status);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .status-action {
+    flex: none;
+    padding-block: var(--space-1);
   }
   .message {
     color: var(--red);
@@ -946,10 +1073,6 @@
   }
   .status.reviewing {
     border-color: var(--accent);
-  }
-  .status.reviewing button {
-    align-self: flex-start;
-    margin-top: var(--space-2);
   }
   .small {
     margin: 0 0 var(--space-2);

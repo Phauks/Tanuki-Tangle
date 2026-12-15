@@ -17,6 +17,8 @@ export interface Highlights {
   revealTargets: Set<CellId>;
   spiritTargets: Set<CellId>;
   clickable: Set<CellId>;
+  /** Pieces to pick between, ringed like a selected piece. */
+  choices?: Set<CellId>;
   lastMove: { from: CellId; to: CellId } | null;
 }
 

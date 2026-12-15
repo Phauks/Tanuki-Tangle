@@ -28,6 +28,8 @@
     clickable: Set<CellId>;
     /** Turn the board half a turn, so Blue's side is at the bottom. */
     upsideDown?: boolean;
+    /** Pieces to pick between. */
+    choices?: Set<CellId>;
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
     /** Hill cells to mark, when the Hold the hill rule is on. */
@@ -48,6 +50,7 @@
     spiritTargets,
     clickable,
     upsideDown = false,
+    choices,
     ninja,
     lastMove,
     hills = [],
@@ -134,7 +137,7 @@
   });
 
   $effect(() => {
-    scene?.setHighlights({ selected, targets, revealTargets, spiritTargets, clickable, lastMove });
+    scene?.setHighlights({ selected, targets, revealTargets, spiritTargets, clickable, lastMove, choices });
   });
 </script>
 
@@ -149,6 +152,7 @@
       {spiritTargets}
       {clickable}
       {upsideDown}
+      {choices}
       {ninja}
       {lastMove}
       {hills}

@@ -19,6 +19,8 @@
     clickable: Set<CellId>;
     /** Turn the board half a turn, so Blue's side is at the bottom. */
     upsideDown?: boolean;
+    /** Pieces to pick between, marked like a selected piece. */
+    choices?: Set<CellId>;
     /** A Ninja the viewer is allowed to see. */
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
@@ -35,7 +37,7 @@
     element?: SVGSVGElement | null;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, ninja, lastMove, hills = [], oncell, overlay = false, element = $bindable(null) }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, ninja, lastMove, hills = [], oncell, overlay = false, element = $bindable(null) }: Props = $props();
 
   const layout = $derived(boardLayout(board, upsideDown));
 
@@ -71,7 +73,7 @@
       class:target={targets.has(cell.id)}
       class:reveal={revealTargets.has(cell.id)}
       class:spirit-target={spiritTargets.has(cell.id)}
-      class:selected={selected === cell.id}
+      class:selected={selected === cell.id || !!choices?.has(cell.id)}
       class:last={lastMove && (lastMove.from === cell.id || lastMove.to === cell.id)}
       class:temple-red={temple === "red"}
       data-terrain={cell.terrain ?? "plain"}
