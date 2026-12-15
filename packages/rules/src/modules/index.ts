@@ -3,6 +3,7 @@ import { draftModule } from "./draft";
 import { knowledgeModule } from "./knowledge";
 import type { RuleModule } from "./module";
 import { onikageModule } from "./onikage";
+import { terrainModule } from "./terrain";
 import { windSpiritModule } from "./wind-spirit";
 
 /** Order matters: setup hooks run in this order. */
@@ -11,8 +12,11 @@ export const RULE_MODULES: Record<ModuleId, RuleModule> = {
   knowledge: knowledgeModule,
   onikage: onikageModule,
   draft: draftModule,
+  terrain: terrainModule,
 };
 
-export const MODULE_ORDER: ModuleId[] = ["wind-spirit", "knowledge", "onikage", "draft"];
+export const MODULE_ORDER: ModuleId[] = ["wind-spirit", "knowledge", "onikage", "draft", "terrain"];
 
 export type { MoveHelpers, RuleModule } from "./module";
+export { TERRAIN_RULES } from "./terrain";
+export type { TerrainRule } from "./terrain";

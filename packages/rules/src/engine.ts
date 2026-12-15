@@ -232,9 +232,12 @@ function helpersFor(state: GameState, seat: Seat): MoveHelpers {
   const occupied = new Map(state.pieces.map((p) => [p.cell, p] as const));
   const board = state.board;
   const cells = index;
+  const gates = activeModules(state).filter((m) => m.allowsMove);
   return {
     step: (from, offset) => stepFrom(board, from, offset, seat, cells),
     pieceAt: (cell) => occupied.get(cell),
+    allows: (mover, from, to) =>
+      gates.every((m) => m.allowsMove?.(state, mover, from, to, occupied.get(to)) ?? true),
   };
 }
 
@@ -255,6 +258,7 @@ function pieceTargets(piece: Piece, seat: Seat, moves: CardMove[], h: MoveHelper
       if (occupant.owner === seat || occupant.role === "spirit") continue;
       if (m.when === "move-only") continue;
     } else if (m.when === "capture-only") continue;
+    if (!h.allows(piece, piece.cell, to)) continue;
     out.push(to);
   }
   return out;
@@ -269,6 +273,7 @@ function spiritTargets(spirit: Piece, moves: CardMove[], h: MoveHelpers): CellId
     if (!to || out.includes(to)) continue;
     const occupant = h.pieceAt(to);
     if (occupant && (occupant.role === "master" || m.when === "move-only")) continue;
+    if (!h.allows(spirit, spirit.cell, to)) continue;
     out.push(to);
   }
   return out;
@@ -317,7 +322,10 @@ function moveActions(state: GameState, seat: Seat): MoveAction[] {
         out.push({ type: "move", card: cardId, from: spirit.cell, to });
   }
   for (const m of activeModules(state)) {
-    for (const a of m.extraMoves?.(state, seat, h) ?? []) if (a.type === "move") out.push(a);
+    for (const a of m.extraMoves?.(state, seat, h) ?? []) {
+      const mover = h.pieceAt(a.type === "move" ? a.from : "");
+      if (a.type === "move" && mover && h.allows(mover, a.from, a.to)) out.push(a);
+    }
   }
   return out;
 }

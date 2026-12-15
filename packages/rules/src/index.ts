@@ -29,8 +29,8 @@ export {
 } from "./boards";
 export { ALL_CARDS, CARD_KINDS, CARD_SETS, cardKinds } from "./cards";
 export type { CardKind, CardSetInfo } from "./cards";
-export { MODULE_ORDER, RULE_MODULES } from "./modules";
-export type { RuleModule } from "./modules";
+export { MODULE_ORDER, RULE_MODULES, TERRAIN_RULES } from "./modules";
+export type { RuleModule, TerrainRule } from "./modules";
 export { chooseBotAction } from "./bot";
 export { newRecord, recordAction, replayRecord } from "./record";
 export type { GameRecord, RecordedAction, ReplayResult } from "./record";

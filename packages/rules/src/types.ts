@@ -92,12 +92,13 @@ export type CardSetId =
   | "base"
   | "senseis-path"
   | "promo"
+  | "way-of-the-wind"
   | "hexitama"
   | "forgotten-moves"
   | "onikage"
   | "custom";
 
-export type ModuleId = "knowledge" | "onikage" | "draft" | "wind-spirit";
+export type ModuleId = "knowledge" | "onikage" | "draft" | "wind-spirit" | "terrain";
 
 export type PieceRole = "master" | "student" | "spirit";
 

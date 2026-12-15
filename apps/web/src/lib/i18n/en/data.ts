@@ -20,6 +20,11 @@ export default {
       name: "Draft",
       description: "Five cards are laid out and the players take turns picking their hands.",
     },
+    terrain: {
+      name: "Terrain rules",
+      description:
+        "Terrain changes play: stone blocks everything, water blocks pieces but not the Wind Spirit, a piece on sand moves only one step, and a piece in wood can only be captured by a Master. Off: terrain is only for looks.",
+    },
   },
   kinds: {
     plain: {
@@ -47,6 +52,10 @@ export default {
     base: { name: "Base game", description: "The 16 cards in the Onitama box." },
     "senseis-path": { name: "Sensei's Path", description: "The official expansion of 16 new move cards." },
     promo: { name: "Promo cards", description: "Goat and Sheep, two official promotional cards." },
+    "way-of-the-wind": {
+      name: "Way of the Wind",
+      description: "The official Wind Spirit expansion. Only Scorpion is printed in its rulebook so far.",
+    },
     "forgotten-moves": {
       name: "Forgotten Moves",
       description:
