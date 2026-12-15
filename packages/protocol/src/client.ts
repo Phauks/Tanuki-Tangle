@@ -5,9 +5,10 @@
  *   const connection = new MatchConnection({
  *     code: match.code,
  *     name: "Kit",
- *     onMessage(message) { ... },                      // welcome, state, presence, rejected
+ *     onMessage(message) { ... },                      // welcome, state, presence, chat, rejected
  *   });
  *   connection.sendAction(action, lastState.moveNumber);
+ *   connection.sendChat({ text: "Good luck!" });       // or { phrase: "good-luck" }
  *
  * It reconnects with backoff after a dropped connection and keeps the seat
  * token in localStorage, so a reload or a lost connection takes the same seat
@@ -18,6 +19,7 @@ import {
   PONG_MESSAGE,
   paths,
   parseServerMessage,
+  type ChatPhrase,
   type ClientMessage,
   type CreateMatchRequest,
   type CreateMatchResponse,
@@ -76,6 +78,13 @@ export class MatchConnection<View = unknown, Status = unknown, Action = unknown>
   /** Sends a move. Pass the moveNumber from the latest state message. */
   sendAction(action: Action, moveNumber: number): boolean {
     return this.send({ type: "action", action, moveNumber });
+  }
+
+  /** Sends a chat line: your own words, or a ready-made phrase. Only seated players can chat. */
+  sendChat(line: { text: string } | { phrase: ChatPhrase }): boolean {
+    return this.send(
+      "text" in line ? { type: "chat", text: line.text } : { type: "chat", phrase: line.phrase },
+    );
   }
 
   /** Closes the connection for good. */

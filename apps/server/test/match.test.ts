@@ -221,3 +221,60 @@ describe("storage and hibernation", () => {
     expect(await env.MATCHES.getByName(code).create(code)).toEqual({ ok: false, reason: "exists" });
   });
 });
+
+describe("chat", () => {
+  // Leaves out a history message that can arrive just after startMatch clears the inbox.
+  const live = (message: { history?: boolean }) => !message.history;
+
+  it("sends a line to both players but not to spectators", async () => {
+    const { code, first, second } = await startMatch();
+    const watcher = await Player.connect(code);
+    watcher.send({ type: "join", spectate: true });
+    await watcher.next("welcome");
+
+    first.send({ type: "chat", text: "  good luck!  " });
+    const mine = await first.next("chat", live);
+    const theirs = await second.next("chat", live);
+    expect(mine.lines).toHaveLength(1);
+    expect(mine.lines[0]).toMatchObject({ text: "good luck!", id: expect.any(Number) });
+    expect(theirs.lines).toEqual(mine.lines);
+
+    second.send({ type: "chat", phrase: "thanks" });
+    expect((await first.next("chat", live)).lines[0]).toMatchObject({ phrase: "thanks" });
+    await expect(watcher.next("chat", () => true, 200)).rejects.toThrow(/timed out/);
+  });
+
+  it("refuses chat from a spectator", async () => {
+    const { code } = await startMatch();
+    const watcher = await Player.connect(code);
+    watcher.send({ type: "join", spectate: true });
+    await watcher.next("welcome");
+    watcher.send({ type: "chat", text: "hi" });
+    expect((await watcher.next("rejected")).code).toBe("not-seated");
+  });
+
+  it("gives a returning player the chat so far", async () => {
+    const { code, first, tokens } = await startMatch();
+    first.send({ type: "chat", phrase: "hello" });
+    await first.next("chat", live);
+    first.send({ type: "chat", text: "ready?" });
+    await first.next("chat", live);
+
+    const back = await Player.connect(code);
+    back.send({ type: "join", token: tokens.red! });
+    const history = await back.next("chat");
+    expect(history.history).toBe(true);
+    expect(history.lines.map((l) => l.text ?? l.phrase)).toEqual(["hello", "ready?"]);
+    expect(history.lines[0]!.id).toBeLessThan(history.lines[1]!.id);
+  });
+
+  it("slows down a player who sends too fast", async () => {
+    const { first } = await startMatch();
+    for (let i = 0; i < 5; i++) {
+      first.send({ type: "chat", text: `line ${i}` });
+      await first.next("chat", live);
+    }
+    first.send({ type: "chat", text: "one more" });
+    expect((await first.next("rejected")).code).toBe("chat-too-fast");
+  });
+});
