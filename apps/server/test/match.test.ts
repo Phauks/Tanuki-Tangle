@@ -71,7 +71,8 @@ describe("playing", () => {
     const theirs = await second.next("state");
     expect(mine.moveNumber).toBe(1);
     expect(mine.lastMove).toMatchObject({ action: { type: "step" }, moveNumber: 1 });
-    expect(theirs.lastMove).toEqual(mine.lastMove);
+    // The other seat learns who moved, but not the action, which could hold a secret.
+    expect(theirs.lastMove).toEqual({ seat: mine.lastMove!.seat, moveNumber: 1 });
     expect(mine.view.steps).toEqual(theirs.view.steps);
     // Each seat sees only its own secret.
     expect(mine.view.mySecret).not.toBeNull();

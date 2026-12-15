@@ -19,8 +19,10 @@ export type CardMode = "random" | "chosen";
 export interface Preferences {
   board: BoardChoice;
   modules: ModuleId[];
-  opponent: "local" | "computer";
+  opponent: "local" | "computer" | "online";
   computerSeat: Seat;
+  /** Shown to the other player in online games. */
+  playerName: string;
   /** "random": deal from every card that is switched on. "chosen": deal exactly the chosen cards. */
   cardMode: CardMode;
   /** Cards switched off in random mode. */
@@ -35,6 +37,7 @@ export function defaultPreferences(): Preferences {
     modules: [],
     opponent: "computer",
     computerSeat: "blue",
+    playerName: "",
     cardMode: "random",
     // Only the base game (and the Hexitama cards for the hex board) start switched on.
     disabledCards: Object.values(CARD_SETS)

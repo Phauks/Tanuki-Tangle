@@ -1,11 +1,15 @@
 <script lang="ts">
+  import { normalizeRoomCode, paths } from "@game/protocol";
+  import { createMatch } from "@game/protocol/client";
   import type { BoardDefinition, CardDefinition, MatchConfig } from "@game/rules";
   import { appConfig } from "./app-config";
   import CardMaker from "./lib/CardMaker.svelte";
   import Game from "./lib/Game.svelte";
   import History from "./lib/History.svelte";
+  import JoinMatch from "./lib/JoinMatch.svelte";
   import { LANGUAGES, initLanguage, languageCode, setLanguage, t } from "./lib/i18n/index.svelte";
   import MapMaker from "./lib/MapMaker.svelte";
+  import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
   import Setup from "./lib/Setup.svelte";
   import { sound } from "./lib/sound";
@@ -33,6 +37,40 @@
   let watching = $state<SavedGame | null>(null);
   let levels = $state<SoundSettings>(loadSoundSettings());
 
+  /** An online room, opened from its address (/match/CODE, with ?watch to spectate). */
+  interface Room {
+    code: string;
+    spectate: boolean;
+    key: number;
+  }
+
+  function roomFromAddress(): Room | null {
+    const found = /^\/match\/([^/]+)\/?$/.exec(location.pathname);
+    const code = found ? normalizeRoomCode(decodeURIComponent(found[1] ?? "")) : null;
+    return code ? { code, spectate: new URLSearchParams(location.search).has("watch"), key: Date.now() } : null;
+  }
+
+  let room = $state<Room | null>(roomFromAddress());
+  let creating = $state(false);
+  let createFailure = $state("");
+
+  function openRoom(code: string, spectate: boolean) {
+    history.pushState(null, "", paths.page(code) + (spectate ? "?watch" : ""));
+    room = { code, spectate, key: Date.now() };
+    screen = "play";
+  }
+
+  function leaveRoom() {
+    if (roomFromAddress()) history.pushState(null, "", "/");
+    room = null;
+  }
+
+  // The browser's back and forward buttons move between rooms and the start screen.
+  function onAddressChange() {
+    room = roomFromAddress();
+    if (room) screen = "play";
+  }
+
   // A deleted map can't be chosen any more.
   $effect(() => {
     if (prefs.board.startsWith("map:") && !maps.some((m) => `map:${m.id}` === prefs.board)) prefs.board = "classic";
@@ -55,7 +93,7 @@
 
   // Leaving the table or a replay quiets the music.
   $effect(() => {
-    if (!match && !watching) sound.setMood("silent");
+    if (!match && !watching && !room) sound.setMood("silent");
   });
 
   function go(next: Screen) {
@@ -63,8 +101,22 @@
     watching = null;
   }
 
-  function start(config: MatchConfig) {
-    match = { config, key: Date.now() };
+  async function start(config: MatchConfig) {
+    if (prefs.opponent !== "online") {
+      match = { config, key: Date.now() };
+      return;
+    }
+    creating = true;
+    createFailure = "";
+    try {
+      const { code } = await createMatch({ config });
+      openRoom(code, false);
+    } catch (error) {
+      console.warn(error);
+      createFailure = t("online.createFailed");
+    } finally {
+      creating = false;
+    }
   }
 
   function onCards(cards: CardDefinition[]) {
@@ -85,7 +137,7 @@
   ];
 </script>
 
-<svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
+<svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} onpopstate={onAddressChange} />
 
 <main>
   <header>
@@ -122,12 +174,22 @@
   </nav>
 
   {#if screen === "play"}
-    {#if match}
+    {#if room}
+      {#key room.key}
+        <OnlineGame code={room.code} spectate={room.spectate} name={prefs.playerName} onexit={leaveRoom} />
+      {/key}
+    {:else if match}
       {#key match.key}
-        <Game config={match.config} opponent={prefs.opponent} computerSeat={prefs.computerSeat} onexit={() => (match = null)} />
+        <Game
+          config={match.config}
+          opponent={prefs.opponent === "computer" ? "computer" : "local"}
+          computerSeat={prefs.computerSeat}
+          onexit={() => (match = null)}
+        />
       {/key}
     {:else}
-      <Setup bind:prefs {maps} {customCards} onstart={start} />
+      <JoinMatch bind:name={prefs.playerName} onjoin={openRoom} />
+      <Setup bind:prefs {maps} {customCards} onstart={start} busy={creating} failure={createFailure} />
     {/if}
   {:else if screen === "cards"}
     <CardMaker cards={customCards} onsave={onCards} />
