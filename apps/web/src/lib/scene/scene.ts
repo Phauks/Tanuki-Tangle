@@ -17,6 +17,8 @@ export interface Highlights {
   revealTargets: Set<CellId>;
   spiritTargets: Set<CellId>;
   clickable: Set<CellId>;
+  /** Pieces to pick between, ringed like a selected piece. */
+  choices?: Set<CellId>;
   lastMove: { from: CellId; to: CellId } | null;
 }
 
@@ -53,6 +55,7 @@ export class StoryScene {
   private board: BoardView | null = null;
   private layout: BoardLayout | null = null;
   private boardDef: BoardDefinition | null = null;
+  private upsideDown = false;
   private readonly puppets = new Map<PieceId, Puppet>();
   private queue: Promise<void> = Promise.resolve();
   private secondsQueued = 0;
@@ -169,11 +172,12 @@ export class StoryScene {
     this.rebuildBackdrop();
   }
 
-  setBoard(board: BoardDefinition): void {
-    if (this.boardDef === board) return;
+  setBoard(board: BoardDefinition, upsideDown = false): void {
+    if (this.boardDef === board && this.upsideDown === upsideDown) return;
     this.boardDef = board;
+    this.upsideDown = upsideDown;
     this.board?.destroy();
-    this.layout = boardLayout(board);
+    this.layout = boardLayout(board, upsideDown);
     this.board = new BoardView(board, this.layout, this.motion, this.painted);
     this.boardLayer.addChild(this.board.node);
     this.showBackdrop();

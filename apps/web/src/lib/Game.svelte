@@ -58,13 +58,41 @@
   const view = $derived(viewFor(game, viewer));
   const humanTurn = $derived(!!actor && !isComputer(actor));
 
+  /*
+   * Taking back a move against the computer needs no one's say-so: each move
+   * the player makes in turn notes the position before it, and taking back
+   * returns there, along with the computer's answer if it has played one.
+   */
+  interface Before {
+    game: GameState;
+    record: GameRecord;
+    logLength: number;
+  }
+  let takeBacks = $state.raw<Before[]>([]);
+
+  function takeBack() {
+    const before = takeBacks[takeBacks.length - 1];
+    if (!before) return;
+    takeBacks = takeBacks.slice(0, -1);
+    record = before.record;
+    // Jump to the position instead of acting out the move that led to it again.
+    game = { ...before.game, lastEvents: [] };
+    log = log.slice(0, before.logLength);
+    notice = t("undo.takenBack");
+    persist();
+  }
+
   function act(seat: Seat, action: Action): boolean {
+    const before: Before = { game, record, logLength: log.length };
     const result = applyAction(game, seat, action);
     if (!result.ok) {
       // The engine's reasons are for developers; show a translated message instead.
       console.warn(result.reason);
       notice = t("game.refused");
       return false;
+    }
+    if (opponent === "computer" && !isComputer(seat) && game.status.kind === "playing" && action.type !== "resign") {
+      takeBacks = [...takeBacks, before];
     }
     record = recordAction(record, seat, action, result.state);
     game = result.state;
@@ -136,9 +164,13 @@
   {statusLine}
   {notice}
   {log}
+  bottomSeat={opponent === "computer" ? viewer : "red"}
   onact={act}
 >
   {#snippet controls()}
+    {#if opponent === "computer" && takeBacks.length}
+      <button type="button" class="quiet" onclick={takeBack}>{t("undo.takeBack")}</button>
+    {/if}
     <button type="button" class="quiet" onclick={onexit}>{t("game.newGame")}</button>
   {/snippet}
 </Table>

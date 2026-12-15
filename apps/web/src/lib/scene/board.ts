@@ -219,6 +219,7 @@ export class BoardView {
     revealTargets: Set<CellId>;
     spiritTargets: Set<CellId>;
     lastMove: { from: CellId; to: CellId } | null;
+    choices?: Set<CellId>;
   }): void {
     const pos = (id: CellId) => {
       const cell = this.board.cells.find((c) => c.id === id);
@@ -294,6 +295,7 @@ export class BoardView {
       });
     };
     if (h.selected) pick(h.selected, print.colors.highlight.selected);
+    for (const id of h.choices ?? []) pick(id, print.colors.highlight.selected);
     for (const id of h.targets)
       step(id, h.revealTargets.has(id) ? print.colors.highlight.reveal : print.colors.highlight.target);
     for (const id of h.spiritTargets) step(id, print.colors.highlight.spirit);
