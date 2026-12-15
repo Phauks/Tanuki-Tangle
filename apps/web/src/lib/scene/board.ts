@@ -175,25 +175,27 @@ export class BoardView {
     this.details.addChild(detail);
 
     const temple = this.board.temples.red === id ? "red" : this.board.temples.blue === id ? "blue" : null;
-    if (temple) this.drawGate(x, y, size, temple);
+    if (temple) this.drawShrine(x, y, size, temple);
   }
 
-  /** A small torii gate on each home shrine, in its owner's color. */
-  private drawGate(x: number, y: number, size: number, seat: "red" | "blue"): void {
+  /**
+   * The home shrine, seen from above like the rest of the board: a flat
+   * inlaid stone with its owner's crest printed on it. Side-view scenery
+   * (such as a torii gate) would read wrong on a top-down board.
+   */
+  private drawShrine(x: number, y: number, size: number, seat: "red" | "blue"): void {
     const color = print.colors[seat].main;
-    const gate = new Graphics();
-    gate.position.set(x, y);
-    gate.scale.set(size / 80);
-    gate.rect(-17, -10, 5, 30).rect(12, -10, 5, 30);
-    gate
-      .moveTo(-27, -17)
-      .quadraticCurveTo(0, -23, 27, -17)
-      .lineTo(25, -11)
-      .quadraticCurveTo(0, -16, -25, -11)
-      .closePath();
-    gate.rect(-20, -6, 40, 4);
-    gate.fill({ color, alpha: 0.7 }).stroke(ink(0.5));
-    this.details.addChild(gate);
+    const shrine = new Graphics();
+    shrine.position.set(x, y);
+    shrine.scale.set(size / 80);
+    shrine
+      .roundRect(-28, -28, 56, 56, 6)
+      .fill({ color: print.colors.terrain.stone ?? print.colors.table, alpha: 0.55 })
+      .stroke(ink(0.5));
+    shrine.circle(0, 0, 20).fill({ color, alpha: 0.75 }).stroke(ink(0.6));
+    shrine.circle(0, 0, 13).fill({ color: print.colors.snow }).stroke(ink(0.45));
+    shrine.poly([0, -8, 8, 0, 0, 8, -8, 0]).fill({ color, alpha: 0.9 }).stroke(ink(0.4));
+    this.details.addChild(shrine);
   }
 
   /** Redraws where the picked piece may go, and which cells the last move touched. */
