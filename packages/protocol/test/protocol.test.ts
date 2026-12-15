@@ -3,7 +3,9 @@ import {
   MAX_CLIENT_MESSAGE_LENGTH,
   MAX_LABEL_LENGTH,
   MAX_PICTURE_LENGTH,
+  PLAYER_COLORS,
   cleanLabel,
+  isPlayerColor,
   isValidPicture,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -126,6 +128,20 @@ describe("pictures", () => {
     expect(parseClientMessage(JSON.stringify({ type: "join", picture }))).toEqual({ type: "join", picture });
     expect(parseClientMessage(JSON.stringify({ type: "join", picture: "nope" }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ type: "join", picture: 5 }))).toBeNull();
+  });
+});
+
+describe("player colors", () => {
+  it("keeps a known color on a join and drops anything else", () => {
+    expect(parseClientMessage('{"type":"join","color":"teal"}')).toEqual({ type: "join", color: "teal" });
+    expect(parseClientMessage('{"type":"join","color":"plaid"}')).toEqual({ type: "join" });
+    expect(parseClientMessage('{"type":"join","color":5}')).toEqual({ type: "join" });
+  });
+
+  it("knows the eight colors", () => {
+    expect(PLAYER_COLORS).toEqual(["red", "blue", "green", "gold", "purple", "teal", "pink", "black"]);
+    expect(isPlayerColor("black")).toBe(true);
+    expect(isPlayerColor("Black")).toBe(false);
   });
 });
 

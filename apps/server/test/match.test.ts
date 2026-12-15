@@ -14,7 +14,13 @@ describe("joining", () => {
     expect(welcomeA.token).toEqual(expect.any(String));
     const waiting = await a.next("state");
     expect(waiting.phase).toBe("waiting");
-    expect(waiting.players.red).toEqual({ claimed: true, connected: true, name: "Ada", picture: null });
+    expect(waiting.players.red).toEqual({
+      claimed: true,
+      connected: true,
+      name: "Ada",
+      picture: null,
+      color: null,
+    });
 
     const b = await Player.connect(code);
     b.send({ type: "join" });
@@ -29,6 +35,31 @@ describe("joining", () => {
     expect(welcomeC.seat).toBeNull();
     expect(welcomeC.token).toBeUndefined();
     expect((await c.next("state")).view.mySecret).toBeNull();
+  });
+
+  it("shows the color each player picked, and lets them change it on rejoin", async () => {
+    const code = await createMatch();
+    const red = await Player.connect(code);
+    red.send({ type: "join", color: "teal" });
+    const { token } = await red.next("welcome");
+    const blue = await Player.connect(code);
+    // Both may pick the same color; each client tells them apart on its own screen.
+    blue.send({ type: "join", color: "teal" });
+    await blue.next("welcome");
+    const both = await blue.next("state", (m) => m.phase === "playing");
+    expect(both.players.red.color).toBe("teal");
+    expect(both.players.blue.color).toBe("teal");
+
+    const again = await Player.connect(code);
+    again.send({ type: "join", token, color: "gold" });
+    await again.next("welcome");
+    expect((await again.next("state")).players.red.color).toBe("gold");
+
+    // An unknown color is ignored, not refused, and keeps the earlier pick.
+    const odd = await Player.connect(code);
+    odd.send({ type: "join", token, color: "plaid" });
+    await odd.next("welcome");
+    expect((await odd.next("state")).players.red.color).toBe("gold");
   });
 
   it("lets a player take their seat back with the token", async () => {
