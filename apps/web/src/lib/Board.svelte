@@ -60,7 +60,7 @@
   }
 </script>
 
-<svg bind:this={element} class="board" class:overlay viewBox="{layout.minX - 6} {layout.minY - 6} {layout.maxX - layout.minX + 12} {layout.maxY - layout.minY + 12}" role="grid" aria-label={t("board.label")}>
+<svg bind:this={element} class="board" class:overlay style:--aspect={(layout.maxX - layout.minX + 12) / (layout.maxY - layout.minY + 12)} viewBox="{layout.minX - 6} {layout.minY - 6} {layout.maxX - layout.minX + 12} {layout.maxY - layout.minY + 12}" role="grid" aria-label={t("board.label")}>
   {#each board.cells as cell (cell.id)}
     {@const p = layout.pos(cell)}
     {@const temple = templeOf(cell.id)}
@@ -121,8 +121,16 @@
 </svg>
 
 <style>
+  /*
+   * The table may set --board-max-w and --board-max-h (the room it has); the
+   * board then fills as much of that as its shape allows. The animated scene's
+   * stage adds --scene-pad-x and --scene-pad-y for its frame around the board.
+   */
   .board {
-    width: min(92vw, 34rem);
+    width: min(
+      calc(var(--board-max-w, min(92vw, 34rem)) - var(--scene-pad-x, 0px)),
+      calc((var(--board-max-h, 400vh) - var(--scene-pad-y, 0px)) * var(--aspect, 1))
+    );
     height: auto;
     user-select: none;
   }

@@ -8,9 +8,11 @@
     /** Hide the name field when the setup form below already shows one. */
     showName?: boolean;
     onjoin: (code: string, spectate: boolean) => void;
+    /** Hide the box's own title when the page around it already has one. */
+    titled?: boolean;
   }
 
-  let { name = $bindable(), showName = true, onjoin }: Props = $props();
+  let { name = $bindable(), showName = true, onjoin, titled = true }: Props = $props();
 
   let typed = $state("");
   let problem = $state("");
@@ -34,7 +36,7 @@
   }}
 >
   <fieldset>
-    <legend>{t("online.join.title")}</legend>
+    <legend class:visually-hidden={!titled}>{t("online.join.title")}</legend>
     <div class="row">
       <label>
         {t("online.join.code")}
@@ -62,30 +64,36 @@
 </form>
 
 <style>
-  .join {
-    max-width: 52rem;
-    margin-bottom: 1rem;
-  }
   fieldset {
-    border: 2px solid var(--line);
-    border-radius: 0.6rem;
-    padding: 0.6rem 0.9rem;
-    background: var(--paper);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    padding: var(--space-3);
+    background: var(--surface-sunken);
+    box-shadow: var(--shadow-print);
+    margin: 0;
   }
   legend {
     font-weight: 600;
-    padding: 0 0.3rem;
+    padding: 0 var(--space-1);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 0.8rem;
+    gap: var(--space-2) var(--space-3);
     align-items: end;
   }
   label {
     display: grid;
-    gap: 0.2rem;
-    font-size: 0.9rem;
+    gap: var(--space-1);
+    font-size: var(--text-small);
   }
   .code {
     text-transform: uppercase;
@@ -94,6 +102,6 @@
   }
   .problem {
     color: var(--red);
-    margin: 0.4rem 0 0;
+    margin: var(--space-2) 0 0;
   }
 </style>

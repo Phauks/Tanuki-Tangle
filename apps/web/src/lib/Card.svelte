@@ -10,12 +10,14 @@
     highlighted?: boolean;
     dimmed?: boolean;
     note?: string;
+    /** Whose card it is, for the coloured name band: a seat, or the waiting card between them. */
+    seat?: "red" | "blue" | "waiting";
     /** Smaller drawing for long lists. */
     compact?: boolean;
     onclick?: () => void;
   }
 
-  let { card, flipped = false, selected = false, highlighted = false, dimmed = false, note, compact = false, onclick }: Props = $props();
+  let { card, seat, flipped = false, selected = false, highlighted = false, dimmed = false, note, compact = false, onclick }: Props = $props();
 
   const SQRT3 = Math.sqrt(3);
 
@@ -89,7 +91,7 @@
 </script>
 
 <button
-  class="card"
+  class="card {seat ? `seat-${seat}` : ''}"
   class:compact
   class:selected
   class:highlighted
@@ -149,21 +151,52 @@
     gap: 0.3rem;
     padding: 0.5rem 0.6rem;
     min-width: 7.5rem;
-    border: 2px solid var(--line);
-    border-radius: 0.6rem;
+    border: var(--keyline) solid var(--line);
+    border-radius: var(--radius);
     background: var(--paper);
     color: var(--ink);
     font: inherit;
     cursor: pointer;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
+  /* A seat's card: ink outline, printed shadow and a band of the seat's colour behind the name. */
+  .card[class*="seat-"] {
+    padding-top: 0;
+    border-color: var(--ink);
+    background: var(--surface-sunken);
+    box-shadow: var(--shadow-print);
+    overflow: hidden;
+  }
+  .card[class*="seat-"] .name {
+    align-self: stretch;
+    margin: 0 -0.6rem;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: var(--keyline) solid var(--ink);
+    text-align: center;
+  }
+  .card.seat-red .name {
+    background: var(--red);
+    color: var(--paper-light);
+  }
+  .card.seat-blue .name {
+    background: var(--blue);
+    color: var(--paper-light);
+  }
+  .card.seat-waiting .name {
+    background: var(--accent);
+    color: var(--ink);
+  }
+  .card.compact[class*="seat-"] .name {
+    margin: 0 -0.4rem;
+  }
   .card.flipped svg {
     transform: rotate(180deg);
   }
   .card.selected {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-    transform: translateY(-3px);
+    background: var(--highlight);
+    box-shadow: 0 0 0 calc(1.5 * var(--keyline)) var(--accent), var(--shadow-print);
+    transform: translateY(calc(-1.5 * var(--keyline)));
   }
   .card.highlighted {
     border-color: var(--accent);
@@ -185,8 +218,8 @@
     align-items: center;
   }
   svg {
-    width: 4.2rem;
-    height: 4.2rem;
+    width: var(--card-grid-size);
+    height: var(--card-grid-size);
   }
   .card.compact {
     min-width: 5.5rem;
@@ -194,8 +227,8 @@
     font-size: 0.85rem;
   }
   .card.compact svg {
-    width: 3.1rem;
-    height: 3.1rem;
+    width: var(--card-grid-size-compact);
+    height: var(--card-grid-size-compact);
   }
   .grid-label,
   .note {

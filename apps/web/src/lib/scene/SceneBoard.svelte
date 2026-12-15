@@ -159,7 +159,13 @@
     overflow: hidden;
   }
   .stage.live {
-    padding: clamp(4rem, 16vw, 8rem) clamp(0.8rem, 4vw, 2rem) clamp(1.6rem, 6vw, 3rem);
+    --scene-pad-top: clamp(4rem, 16vw, 8rem);
+    --scene-pad-side: clamp(0.8rem, 4vw, 2rem);
+    --scene-pad-bottom: clamp(1.6rem, 6vw, 3rem);
+    /* Read by the board so board and frame together fit the room the table gives. */
+    --scene-pad-x: calc(2 * var(--scene-pad-side));
+    --scene-pad-y: calc(var(--scene-pad-top) + var(--scene-pad-bottom));
+    padding: var(--scene-pad-top) var(--scene-pad-side) var(--scene-pad-bottom);
     box-shadow: 0 0.4rem 1.2rem rgb(43 38 34 / 0.18);
   }
   .board-slot {
