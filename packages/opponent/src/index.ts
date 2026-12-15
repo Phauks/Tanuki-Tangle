@@ -185,3 +185,15 @@ export function chooseAction(view: GameState, seat: Seat, options: ChooseOptions
     score: chosen.score,
   };
 }
+export {
+  KEY_CLASSES,
+  MOVE_CLASSES,
+  classify,
+  moveAccuracy,
+  playerAccuracy,
+  reviewMove,
+  tally,
+  winChance,
+  winCurve,
+} from "./review";
+export type { MoveClass, MoveReview, ReviewOptions } from "./review";

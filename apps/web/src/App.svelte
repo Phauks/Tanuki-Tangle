@@ -230,6 +230,11 @@
           level={prefs.level}
           opponentColor={match.opponentColor}
           onexit={() => (match = null)}
+          onreview={(game) => {
+            match = null;
+            screen = "history";
+            watching = game;
+          }}
         />
       {/key}
     {:else}

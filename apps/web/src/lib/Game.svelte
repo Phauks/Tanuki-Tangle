@@ -11,6 +11,7 @@
   import { cuesForEvents, moodFor, sound } from "./sound";
   import ShareGame from "./ShareGame.svelte";
   import { saveGame } from "./storage";
+  import type { SavedGame } from "./storage";
   import type { PlayerColor } from "./seat-colors.svelte";
   import Table from "./Table.svelte";
   import { describe, seatName } from "./words";
@@ -23,9 +24,11 @@
     onexit: () => void;
     /** The opponent's colour, settled when the game started. */
     opponentColor: PlayerColor;
+    /** Opens the finished game in the replay, with its review. */
+    onreview?: (game: SavedGame) => void;
   }
 
-  let { config, opponent, computerSeat, level, onexit, opponentColor }: Props = $props();
+  let { config, opponent, computerSeat, level, onexit, opponentColor, onreview }: Props = $props();
 
   // Each game is saved as its config, its seed and the actions taken, so it can be replayed exactly.
   const seed = crypto.getRandomValues(new Uint32Array(2)).join("-");
@@ -40,8 +43,12 @@
 
   sound.playAll(cuesForEvents(opening.lastEvents, opening, null));
 
+  function saved(): SavedGame {
+    return { id: gameId, record, opponent, computerSeat, ...(opponent === "computer" ? { level } : {}) };
+  }
+
   function persist() {
-    saveGame({ id: gameId, record, opponent, computerSeat, ...(opponent === "computer" ? { level } : {}) });
+    saveGame(saved());
   }
   persist();
 
@@ -173,6 +180,9 @@
   onact={act}
 >
   {#snippet controls()}
+    {#if game.status.kind === "finished" && onreview}
+      <button type="button" class="primary" onclick={() => onreview(saved())}>{t("review.open")}</button>
+    {/if}
     {#if game.status.kind === "finished"}<ShareGame variant="primary" load={() => ({ record })} />{/if}
     {#if opponent === "computer" && takeBacks.length}
       <button type="button" class="quiet" onclick={takeBack}>{t("undo.takeBack")}</button>

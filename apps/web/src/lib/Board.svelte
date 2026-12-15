@@ -39,9 +39,13 @@
     overlay?: boolean;
     /** Lets the animated scene measure where the board sits on screen. */
     element?: SVGSVGElement | null;
+    /** Arrows drawn over the board, such as the better move in a game review. */
+    arrows?: { from: CellId; to: CellId }[];
+    /** A small round mark on a cell's corner, such as a move's review label. */
+    badge?: { cell: CellId; mark: string; color: string; label: string } | null;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, overlay = false, element = $bindable(null) }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, overlay = false, element = $bindable(null), arrows = [], badge = null }: Props = $props();
 
   const layout = $derived(boardLayout(board, upsideDown));
 
@@ -153,6 +157,34 @@
       </g>
     {/if}
   {/each}
+
+  {#each arrows as arrow, i (i)}
+    {@const a = cellById.get(arrow.from)}
+    {@const b = cellById.get(arrow.to)}
+    {#if a && b}
+      {@const p = layout.pos(a)}
+      {@const q = layout.pos(b)}
+      {@const len = Math.hypot(q.x - p.x, q.y - p.y) || 1}
+      {@const ux = (q.x - p.x) / len}
+      {@const uy = (q.y - p.y) / len}
+      <g class="arrow" aria-hidden="true">
+        <line x1={p.x} y1={p.y} x2={q.x - ux * 26} y2={q.y - uy * 26} />
+        <polygon points="{q.x + ux * 4},{q.y + uy * 4} {q.x - ux * 30 - uy * 18},{q.y - uy * 30 + ux * 18} {q.x - ux * 30 + uy * 18},{q.y - uy * 30 - ux * 18}" />
+      </g>
+    {/if}
+  {/each}
+
+  {#if badge}
+    {@const c = cellById.get(badge.cell)}
+    {#if c}
+      {@const p = layout.pos(c)}
+      {@const corner = board.topology === "square" ? SQUARE / 2 - 12 : HEX * 0.62}
+      <g class="badge" style:--badge-color={badge.color} transform="translate({p.x + corner}, {p.y - corner})" role="img" aria-label={badge.label}>
+        <circle r="15" />
+        <text text-anchor="middle" dominant-baseline="central">{badge.mark}</text>
+      </g>
+    {/if}
+  {/if}
 </svg>
 
 <style>
@@ -330,6 +362,34 @@
     stroke: var(--paper-light);
     stroke-width: 3;
     stroke-linecap: round;
+  }
+  .arrow {
+    pointer-events: none;
+    opacity: 0.85;
+  }
+  .arrow line {
+    stroke: var(--review-arrow);
+    stroke-width: 10;
+    stroke-linecap: round;
+  }
+  .arrow polygon {
+    fill: var(--review-arrow);
+    stroke: var(--paper-light);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .badge {
+    pointer-events: none;
+  }
+  .badge circle {
+    fill: var(--badge-color);
+    stroke: var(--paper-light);
+    stroke-width: 3;
+  }
+  .badge text {
+    fill: var(--paper-light);
+    font-size: 15px;
+    font-weight: 700;
   }
   .ninja {
     fill: var(--ink);

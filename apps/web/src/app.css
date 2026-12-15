@@ -81,6 +81,32 @@
   --card-grid-size: 4.2rem;
   --card-grid-size-compact: 3.1rem;
   --card-grid-size-wide: 4.2rem;
+  /*
+   * Game review: one colour per move label, from the print palette, and the
+   * replay player's sizes.
+   */
+  --review-brilliant: var(--spirit);
+  --review-great: var(--blue);
+  --review-best: #5e7f3a;
+  --review-excellent: #7f9a4c;
+  --review-good: #8f9a7e;
+  --review-forced: var(--muted);
+  --review-inaccuracy: var(--accent);
+  --review-mistake: #c8662a;
+  --review-miss: #a3485f;
+  --review-blunder: var(--red);
+  --review-badge: 1.5rem;
+  --review-arrow: var(--review-best);
+  --player-wave-height: 3.4rem;
+  --player-play-size: 3.2rem;
+  --player-button-size: 2.4rem;
+  --eval-bar-width: 0.9rem;
+  --review-list-height: 16rem;
+  --review-list-min: 6rem;
+  /* Room the replay board may take: a share of the window, so the player and review fit beside or under it. */
+  --replay-board-w: 46vw;
+  --replay-board-h: 62vh;
+  --replay-rail-width: 15rem;
   /* A card's seal character: vermilion ink in a Japanese serif. */
   --seal: var(--red);
   --font-glyph: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
