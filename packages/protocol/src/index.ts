@@ -133,6 +133,44 @@ export interface PlayerInfo {
 
 export type PlayersInfo = Record<Seat, PlayerInfo>;
 
+// --------------------------------------------------------------------- chat
+
+/** Ready-made chat phrases. The wire carries the id; each screen words it in its own language. */
+export const CHAT_PHRASES = [
+  "hello",
+  "good-luck",
+  "nice-move",
+  "oops",
+  "thinking",
+  "thanks",
+  "good-game",
+  "rematch",
+] as const;
+export type ChatPhrase = (typeof CHAT_PHRASES)[number];
+
+export function isChatPhrase(value: unknown): value is ChatPhrase {
+  return typeof value === "string" && (CHAT_PHRASES as readonly string[]).includes(value);
+}
+
+/** The longest chat line, in characters. */
+export const MAX_CHAT_LENGTH = 200;
+/** How many chat lines a match keeps; older ones are dropped. */
+export const CHAT_HISTORY_LIMIT = 100;
+/** A seat may send at most CHAT_BURST lines in any CHAT_WINDOW_MS. */
+export const CHAT_BURST = 5;
+export const CHAT_WINDOW_MS = 10_000;
+
+/** One line of chat, as the server stores and sends it. Exactly one of text and phrase is set. */
+export interface ChatLine {
+  /** Rises with each line in a match; use it to drop a line already shown. */
+  id: number;
+  seat: Seat;
+  /** Milliseconds since 1970, by the server's clock. */
+  sentAt: number;
+  text?: string;
+  phrase?: ChatPhrase;
+}
+
 // ------------------------------------------------------- browser to server
 
 export interface JoinMessage {
@@ -160,7 +198,16 @@ export interface ActionMessage<Action = unknown> {
   moveNumber: number;
 }
 
-export type ClientMessage<Action = unknown> = JoinMessage | ActionMessage<Action>;
+/**
+ * A chat line from a seated player to the other player. Send either your own
+ * words (text) or one of the ready-made phrases, which each screen shows in
+ * its own language.
+ */
+export type ChatSendMessage =
+  | { type: "chat"; text: string; phrase?: never }
+  | { type: "chat"; phrase: ChatPhrase; text?: never };
+
+export type ClientMessage<Action = unknown> = JoinMessage | ActionMessage<Action> | ChatSendMessage;
 
 /** Sent as text; the server answers PONG_MESSAGE without waking from hibernation. */
 export const PING_MESSAGE = '{"type":"ping"}';
@@ -194,6 +241,18 @@ export interface StateMessage<View = unknown, Status = unknown, Action = unknown
   lastMove?: { seat: Seat; action?: Action; moveNumber: number };
 }
 
+/**
+ * Chat lines, sent only to the two seated players (spectators don't see the
+ * players' chat). After a seated join the server sends the whole kept history
+ * with history: true, which replaces whatever the screen showed; after that
+ * each new line comes on its own.
+ */
+export interface ChatMessage {
+  type: "chat";
+  lines: ChatLine[];
+  history?: boolean;
+}
+
 export interface PresenceMessage {
   type: "presence";
   players: PlayersInfo;
@@ -206,7 +265,8 @@ export type RejectionCode =
   | "waiting"
   | "finished"
   | "stale"
-  | "illegal";
+  | "illegal"
+  | "chat-too-fast";
 
 export interface RejectedMessage {
   type: "rejected";
@@ -218,6 +278,7 @@ export type ServerMessage<View = unknown, Status = unknown, Action = unknown> =
   | WelcomeMessage
   | StateMessage<View, Status, Action>
   | PresenceMessage
+  | ChatMessage
   | RejectedMessage;
 
 // ------------------------------------------------------------------ parsing
@@ -283,6 +344,15 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       }
       return { type: "action", action: data.action, moveNumber: data.moveNumber };
     }
+    case "chat": {
+      if (data.phrase !== undefined) {
+        if (data.text !== undefined || !isChatPhrase(data.phrase)) return null;
+        return { type: "chat", phrase: data.phrase };
+      }
+      if (typeof data.text !== "string") return null;
+      const text = cleanChatText(data.text);
+      return text ? { type: "chat", text } : null;
+    }
     default:
       return null;
   }
@@ -313,6 +383,22 @@ export function cleanName(input: string, maxLength = MAX_NAME_LENGTH): string {
       .trim()
       .slice(0, maxLength)
   );
+}
+
+/**
+ * Tidies a typed chat line: line breaks and tabs become spaces, other control
+ * characters go, runs of spaces shrink to one, and the length is capped.
+ * Returns "" when nothing is left.
+ */
+export function cleanChatText(input: string): string {
+  const tidy = input
+    .replace(/[\t\n\r]+/g, " ")
+    // oxlint-disable-next-line no-control-regex -- removing control characters is the point
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/ {2,}/g, " ")
+    .trim();
+  // Count by code points, so an emoji at the end isn't cut in half.
+  return Array.from(tidy).slice(0, MAX_CHAT_LENGTH).join("").trim();
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

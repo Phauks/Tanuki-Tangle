@@ -3,6 +3,7 @@ import { gsap } from "gsap";
 import type { BoardDefinition, CellId, Terrain } from "@game/rules";
 import { type BoardLayout, hexCorners } from "./layout";
 import { print } from "./print";
+import { buildPaintedBoard, paintedBoardFits } from "./board-art";
 
 const ink = (scale = 1) => ({
   width: print.style.line * scale,
@@ -29,12 +30,16 @@ export class BoardView {
   private readonly lastMove = new Graphics();
   private readonly loops: gsap.core.Tween[] = [];
   private pulse: gsap.core.Tween | null = null;
+  private readonly base = new Container();
+  private destroyed = false;
 
   constructor(
     private readonly board: BoardDefinition,
     private readonly layout: BoardLayout,
     motion: boolean,
+    painted = false,
   ) {
+    this.node.addChild(this.base);
     this.drawBase();
     this.node.addChild(this.tiles, this.lastMove, this.details, this.markers);
     for (const cell of board.cells) this.drawTile(cell.id, cell.terrain ?? "plain", motion);
@@ -47,6 +52,21 @@ export class BoardView {
         repeat: -1,
         ease: "sine.inOut",
       });
+    if (painted && paintedBoardFits(board)) void this.paint(motion);
+  }
+
+  /** Swaps the printed table and tiles for the painted garden board once its art has loaded. */
+  private async paint(motion: boolean): Promise<void> {
+    const painted = await buildPaintedBoard(this.board, this.layout, motion, this.loops);
+    if (!painted) return;
+    if (this.destroyed) {
+      painted.destroy({ children: true });
+      return;
+    }
+    this.base.visible = false;
+    this.tiles.visible = false;
+    this.details.visible = false;
+    this.node.addChildAt(painted, 0);
   }
 
   private cellShape(g: Graphics, x: number, y: number, inset: number): Graphics {
@@ -70,7 +90,7 @@ export class BoardView {
       .roundRect(minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2, 10)
       .fill(print.colors.table)
       .stroke(ink());
-    this.node.addChild(base);
+    this.base.addChild(base);
   }
 
   private drawTile(id: CellId, terrain: Terrain | "plain", motion: boolean): void {
@@ -236,6 +256,7 @@ export class BoardView {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.pulse?.kill();
     for (const loop of this.loops) loop.kill();
     this.node.destroy({ children: true });

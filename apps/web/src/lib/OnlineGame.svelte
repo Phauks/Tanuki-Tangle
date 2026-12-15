@@ -5,13 +5,15 @@
    * move; moves picked on the table are sent to the server, which checks them
    * with the same rules engine.
    */
-  import { paths, type PlayersInfo, type ServerMessage } from "@game/protocol";
+  import { paths, type ChatLine, type ChatPhrase, type PlayersInfo, type ServerMessage } from "@game/protocol";
   import { MatchConnection, getMatch, type ConnectionStatus } from "@game/protocol/client";
   import type { Action, GameState, Seat } from "@game/rules";
   import { onMount } from "svelte";
+  import ChatPanel from "./ChatPanel.svelte";
   import { t } from "./i18n/index.svelte";
   import { cuesForEvents, moodFor, sound } from "./sound";
   import Table from "./Table.svelte";
+  import { loadChatHidden, saveChatHidden } from "./storage";
   import { describe, seatName } from "./words";
 
   interface Props {
@@ -41,6 +43,13 @@
   /** A move is on its way and the server hasn't answered yet. */
   let sending = $state(false);
   let copyNote = $state("");
+
+  /** The players' chat. Spectators get none: the server sends it only to the seats. */
+  let chatLines = $state.raw<ChatLine[]>([]);
+  let chatNotice = $state("");
+  let chatShown = $state(false);
+  let chatUnread = $state(0);
+  let chatHidden = $state(loadChatHidden());
 
   const inviteLink = $derived(new URL(paths.page(code), location.origin).href);
 
@@ -81,7 +90,14 @@
       case "presence":
         players = message.players;
         break;
+      case "chat":
+        receiveChat(message.lines, message.history ?? false);
+        break;
       case "rejected":
+        if (message.code === "chat-too-fast") {
+          chatNotice = t(`online.rejected.${message.code}`);
+          break;
+        }
         sending = false;
         notice = t(`online.rejected.${message.code}`);
         break;
@@ -103,6 +119,40 @@
         break;
       }
     }
+  }
+
+  function receiveChat(lines: ChatLine[], history: boolean) {
+    if (history) {
+      // The whole kept chat, after joining or reconnecting: it replaces what was shown.
+      chatLines = lines;
+      return;
+    }
+    const known = new Set(chatLines.map((line) => line.id));
+    const fresh = lines.filter((line) => !known.has(line.id));
+    if (!fresh.length) return;
+    chatLines = [...chatLines, ...fresh];
+    const theirs = fresh.filter((line) => line.seat !== seat);
+    if (theirs.length && !chatShown && !chatHidden) chatUnread += theirs.length;
+    if (fresh.some((line) => line.seat === seat)) chatNotice = "";
+  }
+
+  function sendChat(line: { text: string } | { phrase: ChatPhrase }): boolean {
+    if (!connection?.sendChat(line)) {
+      chatNotice = t("online.reconnecting");
+      return false;
+    }
+    return true;
+  }
+
+  function showChat(shown: boolean) {
+    chatShown = shown;
+    if (shown) chatUnread = 0;
+  }
+
+  function hideChat(hidden: boolean) {
+    chatHidden = hidden;
+    saveChatHidden(hidden);
+    if (hidden) chatUnread = 0;
   }
 
   const game = $derived(latest?.view ?? null);
@@ -188,6 +238,21 @@
     <button type="button" class="quiet" onclick={leave}>{t("online.leave")}</button>
   </header>
 
+  {#snippet chatPanel()}
+    {#if seat}
+      <ChatPanel
+        lines={chatLines}
+        {seat}
+        nameOf={playerName}
+        canSend={status === "open"}
+        hidden={chatHidden}
+        notice={chatNotice}
+        onsend={sendChat}
+        onhide={hideChat}
+      />
+    {/if}
+  {/snippet}
+
   {#if stage === "looking"}
     <p>{t("online.looking")}</p>
   {:else if stage === "missing"}
@@ -218,6 +283,9 @@
         {log}
         bottomSeat={seat ?? "red"}
         onact={act}
+        chat={seat ? chatPanel : undefined}
+        {chatUnread}
+        onchatshown={showChat}
       >
         {#snippet aside()}
           {#if players}

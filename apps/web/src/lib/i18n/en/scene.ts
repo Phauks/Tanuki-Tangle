@@ -3,6 +3,7 @@ export default {
   scene: {
     label: "Animated scene",
     look: "Print look",
+    paintedBoard: "Painted garden board",
     looks: {
       clean: "Clean print",
       stepped: "Held frames",

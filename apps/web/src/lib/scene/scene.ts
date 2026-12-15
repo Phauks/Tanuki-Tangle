@@ -66,6 +66,9 @@ export class StoryScene {
   /** Animations queued or playing, so the game can wait until the board is quiet (see activity.ts). */
   private readonly inFlight = new Set<() => void>();
 
+  /** Whether plain square boards use the painted garden art (see board-art.ts). */
+  private painted = true;
+
   private constructor(private motion: boolean) {}
 
   /** Starts a scene inside the host element, or returns null if this browser can't draw it (no WebGL). */
@@ -165,7 +168,7 @@ export class StoryScene {
     this.upsideDown = upsideDown;
     this.board?.destroy();
     this.layout = boardLayout(board, upsideDown);
-    this.board = new BoardView(board, this.layout, this.motion);
+    this.board = new BoardView(board, this.layout, this.motion, this.painted);
     this.boardLayer.addChild(this.board.node);
     for (const puppet of this.puppets.values()) puppet.destroy();
     this.puppets.clear();
@@ -446,6 +449,13 @@ export class StoryScene {
       this.setBoard(board);
       this.settle(pieces, this.masked, false);
     }
+  }
+
+  /** Switches plain square boards between the painted garden art and the printed tiles. */
+  setPaintedBoard(on: boolean): void {
+    if (this.painted === on) return;
+    this.painted = on;
+    this.redraw();
   }
 
   /** Turns movement on or off (the player's setting, or the system's reduce motion setting). */

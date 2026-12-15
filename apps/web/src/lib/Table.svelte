@@ -55,9 +55,15 @@
     aside?: Snippet;
     /** The seat drawn at the bottom of the screen: the player's own side. */
     bottomSeat?: Seat;
+    /** A Chat tab's content (online games); no Chat tab without it. */
+    chat?: Snippet;
+    /** Chat lines not seen yet, counted on the Chat tab. */
+    chatUnread?: number;
+    /** Told whether the Chat tab is the one showing. */
+    onchatshown?: (shown: boolean) => void;
   }
 
-  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside, bottomSeat = "red" }: Props = $props();
+  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside, bottomSeat = "red", chat, chatUnread = 0, onchatshown }: Props = $props();
   const topSeat = $derived<Seat>(bottomSeat === "red" ? "blue" : "red");
 
   /*
@@ -331,6 +337,7 @@
   const nextTaker = $derived(game.status.kind === "playing" ? game.status.toMove : null);
 
   let tab = $state("history");
+  $effect(() => onchatshown?.(tab === "chat"));
 
   /** Cards the player has turned around, to see them the way the other side sees them. */
   const turned = new SvelteSet<CardId>();
@@ -501,6 +508,15 @@
     <Tabs.Root bind:value={tab} class="tabs">
       <Tabs.List class="tab-list" aria-label={t("game.panels")}>
         <Tabs.Trigger value="history" class="tab">{t("game.tabHistory")}</Tabs.Trigger>
+        {#if chat}
+          <Tabs.Trigger value="chat" class="tab">
+            {t("online.chat.tab")}
+            {#if chatUnread > 0}
+              <span class="unread" aria-hidden="true">{chatUnread}</span>
+              <span class="visually-hidden">{t("online.chat.unread", { count: chatUnread })}</span>
+            {/if}
+          </Tabs.Trigger>
+        {/if}
         <Tabs.Trigger value="rules" class="tab">{t("game.tabRules")}</Tabs.Trigger>
         <Tabs.Trigger value="game" class="tab">{t("game.tabGame")}</Tabs.Trigger>
       </Tabs.List>
@@ -513,6 +529,11 @@
           {/each}
         </ol>
       </Tabs.Content>
+      {#if chat}
+        <Tabs.Content value="chat" class="tab-content">
+          {@render chat()}
+        </Tabs.Content>
+      {/if}
       <Tabs.Content value="rules" class="tab-content">
         <CardKey cards={Object.values(view.cards).filter((c) => c !== undefined)} />
       </Tabs.Content>
@@ -872,6 +893,17 @@
     background: var(--tab-active-bg);
     color: var(--tab-active-fg);
     border-color: var(--ink);
+  }
+  .unread {
+    display: inline-block;
+    min-width: var(--space-4);
+    margin-left: var(--space-1);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--ink);
+    font-size: var(--text-label);
+    text-align: center;
   }
   .panel :global(.tab-content) {
     flex: 1;

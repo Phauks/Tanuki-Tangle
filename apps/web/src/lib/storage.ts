@@ -12,6 +12,7 @@ const HISTORY_KEY = "game:history:v1";
 const CUSTOM_CARDS_KEY = "game:custom-cards:v1";
 const CUSTOM_MAPS_KEY = "game:custom-maps:v1";
 const SOUND_KEY = "game:sound:v1";
+const CHAT_HIDDEN_KEY = "game:chat-hidden:v1";
 const HISTORY_LIMIT = 100;
 
 /** A preset board id, or "map:" followed by a custom map's id. */
@@ -137,4 +138,13 @@ export function loadSoundSettings(): SoundSettings {
 
 export function saveSoundSettings(settings: SoundSettings): void {
   write(SOUND_KEY, settings);
+}
+
+/** Whether the other player's chat is hidden in online games. Off unless the player turns it on. */
+export function loadChatHidden(): boolean {
+  return read<boolean>(CHAT_HIDDEN_KEY) === true;
+}
+
+export function saveChatHidden(hidden: boolean): void {
+  write(CHAT_HIDDEN_KEY, hidden);
 }
