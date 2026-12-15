@@ -264,16 +264,19 @@
       <label><input type="radio" bind:group={brush} value="shuriken" /> {t("cardMaker.brushShuriken")}</label>
       <label><input type="radio" bind:group={brush} value="erase" /> {t("cardMaker.brushErase")}</label>
     </div>
+    {#if problem}<p class="problem">{problem}</p>{/if}
+    <div class="row">
+      <button type="button" class="primary" onclick={save}>{editingId ? t("cardMaker.saveChanges") : t("cardMaker.save")}</button>
+      <button type="button" class="quiet" onclick={reset}>{t("cardMaker.clear")}</button>
+    </div>
+  </div>
+
+  <div class="paint">
     <p class="hint">{split ? t("cardMaker.twoSetsHint") : t("cardMaker.hint")}</p>
     <div class="grids" class:split>
       {#each editedSets as set (set)}
         {@render editGrid(set)}
       {/each}
-    </div>
-    {#if problem}<p class="problem">{problem}</p>{/if}
-    <div class="row">
-      <button type="button" class="primary" onclick={save}>{editingId ? t("cardMaker.saveChanges") : t("cardMaker.save")}</button>
-      <button type="button" class="quiet" onclick={reset}>{t("cardMaker.clear")}</button>
     </div>
   </div>
 
@@ -305,24 +308,34 @@
     stroke: var(--accent);
     stroke-width: 0.1;
   }
+  /* Three columns on a laptop (form, grids, preview), so nothing scrolls; they stack on narrow screens. */
   .maker {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2rem;
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure-column)) minmax(0, 1fr) minmax(0, var(--measure-narrow));
+    gap: var(--space-5);
+  }
+  @media (max-width: 60rem) {
+    .maker {
+      height: auto;
+      grid-template-columns: 1fr;
+    }
   }
   .editor {
     display: grid;
-    gap: 0.5rem;
-    max-width: 32rem;
+    align-content: start;
+    gap: var(--space-2);
+    min-height: 0;
+    overflow: auto;
   }
   h2 {
-    margin: 0.2rem 0;
-    font-size: 1.15rem;
+    margin: var(--space-1) 0;
+    font-size: var(--text-status);
   }
   .row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 0.9rem;
+    gap: var(--space-2) var(--space-3);
     align-items: center;
   }
   .label {
@@ -331,20 +344,31 @@
   .hint {
     margin: 0;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--text-label);
+  }
+  /* The grids take the middle column's full height, as large as fits. */
+  .paint {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 0;
   }
   .problem {
     color: var(--red);
     margin: 0;
   }
   .grids {
+    flex: 1 1 0;
+    min-height: 0;
     display: flex;
-    flex-wrap: wrap;
     gap: var(--space-3);
   }
   .grid-box {
-    display: grid;
-    justify-items: center;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     gap: var(--space-1);
     margin: 0;
   }
@@ -353,16 +377,29 @@
     font-size: var(--text-small);
   }
   .grid {
-    width: min(90vw, 22rem);
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
     cursor: pointer;
   }
-  .grids.split .grid {
-    width: min(43vw, 15rem);
+  @media (max-width: 60rem) {
+    .grids {
+      flex: none;
+    }
+    .grid {
+      flex: none;
+      width: min(90vw, var(--measure-column));
+    }
+    .grids.split .grid {
+      width: min(43vw, var(--measure-narrow));
+    }
   }
   .preview {
     display: grid;
     align-content: start;
-    gap: 0.5rem;
+    gap: var(--space-2);
+    min-height: 0;
+    overflow: auto;
   }
   .mine {
     list-style: none;

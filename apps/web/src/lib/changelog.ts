@@ -1,0 +1,32 @@
+/** The Changelog screen's entries, newest first. Their words are in i18n/<language>/changelog.ts. */
+export const CHANGELOG: { date: string; ids: string[] }[] = [
+  {
+    date: "2026-12-15",
+    ids: [
+      "menu",
+      "noScroll",
+      "cardSeal",
+      "shareReplay",
+      "colors",
+      "bottom",
+      "takeBack",
+      "chat",
+      "gardenBoard",
+      "cardReach",
+      "lookBack",
+      "cardsInView",
+      "cardRail",
+      "computerPace",
+      "hill",
+      "scene",
+      "mapMaker",
+      "promos",
+      "computer",
+      "online",
+      "terrain",
+      "makers",
+      "installable",
+      "firstGame",
+    ],
+  },
+];

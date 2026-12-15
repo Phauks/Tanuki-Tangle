@@ -340,16 +340,29 @@
 </section>
 
 <style>
+  /* Three columns on a laptop (tools, board, saved maps), so nothing scrolls; they stack on narrow screens. */
   .maker {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    align-items: flex-start;
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure-column)) minmax(0, 1fr) minmax(0, var(--measure-narrow));
+    gap: var(--space-5);
+    align-items: start;
+  }
+  @media (max-width: 60rem) {
+    .maker {
+      height: auto;
+      grid-template-columns: 1fr;
+    }
   }
   .controls {
     display: grid;
-    gap: 0.5rem;
-    max-width: 24rem;
+    gap: var(--space-2);
+    max-height: 100%;
+    overflow: auto;
+  }
+  .saved {
+    max-height: 100%;
+    overflow: auto;
   }
   h2 {
     margin: 0.2rem 0;
@@ -445,9 +458,18 @@
     color: var(--red);
     margin: 0;
   }
+  /* The board takes the middle column's full height, as large as fits. */
   .canvas {
-    width: min(92vw, 30rem);
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
     cursor: pointer;
+  }
+  @media (max-width: 60rem) {
+    .canvas {
+      width: min(92vw, var(--measure-column));
+      height: auto;
+    }
   }
   .slot rect,
   .slot polygon {

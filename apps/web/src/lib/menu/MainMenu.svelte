@@ -1,201 +1,359 @@
 <script lang="ts">
   /**
-   * The start screen, laid out like a video game's main menu: a menu column on
-   * the left that opens submenus (with Back), and on the right a preview of the
-   * board the next game will use.
+   * The start screen, laid out like a video game's main menu. The left column
+   * is the menu: a path at the top ("Main Menu › New Game › CPU") whose
+   * earlier steps go back, and the current page's choices under it. The right
+   * side always shows what the next game is played with (board, rules, cards).
    *
-   *   Main menu → New game → Against the computer / Two players here / Host online → Game setup
-   *             → Join a game (room code, play or watch)
+   *   Main Menu → New Game → Local Game / Online Game / CPU
+   *             → Join Game · Design Card · Design Map · History · Changelog · Settings
    */
-  import { createInitialState } from "@game/rules";
+  import { listPublicRooms } from "@game/protocol/client";
+  import { normalizeRoomCode, type PublicRoom } from "@game/protocol";
+  import { LEVEL_ORDER } from "@game/opponent";
+  import { validateConfig } from "@game/rules";
   import type { BoardDefinition, CardDefinition, MatchConfig } from "@game/rules";
   import { fly } from "svelte/transition";
-  import Board from "../Board.svelte";
   import { t } from "../i18n/index.svelte";
-  import JoinMatch from "../JoinMatch.svelte";
   import { buildConfig } from "../match";
   import { motionAllowed } from "../scene/settings.svelte";
-  import Setup from "../Setup.svelte";
-  import type { Preferences } from "../storage";
+  import { PLAYER_COLORS, opponentColor, pickMyColor, playerColors, type PlayerColor } from "../seat-colors.svelte";
+  import SettingsPanel from "../SettingsPanel.svelte";
+  import type { Preferences, SoundSettings } from "../storage";
+  import GameSettings from "./GameSettings.svelte";
+  import RoomCode from "./RoomCode.svelte";
+
+  /** Screens outside the menu that a main menu item opens. */
+  export type Elsewhere = "cards" | "maps" | "history" | "changelog";
 
   interface Props {
     prefs: Preferences;
+    levels: SoundSettings;
     maps: BoardDefinition[];
     customCards: CardDefinition[];
-    onstart: (config: MatchConfig) => void;
+    onstart: (config: MatchConfig, online?: { public: boolean; label: string }) => void;
+    onfind: (config: MatchConfig) => void;
     onjoin: (code: string, spectate: boolean) => void;
+    onopen: (screen: Elsewhere) => void;
+    /** An online room is being made or looked for. */
     busy?: boolean;
     failure?: string;
   }
 
-  let { prefs = $bindable(), maps, customCards, onstart, onjoin, busy = false, failure = "" }: Props = $props();
+  let { prefs = $bindable(), levels = $bindable(), maps, customCards, onstart, onfind, onjoin, onopen, busy = false, failure = "" }: Props = $props();
 
-  type Page = "main" | "new" | "setup" | "join";
+  type Page = "main" | "new" | "local" | "cpu" | "online" | "join" | "settings";
   let stack = $state<Page[]>(["main"]);
   const page = $derived(stack[stack.length - 1] ?? "main");
   /** Which way the pages slide: forward into a submenu, or back out of one. */
   let direction = $state(1);
 
+  const titles: Record<Page, Parameters<typeof t>[0]> = {
+    main: "menu.title",
+    new: "menu.newGame",
+    local: "menu.localGame",
+    cpu: "menu.cpu",
+    online: "menu.onlineGame",
+    join: "menu.joinGame",
+    settings: "menu.settings",
+  };
+
   function open(next: Page) {
     direction = 1;
     stack = [...stack, next];
+    if (next === "local") prefs.opponent = "local";
+    if (next === "cpu") prefs.opponent = "computer";
+    if (next === "online") prefs.opponent = "online";
+    if (next === "join") void loadRooms();
   }
 
-  function back() {
-    if (stack.length < 2) return;
+  function backTo(depth: number) {
+    if (depth >= stack.length - 1) return;
     direction = -1;
-    stack = stack.slice(0, -1);
-  }
-
-  function choose(opponent: Preferences["opponent"]) {
-    prefs.opponent = opponent;
-    open("setup");
+    stack = stack.slice(0, depth + 1);
   }
 
   function onkey(e: KeyboardEvent) {
-    // Escape steps back, unless it is closing something else first (a menu, a picker).
-    if (e.key === "Escape" && !e.defaultPrevented && !(e.target instanceof HTMLInputElement)) back();
+    // Escape steps back, unless it is closing something else first, or typing.
+    if (e.key === "Escape" && !e.defaultPrevented && !(e.target instanceof HTMLInputElement)) backTo(stack.length - 2);
   }
 
   const slide = (node: Element) => fly(node, { x: 40 * direction, duration: motionAllowed() ? 220 : 0 });
 
-  // The preview shows the starting position of the game these settings would make.
-  const preview = $derived.by(() => {
-    const built = buildConfig(prefs, maps, customCards);
-    if (!built.config) return null;
-    try {
-      return createInitialState(built.config, "preview");
-    } catch {
-      return null;
-    }
-  });
-
-  const setupTitle = $derived(
-    prefs.opponent === "online" ? t("menu.hostOnline") : prefs.opponent === "computer" ? t("menu.vsComputer") : t("menu.twoPlayers"),
+  // What the game settings make, and why a game can't start if it can't.
+  const built = $derived(buildConfig(prefs, maps, customCards));
+  const problem = $derived(
+    !built.config ? (built.usableCount < 5 ? t("setup.tooFewCards") : t("setup.cannotStart")) : validateConfig(built.config).length ? t("setup.cannotStart") : "",
   );
-  const none = new Set<string>();
+  const config = $derived(built.config && !problem ? ($state.snapshot(built.config) as MatchConfig) : null);
+
+  // Online hosting.
+  let publicRoom = $state(false);
+  let roomLabel = $state("");
+
+  // Joining.
+  let code = $state("");
+  let codeProblem = $state("");
+  function join(spectate: boolean, typed = code) {
+    const normal = normalizeRoomCode(typed);
+    if (!normal) {
+      codeProblem = t("online.join.badCode");
+      return;
+    }
+    codeProblem = "";
+    onjoin(normal, spectate);
+  }
+
+  let rooms = $state<PublicRoom[] | null>(null);
+  let roomsProblem = $state("");
+  async function loadRooms() {
+    roomsProblem = "";
+    try {
+      rooms = (await listPublicRooms()).rooms;
+    } catch (error) {
+      console.warn(error);
+      rooms = [];
+      roomsProblem = t("menu.roomsFailed");
+    }
+  }
+
+  const items: { label: Parameters<typeof t>[0]; go: () => void }[] = [
+    { label: "menu.newGame", go: () => open("new") },
+    { label: "menu.joinGame", go: () => open("join") },
+    { label: "menu.designCard", go: () => onopen("cards") },
+    { label: "menu.designMap", go: () => onopen("maps") },
+    { label: "menu.history", go: () => onopen("history") },
+    { label: "menu.changelog", go: () => onopen("changelog") },
+    { label: "menu.settings", go: () => open("settings") },
+  ];
+  const modes: { label: Parameters<typeof t>[0]; page: Page }[] = [
+    { label: "menu.localGame", page: "local" },
+    { label: "menu.onlineGame", page: "online" },
+    { label: "menu.cpu", page: "cpu" },
+  ];
 </script>
 
 <svelte:window onkeydown={onkey} />
 
-<div class="menu-screen" class:wide={page === "setup"}>
+{#snippet swatches(label: string, chosen: PlayerColor, colors: readonly PlayerColor[], pick: (color: PlayerColor) => void)}
+  <div class="field" role="radiogroup" aria-label={label}>
+    <span>{label}</span>
+    <span class="swatches">
+      {#each colors as color (color)}
+        <button
+          type="button"
+          role="radio"
+          class="swatch"
+          style:--swatch="var(--seat-{color})"
+          aria-checked={chosen === color}
+          aria-label={t(`colors.${color}`)}
+          title={t(`colors.${color}`)}
+          onclick={() => pick(color)}
+        ></button>
+      {/each}
+    </span>
+  </div>
+{/snippet}
+
+{#snippet startButton(label: string, onclick: () => void)}
+  {#if problem || failure}<p class="problem" role="alert">{problem || failure}</p>{/if}
+  <button class="primary start" type="button" disabled={!config || busy} {onclick}>{label}</button>
+{/snippet}
+
+<div class="menu-screen">
   <nav class="menu" aria-label={t("menu.label")}>
+    <ol class="path" aria-label={t("menu.path")}>
+      {#each stack as step, i (i)}
+        <li>
+          {#if i < stack.length - 1}
+            <button type="button" class="crumb" onclick={() => backTo(i)}>
+              {t(titles[step])}
+            </button>
+          {:else}
+            <h2 aria-current="page">{t(titles[step])}</h2>
+          {/if}
+        </li>
+      {/each}
+    </ol>
+
     {#key page}
       <div class="page" in:slide>
         {#if page === "main"}
-          <h2>{t("menu.title")}</h2>
           <ul class="items">
-            <li>
-              <button type="button" class="item" onclick={() => open("new")}>
-                <span class="item-name">{t("menu.newGame")}</span>
-                <span class="item-hint">{t("menu.newGameHint")}</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="item" onclick={() => open("join")}>
-                <span class="item-name">{t("menu.joinGame")}</span>
-                <span class="item-hint">{t("menu.joinGameHint")}</span>
-              </button>
-            </li>
+            {#each items as item (item.label)}
+              <li><button type="button" class="item" onclick={item.go}>{t(item.label)}</button></li>
+            {/each}
           </ul>
-        {:else}
-          <div class="page-head">
-            <button type="button" class="back" onclick={back}>
-              <span aria-hidden="true">←</span>
-              {t("menu.back")}
-            </button>
-            <h2>{page === "new" ? t("menu.newGame") : page === "join" ? t("menu.joinGame") : setupTitle}</h2>
-          </div>
-          {#if page === "new"}
-            <ul class="items">
-              <li>
-                <button type="button" class="item" onclick={() => choose("computer")}>
-                  <span class="item-name">{t("menu.vsComputer")}</span>
-                  <span class="item-hint">{t("menu.vsComputerHint")}</span>
-                </button>
-              </li>
-              <li>
-                <button type="button" class="item" onclick={() => choose("local")}>
-                  <span class="item-name">{t("menu.twoPlayers")}</span>
-                  <span class="item-hint">{t("menu.twoPlayersHint")}</span>
-                </button>
-              </li>
-              <li>
-                <button type="button" class="item" onclick={() => choose("online")}>
-                  <span class="item-name">{t("menu.hostOnline")}</span>
-                  <span class="item-hint">{t("menu.hostOnlineHint")}</span>
-                </button>
-              </li>
-            </ul>
-          {:else if page === "setup"}
-            <Setup bind:prefs {maps} {customCards} {onstart} {busy} {failure} />
-          {:else}
-            <JoinMatch bind:name={prefs.playerName} showName={false} {onjoin} titled={false} />
+        {:else if page === "new"}
+          <ul class="items">
+            {#each modes as mode (mode.page)}
+              <li><button type="button" class="item" onclick={() => open(mode.page)}>{t(mode.label)}</button></li>
+            {/each}
+          </ul>
+        {:else if page === "local"}
+          {@render swatches(t("setup.firstColor"), playerColors.mine, PLAYER_COLORS, pickMyColor)}
+          {@render swatches(
+            t("setup.guestColor"),
+            opponentColor(prefs.guestColor as PlayerColor),
+            PLAYER_COLORS.filter((c) => c !== playerColors.mine),
+            (c) => (prefs.guestColor = c),
+          )}
+          <p class="hint">{t("setup.twoPlayersHint")}</p>
+          {@render startButton(t("setup.start"), () => config && onstart(config))}
+        {:else if page === "cpu"}
+          {@render swatches(t("settings.yourColor"), playerColors.mine, PLAYER_COLORS, pickMyColor)}
+          <label class="field">
+            {t("setup.computerPlays")}
+            <select bind:value={prefs.computerSeat}>
+              <option value="blue">{t("sides.foxes")}</option>
+              <option value="red">{t("sides.tanuki")}</option>
+            </select>
+          </label>
+          <label class="field">
+            {t("opponent.difficulty")}
+            <select bind:value={prefs.level}>
+              {#each LEVEL_ORDER as id (id)}<option value={id}>{t(`opponent.levels.${id}`)}</option>{/each}
+            </select>
+            <span class="hint">{t(`opponent.hints.${prefs.level}`)}</span>
+          </label>
+          <label class="field">
+            {t("setup.computerColor")}
+            <select bind:value={prefs.computerColor}>
+              <option value="random">{t("setup.colorRandom")}</option>
+              {#each PLAYER_COLORS.filter((c) => c !== playerColors.mine) as color (color)}
+                <option value={color}>{t(`colors.${color}`)}</option>
+              {/each}
+            </select>
+          </label>
+          {@render startButton(t("setup.start"), () => config && onstart(config))}
+        {:else if page === "online"}
+          {@render swatches(t("settings.yourColor"), playerColors.mine, PLAYER_COLORS, pickMyColor)}
+          <label class="check">
+            <input type="checkbox" bind:checked={publicRoom} />
+            <span>{t("menu.publicRoom")} <span class="hint">{t("menu.publicRoomHint")}</span></span>
+          </label>
+          {#if publicRoom}
+            <label class="field">
+              {t("menu.roomLabel")}
+              <input bind:value={roomLabel} maxlength="60" placeholder={t("menu.roomLabelPlaceholder")} />
+            </label>
           {/if}
+          {@render startButton(busy ? t("online.creating") : t("menu.createRoom"), () => config && onstart(config, { public: publicRoom, label: roomLabel.trim() }))}
+          <p class="or">{t("menu.orFind")}</p>
+          <button type="button" class="find" disabled={!config || busy} onclick={() => config && onfind(config)}>
+            {busy ? t("menu.findingPlayer") : t("menu.findPlayer")}
+          </button>
+          <p class="hint">{t("menu.findPlayerHint")}</p>
+          <p class="hint">{t("online.nameInSettings")}</p>
+        {:else if page === "join"}
+          <form
+            class="join"
+            onsubmit={(e) => {
+              e.preventDefault();
+              join(false);
+            }}
+          >
+            <RoomCode bind:value={code} />
+            {#if codeProblem}<p class="problem" role="alert">{codeProblem}</p>{/if}
+            <div class="row">
+              <button type="submit" class="primary">{t("online.join.play")}</button>
+              <button type="button" onclick={() => join(true)}>{t("online.join.watch")}</button>
+            </div>
+          </form>
+          <div class="rooms">
+            <div class="rooms-head">
+              <h3>{t("menu.openRooms")}</h3>
+              <button type="button" class="quiet" onclick={loadRooms}>{t("menu.refresh")}</button>
+            </div>
+            {#if roomsProblem}
+              <p class="hint">{roomsProblem}</p>
+            {:else if rooms && rooms.length === 0}
+              <p class="hint">{t("menu.noRooms")}</p>
+            {:else if rooms}
+              <ul class="room-list">
+                {#each rooms as room (room.code)}
+                  <li>
+                    {#if room.host.picture}<img class="host-picture" src={room.host.picture} alt="" />{/if}
+                    <span class="room-text">
+                      <strong>{room.label || t("online.room", { code: room.code })}</strong>
+                      <span class="hint">{t("menu.hostedBy", { name: room.host.name || t("menu.someone") })}</span>
+                    </span>
+                    <button type="button" onclick={() => join(false, room.code)}>{t("online.join.play")}</button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+          <p class="hint">{t("online.nameInSettings")}</p>
+        {:else if page === "settings"}
+          <SettingsPanel bind:levels bind:name={prefs.playerName} />
         {/if}
       </div>
     {/key}
   </nav>
 
-  <aside class="preview" aria-label={t("menu.preview")}>
-    <span class="preview-label">{t("menu.preview")}</span>
-    {#if preview}
-      <Board
-        board={preview.board}
-        pieces={preview.pieces}
-        selected={null}
-        targets={none}
-        revealTargets={none}
-        spiritTargets={none}
-        clickable={none}
-        ninja={null}
-        lastMove={null}
-        oncell={() => {}}
-      />
-    {:else}
-      <p class="preview-note">{t("menu.previewNone")}</p>
-    {/if}
-  </aside>
+  <GameSettings bind:prefs {maps} {customCards} />
 </div>
 
 <style>
   .menu-screen {
-    --menu-width: 24rem;
     display: grid;
-    grid-template-columns: minmax(0, var(--menu-width)) minmax(0, 1fr);
+    grid-template-columns: minmax(var(--measure-narrow), var(--measure-column)) minmax(0, 1fr);
     gap: var(--space-5);
     align-items: start;
   }
-  .menu-screen.wide {
-    --menu-width: 36rem;
-  }
   .menu {
-    background: var(--surface);
-    border: var(--keyline) solid var(--ink);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-print);
-    padding: var(--space-4);
-    overflow: hidden;
-  }
-  .page {
     display: grid;
     gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-print);
+    overflow: hidden;
+  }
+  .path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+    margin: 0;
+    padding: 0 0 var(--space-2);
+    list-style: none;
+    border-bottom: var(--keyline) solid var(--ink);
+  }
+  .path li + li::before {
+    content: "›";
+    margin-right: var(--space-2);
+    color: var(--muted);
+  }
+  .path li {
+    display: flex;
+    align-items: baseline;
+  }
+  .crumb {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .crumb:hover,
+  .crumb:focus-visible {
+    color: var(--ink);
   }
   h2 {
     margin: 0;
     font-size: var(--text-title-small);
   }
-  .page-head {
-    display: grid;
-    gap: var(--space-2);
-    justify-items: start;
+  h3 {
+    margin: 0;
+    font-size: var(--text-status);
   }
-  .back {
-    border-color: transparent;
-    background: transparent;
-    padding-left: 0;
-    color: var(--muted);
-    min-height: var(--tap-size);
+  .page {
+    display: grid;
+    gap: var(--space-3);
   }
   .items {
     list-style: none;
@@ -206,58 +364,117 @@
   }
   .item {
     width: 100%;
-    display: grid;
-    gap: var(--space-1);
     text-align: left;
     padding: var(--space-3) var(--space-4);
     border: var(--keyline) solid var(--ink);
     border-radius: var(--radius);
     background: var(--surface-sunken);
     box-shadow: var(--shadow-print);
-    min-height: calc(1.6 * var(--tap-size));
+    min-height: calc(1.4 * var(--tap-size));
+    font-size: var(--text-status);
+    font-weight: 700;
   }
   .item:hover,
   .item:focus-visible {
     background: var(--highlight);
   }
-  .item-name {
-    font-size: var(--text-status);
-    font-weight: 700;
-  }
-  .item-hint {
-    font-size: var(--text-small);
-    color: var(--muted);
-  }
-  .preview {
+  .field {
     display: grid;
-    justify-items: center;
+    gap: var(--space-1);
+  }
+  .check {
+    display: grid;
+    grid-template-columns: auto 1fr;
     gap: var(--space-2);
-    position: sticky;
-    top: var(--space-3);
-    --board-max-w: 100%;
-    --board-max-h: calc(100dvh - 12rem);
+    align-items: start;
   }
-  .preview-label {
-    font-size: var(--text-label);
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-  }
-  .preview-note {
+  .hint {
     margin: 0;
     font-size: var(--text-small);
     color: var(--muted);
-    text-align: center;
   }
-  /* Narrow screens: the menu on top, the preview under it. */
+  .problem {
+    margin: 0;
+    color: var(--red);
+  }
+  .start,
+  .find {
+    width: 100%;
+    min-height: calc(1.4 * var(--tap-size));
+    font-size: var(--text-status);
+  }
+  .or {
+    margin: 0;
+    text-align: center;
+    color: var(--muted);
+  }
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .swatch {
+    width: calc(0.8 * var(--tap-size));
+    height: calc(0.8 * var(--tap-size));
+    padding: 0;
+    border: var(--keyline) solid var(--ink);
+    border-radius: 50%;
+    background: var(--swatch);
+  }
+  .swatch[aria-checked="true"] {
+    box-shadow: 0 0 0 var(--keyline) var(--paper-light), 0 0 0 calc(2 * var(--keyline)) var(--ink);
+  }
+  .join {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .row {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .rooms {
+    display: grid;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: var(--keyline) solid var(--line);
+  }
+  .rooms-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .room-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+  .room-list li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface-sunken);
+  }
+  .host-picture {
+    width: var(--tap-size);
+    height: var(--tap-size);
+    border-radius: 50%;
+    border: var(--keyline) solid var(--ink);
+    object-fit: cover;
+  }
+  .room-text {
+    flex: 1;
+    display: grid;
+    min-width: 0;
+  }
+  /* Narrow screens: the menu on top, the game settings under it. */
   @media (max-width: 52rem) {
-    .menu-screen,
-    .menu-screen.wide {
+    .menu-screen {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .preview {
-      position: static;
-      --board-max-h: 60dvh;
     }
   }
 </style>

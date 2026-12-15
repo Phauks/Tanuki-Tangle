@@ -51,6 +51,10 @@
   --page: #efe5d0;
   /* The widest the page grows, on every screen: menus and games alike. */
   --page-width: 110rem;
+  /* Comfortable reading widths for running text. */
+  --measure: 72rem;
+  --measure-column: 26rem;
+  --measure-narrow: 18rem;
   /* A player's picture beside their name. */
   --avatar-size: 1.5rem;
 

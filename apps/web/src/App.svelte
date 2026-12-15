@@ -1,6 +1,6 @@
 <script lang="ts">
   import { normalizeRoomCode, paths } from "@game/protocol";
-  import { createMatch } from "@game/protocol/client";
+  import { createMatch, findMatch } from "@game/protocol/client";
   import type { BoardDefinition, CardDefinition, MatchConfig } from "@game/rules";
   import { appConfig } from "./app-config";
   import { buildInfo, commitUrl, formatBuildTime, shortCommit } from "./build-info";
@@ -10,7 +10,8 @@
   import { initLanguage, languageCode, t } from "./lib/i18n/index.svelte";
   import MainMenu from "./lib/menu/MainMenu.svelte";
   import MapMaker from "./lib/MapMaker.svelte";
-  import SettingsMenu from "./lib/SettingsMenu.svelte";
+  import Changelog from "./lib/Changelog.svelte";
+  import GameMenu from "./lib/menu/GameMenu.svelte";
   import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
   import { opponentColor, showSeats, type PlayerColor } from "./lib/seat-colors.svelte";
@@ -29,7 +30,8 @@
   } from "./lib/storage";
   import type { SavedGame, SoundSettings } from "./lib/storage";
 
-  type Screen = "play" | "cards" | "maps" | "history";
+  /** The main menu (and the games it starts), or a screen one of its items opens. */
+  type Screen = "play" | "cards" | "maps" | "history" | "changelog";
 
   void initLanguage();
 
@@ -146,7 +148,7 @@
     if (shared) leaveShared();
   }
 
-  async function start(config: MatchConfig) {
+  async function start(config: MatchConfig, online?: { public: boolean; label: string }) {
     if (prefs.opponent !== "online") {
       // The computer's colour is its own (random unless set); a second player's is theirs. Never the player's.
       const wanted = prefs.opponent === "computer" ? prefs.computerColor : prefs.guestColor;
@@ -156,7 +158,10 @@
     creating = true;
     createFailure = "";
     try {
-      const { code } = await createMatch({ config });
+      const { code } = await createMatch({
+        config,
+        ...(online?.public ? { public: true, ...(online.label ? { label: online.label } : {}) } : {}),
+      });
       openRoom(code, false);
     } catch (error) {
       console.warn(error);
@@ -164,6 +169,28 @@
     } finally {
       creating = false;
     }
+  }
+
+  /** Matchmaking: the server pairs players who chose the same game; the room opens as usual. */
+  async function find(config: MatchConfig) {
+    creating = true;
+    createFailure = "";
+    try {
+      const { code } = await findMatch({ config });
+      openRoom(code, false);
+    } catch (error) {
+      console.warn(error);
+      createFailure = t("menu.findFailed");
+    } finally {
+      creating = false;
+    }
+  }
+
+  /** Leave a game (or any screen) for the main menu. */
+  function toMainMenu() {
+    match = null;
+    leaveRoom();
+    go("play");
   }
 
   function onCards(cards: CardDefinition[]) {
@@ -178,13 +205,6 @@
 
   /** A game is on screen: the page widens and the header slims down so board and cards fit. */
   const inGame = $derived(screen === "play" && (!!room || !!match));
-
-  const tabs: { id: Screen; key: "nav.play" | "nav.cards" | "nav.maps" | "nav.history" }[] = [
-    { id: "play", key: "nav.play" },
-    { id: "cards", key: "nav.cards" },
-    { id: "maps", key: "nav.maps" },
-    { id: "history", key: "nav.history" },
-  ];
 </script>
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} onpopstate={onAddressChange} />
@@ -198,16 +218,16 @@
         {#if shortCommit && commitUrl}{" · "}<a href={commitUrl} target="_blank" rel="noopener">{t("app.buildCommit", { commit: shortCommit })}</a>{/if}
       </p>
     </div>
-    <nav>
-      {#each tabs as tab (tab.id)}
-        <button type="button" class:active={screen === tab.id} aria-current={screen === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
-          {t(tab.key)}
-        </button>
-      {/each}
-    </nav>
-    <div class="settings-slot"><SettingsMenu bind:levels bind:name={prefs.playerName} /></div>
+    {#if inGame}
+      <GameMenu bind:levels bind:name={prefs.playerName} onleave={toMainMenu} />
+    {:else if screen !== "play"}
+      <!-- Every other screen opens from the main menu and leads back to it. -->
+      <button type="button" class="to-menu" onclick={() => go("play")}><span aria-hidden="true">‹</span> {t("menu.toMainMenu")}</button>
+    {/if}
   </header>
 
+  <!-- The page is one screen tall: every screen is laid out to fit a laptop without scrolling. -->
+  <div class="screen">
   {#if screen === "play"}
     {#if shared === "loading"}
       <p>{t("share.opening")}</p>
@@ -233,24 +253,58 @@
         />
       {/key}
     {:else}
-      <MainMenu bind:prefs {maps} {customCards} onstart={start} onjoin={openRoom} busy={creating} failure={createFailure} />
+      <MainMenu
+        bind:prefs
+        bind:levels
+        {maps}
+        {customCards}
+        onstart={start}
+        onfind={find}
+        onjoin={openRoom}
+        onopen={go}
+        busy={creating}
+        failure={createFailure}
+      />
     {/if}
   {:else if screen === "cards"}
     <CardMaker cards={customCards} onsave={onCards} />
   {:else if screen === "maps"}
     <MapMaker {maps} onsave={onMaps} />
+  {:else if screen === "changelog"}
+    <Changelog />
   {:else if watching}
     <Replay game={watching} onback={() => (watching = null)} />
   {:else}
     <History onwatch={(game) => (watching = game)} />
   {/if}
+  </div>
 </main>
 
 <style>
   main {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
     max-width: var(--page-width);
     margin: 0 auto;
-    padding: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+  }
+  /* What is left below the header. A screen that still overflows scrolls here, not the page. */
+  .screen {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+  }
+  /* Phones and upright tablets scroll the page as usual. */
+  @media (max-width: 60rem) {
+    main {
+      height: auto;
+      min-height: 100dvh;
+    }
+    .screen {
+      overflow: visible;
+    }
   }
   main.in-game {
     padding: var(--space-3) var(--space-4);
@@ -265,8 +319,13 @@
     margin-bottom: var(--space-3);
     border-bottom: var(--keyline) solid var(--ink);
   }
+  /* Name and build line share one row, so the header stays slim on a laptop. */
   .title {
     margin-right: auto;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
   }
   header h1 {
     margin: 0;
@@ -277,7 +336,7 @@
     font-size: var(--text-title-small);
   }
   .build {
-    margin: var(--space-1) 0 0;
+    margin: 0;
     font-size: var(--text-label);
     color: var(--muted);
   }
@@ -287,45 +346,16 @@
   .problem {
     color: var(--red);
   }
-  nav {
-    display: flex;
-    flex-wrap: wrap;
+  .to-menu {
+    display: inline-flex;
+    align-items: center;
     gap: var(--space-1);
-  }
-  nav button {
-    border-color: transparent;
-    background: transparent;
-  }
-  nav button.active {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--paper-light);
-    font-weight: 600;
-  }
-  /* On a phone: title and settings on one line, the screens on a single scrolling line under them. */
-  @media (max-width: 40rem) {
-    header {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        "title settings"
-        "nav nav";
-      gap: var(--space-2);
-    }
-    .title {
-      grid-area: title;
-    }
-    .settings-slot {
-      grid-area: settings;
-    }
-    nav {
-      grid-area: nav;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-    }
-    nav button {
-      white-space: nowrap;
-    }
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-print);
+    font-weight: 700;
+    min-height: var(--tap-size);
   }
   /* Mid-game on smaller screens the build line gives its room to the board. */
   @media (max-width: 64rem) {
