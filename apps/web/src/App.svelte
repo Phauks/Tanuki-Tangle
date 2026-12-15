@@ -147,7 +147,6 @@
   <header>
     <div class="title">
       <h1>{appConfig.displayName}</h1>
-      {#if !inGame}<p class="subtitle">{t("app.tagline")}</p>{/if}
       <p class="build" title={t("app.buildDetails", { commit: buildInfo.commit ?? "?", branch: buildInfo.branch ?? "?", time: formatBuildTime(languageCode()) })}>
         {t("app.build", { version: buildInfo.version, time: formatBuildTime(languageCode()) })}
         {#if shortCommit && commitUrl}{" · "}<a href={commitUrl} target="_blank" rel="noopener">{t("app.buildCommit", { commit: shortCommit })}</a>{/if}
@@ -222,10 +221,6 @@
   }
   .in-game header h1 {
     font-size: var(--text-title-small);
-  }
-  .subtitle {
-    margin: var(--space-1) 0 0;
-    color: var(--muted);
   }
   .build {
     margin: var(--space-1) 0 0;

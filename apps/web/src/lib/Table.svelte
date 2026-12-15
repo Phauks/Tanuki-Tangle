@@ -9,10 +9,12 @@
   import { hillsOf, legalActions, takeChoices } from "@game/rules";
   import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
   import { Tabs } from "bits-ui";
+  import { SvelteSet } from "svelte/reactivity";
   import { fly } from "svelte/transition";
   import { untrack, type Snippet } from "svelte";
   import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
+  import CardKey from "./CardKey.svelte";
   import { cardName, t } from "./i18n/index.svelte";
   import { session } from "./session.svelte";
   import { sound } from "./sound";
@@ -64,6 +66,26 @@
   let takeCard = $state<CardId | null>(null);
   let revealMode = $state(false);
   let hint = $state("");
+  let boardArea = $state<HTMLElement | null>(null);
+  let chooser = $state<HTMLElement | null>(null);
+  let lastPointerY = $state<number | null>(null);
+  /** The card chooser sits on the half of the board away from where the player clicked. */
+  const chooserTop = $derived.by(() => {
+    if (!pendingCards || !boardArea || lastPointerY === null) return false;
+    const r = boardArea.getBoundingClientRect();
+    return lastPointerY > r.top + r.height / 2;
+  });
+  $effect(() => {
+    const area = boardArea;
+    if (!area) return;
+    const note = (e: PointerEvent) => (lastPointerY = e.clientY);
+    area.addEventListener("pointerdown", note);
+    return () => area.removeEventListener("pointerdown", note);
+  });
+  // Put keyboard focus on the first card to pick when the chooser opens.
+  $effect(() => {
+    chooser?.querySelector<HTMLElement>(".card")?.focus();
+  });
 
   function clearSelection() {
     selectedCard = null;
@@ -156,7 +178,6 @@
       const cards = new Set(options.map((m) => m.card));
       if (cards.size > 1) {
         pendingCards = options;
-        hint = t("game.bothCards");
         return;
       }
       finishMove(options);
@@ -218,11 +239,18 @@
 
   const spare = $derived(view.spare ? view.cards[view.spare] : undefined);
   /** The waiting card goes to whoever moves now, once they have played. */
-  const spareNote = $derived(
-    choices.length > 1 ? t("game.takeReserveHint") : game.status.kind === "playing" ? t("game.takesNext", { seat: seatName(game.status.toMove) }) : undefined,
-  );
+  const spareNote = $derived(choices.length > 1 ? t("game.takeReserveHint") : undefined);
+  /** Who takes the waiting card next: shown by an arrow in their colour pointing at their hand. */
+  const nextTaker = $derived(game.status.kind === "playing" ? game.status.toMove : null);
 
   let tab = $state("history");
+
+  /** Cards the player has turned around, to see them the way the other side sees them. */
+  const turned = new SvelteSet<CardId>();
+  function toggleTurn(id: CardId) {
+    if (turned.has(id)) turned.delete(id);
+    else turned.add(id);
+  }
 
   /** When a game starts, the cards and the panel slide in from the right beside the board. */
   const slideIn = (node: Element, delay = 0) => fly(node, { x: 120, delay, duration: motionAllowed() ? 420 : 0 });
@@ -246,7 +274,7 @@
 </script>
 
 <section class="table" bind:this={table} style:--table-room="{boardMaxHeight}px">
-  <div class="board-area">
+  <div class="board-area" bind:this={boardArea}>
     <SceneBoard
       board={view.board}
       pieces={view.pieces}
@@ -263,6 +291,21 @@
       hills={hills}
       oncell={onCell}
     />
+    {#if pendingCards}
+      <div class="chooser" class:top={chooserTop} bind:this={chooser} role="group" aria-labelledby="chooser-title" transition:fly={{ y: 16, duration: motionAllowed() ? 180 : 0 }}>
+        <strong id="chooser-title">{t("game.chooseCardTitle")}</strong>
+        <span class="chooser-hint">{t("game.chooseCardHint")}</span>
+        <div class="chooser-cards">
+          {#each [...new Set(pendingCards.map((m) => m.card))] as id (id)}
+            {@const card = view.cards[id]}
+            {#if card && actor}
+              <Card {card} seat={actor} copy choosing flipped={actor === "blue" ? !turned.has(id) : turned.has(id)} onclick={() => onCard(id, actor ?? "red")} />
+            {/if}
+          {/each}
+        </div>
+        <button type="button" class="quiet" onclick={clearSelection}>{t("game.cancel")}</button>
+      </div>
+    {/if}
   </div>
 
   <div class="rail" aria-label={t("game.cardsInPlay")} in:slideIn|global={60}>
@@ -270,25 +313,49 @@
       {#each view.hands.blue as id (id)}
         {@const card = view.cards[id]}
         {#if card}
-          <Card {card} seat="blue" flipped selected={selectedCard === id} highlighted={pendingCards ? pendingCards.some((m) => m.card === id) : cardsForPiece.has(id)} onclick={() => onCard(id, "blue")} />
+          <div class="card-slot">
+            <Card {card} seat="blue" flipped={!turned.has(id)} selected={selectedCard === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "blue")} />
+            <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
+          </button>
+          </div>
         {/if}
       {/each}
       {#each view.modules.knowledge?.reserve.blue ?? [] as id (id)}
         {@const card = view.cards[id]}
-        {#if card}<Card {card} seat="blue" compact flipped dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />{/if}
+        {#if card}
+          <div class="card-slot">
+            <Card {card} seat="blue" compact flipped={!turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
+            <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
+          </button>
+          </div>
+        {/if}
       {/each}
     </div>
 
-    {#if spare}
-      <div class="waiting">
-        <Card
-          card={spare}
-          seat="waiting"
-          flipped={actor === "blue"}
-          selected={choices.length > 1 && (takeCard ?? view.spare) === view.spare}
-          note={spareNote}
-          onclick={() => onCard(view.spare as string, "spare")}
-        />
+    {#if spare && view.spare}
+      {@const spareId = view.spare}
+      <div class="waiting" data-next={nextTaker}>
+        <div class="card-slot">
+          {#if nextTaker}
+            <span class="next-taker {nextTaker}" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d={nextTaker === "red" ? "M12 4v14M5 12l7 7 7-7" : "M12 20V6M5 12l7-7 7 7"} /></svg>
+            </span>
+            <span class="visually-hidden">{t("game.takesNext", { seat: seatName(nextTaker) })}</span>
+          {/if}
+          <Card
+            card={spare}
+            seat="waiting"
+            flipped={(actor === "blue") !== turned.has(spareId)}
+            selected={choices.length > 1 && (takeCard ?? spareId) === spareId}
+            note={spareNote}
+            onclick={() => onCard(spareId, "spare")}
+          />
+          <button type="button" class="turn" aria-pressed={turned.has(spareId)} aria-label={t("game.turnCard", { card: cardName(spare) })} title={t("game.turnCard", { card: cardName(spare) })} onclick={() => toggleTurn(spareId)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
+          </button>
+        </div>
       </div>
     {/if}
 
@@ -296,12 +363,24 @@
       {#each view.hands.red as id (id)}
         {@const card = view.cards[id]}
         {#if card}
-          <Card {card} seat="red" selected={selectedCard === id} highlighted={pendingCards ? pendingCards.some((m) => m.card === id) : cardsForPiece.has(id)} onclick={() => onCard(id, "red")} />
+          <div class="card-slot">
+            <Card {card} seat="red" flipped={turned.has(id)} selected={selectedCard === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "red")} />
+            <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
+          </button>
+          </div>
         {/if}
       {/each}
       {#each view.modules.knowledge?.reserve.red ?? [] as id (id)}
         {@const card = view.cards[id]}
-        {#if card}<Card {card} seat="red" compact dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />{/if}
+        {#if card}
+          <div class="card-slot">
+            <Card {card} seat="red" compact flipped={turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
+            <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
+          </button>
+          </div>
+        {/if}
       {/each}
     </div>
   </div>
@@ -354,7 +433,7 @@
         </ol>
       </Tabs.Content>
       <Tabs.Content value="rules" class="tab-content">
-        <p class="small legend">{t("game.legend")}</p>
+        <CardKey cards={Object.values(view.cards).filter((c) => c !== undefined)} />
       </Tabs.Content>
       <Tabs.Content value="game" class="tab-content">
         {@render aside?.()}
@@ -405,9 +484,45 @@
   }
   .board-area {
     grid-area: board;
+    position: relative;
     display: flex;
     justify-content: center;
     min-width: 0;
+  }
+  .chooser {
+    position: absolute;
+    bottom: var(--space-3);
+    left: 50%;
+    z-index: 3;
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    max-width: calc(100% - 2 * var(--space-3));
+    padding: var(--space-3);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-print);
+    text-align: center;
+    translate: -50% 0;
+  }
+  .chooser.top {
+    top: var(--space-3);
+    bottom: auto;
+  }
+  .chooser strong {
+    font-size: var(--text-status);
+  }
+  .chooser-hint {
+    max-width: 22rem;
+    font-size: var(--text-small);
+    color: var(--muted);
+  }
+  .chooser-cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
   }
   .rail {
     display: contents;
@@ -430,6 +545,90 @@
   .table :global(.card) {
     min-width: 0;
   }
+  .card-slot {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+  .card-slot :global(.card) {
+    flex: 1 1 auto;
+  }
+  /*
+   * Who takes the waiting card next: a tab in that seat's colour on the card's
+   * edge, its arrow pointing at their hand, and the card's border on that side
+   * in the same colour.
+   */
+  .next-taker {
+    position: absolute;
+    z-index: 1;
+    left: var(--space-1);
+    bottom: var(--space-1);
+    width: calc(0.7 * var(--tap-size));
+    height: calc(0.7 * var(--tap-size));
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: var(--keyline) solid var(--ink);
+    pointer-events: none;
+  }
+  .next-taker.red {
+    background: var(--red);
+  }
+  .next-taker.blue {
+    background: var(--blue);
+  }
+  .next-taker svg {
+    width: 70%;
+    height: 70%;
+    fill: none;
+    stroke: var(--paper-light);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .waiting[data-next="red"] :global(.card) {
+    border-bottom: calc(3 * var(--keyline)) solid var(--red);
+  }
+  .waiting[data-next="blue"] :global(.card) {
+    border-top: calc(3 * var(--keyline)) solid var(--blue);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The small round button on a card's name band that turns the card around. */
+  .turn {
+    position: absolute;
+    bottom: var(--space-1);
+    right: var(--space-1);
+    width: calc(0.7 * var(--tap-size));
+    height: calc(0.7 * var(--tap-size));
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: var(--keyline) solid var(--ink);
+    background: var(--surface);
+  }
+  .turn svg {
+    width: 70%;
+    height: 70%;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .turn[aria-pressed="true"] {
+    background: var(--tab-active-bg);
+  }
+  .turn[aria-pressed="true"] svg {
+    stroke: var(--tab-active-fg);
+  }
   .panel {
     grid-area: panel;
     display: flex;
@@ -450,21 +649,63 @@
     .board-area {
       justify-content: flex-start;
     }
+    /*
+     * The rail is exactly as tall as the board's room, and the cards share that
+     * height: their move grids shrink so every card stays in view, whatever the
+     * window height or the system's text size.
+     */
     .rail {
       grid-area: rail;
       display: flex;
       flex-direction: column;
-      gap: var(--space-4);
-      max-height: var(--board-max-h);
-      overflow-y: auto;
+      gap: var(--space-3);
+      height: var(--board-max-h);
+      min-height: 0;
       padding: 0 var(--space-2) var(--space-2) 0;
+      box-sizing: border-box;
     }
     .hand {
       display: flex;
       flex-direction: column;
+      gap: var(--space-2);
+      flex: 2 1 0;
+      min-height: 0;
+    }
+    .waiting {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 0;
+      min-height: 0;
+    }
+    .rail .card-slot {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
     }
     .rail :global(.card) {
       width: 100%;
+      min-height: 0;
+      flex: 1 1 0;
+    }
+    .rail :global(.card .grids) {
+      flex: 1 1 0;
+      align-self: stretch;
+      justify-content: center;
+      min-height: 0;
+    }
+    .rail :global(.card .grid) {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+    }
+    .rail :global(.card svg) {
+      flex: 1 1 0;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .rail :global(.card .description) {
+      display: none;
     }
 
     .panel {
@@ -572,8 +813,5 @@
     margin: 0 0 var(--space-2);
     font-size: var(--text-small);
     color: var(--muted);
-  }
-  .legend {
-    line-height: 1.45;
   }
 </style>
