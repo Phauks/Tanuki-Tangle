@@ -3,7 +3,7 @@ import { gsap } from "gsap";
 import type { BoardDefinition, CellId, Terrain } from "@game/rules";
 import { type BoardLayout, hexCorners } from "./layout";
 import { print } from "./print";
-import { buildPaintedBoard, paintedBoardFits } from "./board-art";
+import { buildGarden, gardenFits } from "./garden";
 
 const ink = (scale = 1) => ({
   width: print.style.line * scale,
@@ -23,6 +23,8 @@ const ink = (scale = 1) => ({
  */
 export class BoardView {
   readonly node = new Container();
+  /** True when this board is drawn as the code-drawn garden (which brings its own pond in place of a horizon). */
+  readonly garden: boolean;
   private readonly tiles = new Container();
   private readonly details = new Container();
   private readonly markers = new Container();
@@ -31,7 +33,6 @@ export class BoardView {
   private readonly loops: gsap.core.Tween[] = [];
   private pulse: gsap.core.Tween | null = null;
   private readonly base = new Container();
-  private destroyed = false;
 
   constructor(
     private readonly board: BoardDefinition,
@@ -46,27 +47,20 @@ export class BoardView {
     this.markers.addChild(this.highlights);
     if (motion)
       this.pulse = gsap.to(this.highlights, {
-        alpha: 0.6,
-        duration: 0.8,
+        alpha: 0.7,
+        duration: 0.9,
         yoyo: true,
         repeat: -1,
         ease: "sine.inOut",
       });
-    if (painted && paintedBoardFits(board)) void this.paint(motion);
-  }
-
-  /** Swaps the printed table and tiles for the painted garden board once its art has loaded. */
-  private async paint(motion: boolean): Promise<void> {
-    const painted = await buildPaintedBoard(this.board, this.layout, motion, this.loops);
-    if (!painted) return;
-    if (this.destroyed) {
-      painted.destroy({ children: true });
-      return;
+    this.garden = painted && gardenFits(board);
+    if (this.garden) {
+      // The garden board replaces the printed table and tiles (see garden.ts).
+      this.base.visible = false;
+      this.tiles.visible = false;
+      this.details.visible = false;
+      this.node.addChildAt(buildGarden(board, layout, motion, this.loops), 0);
     }
-    this.base.visible = false;
-    this.tiles.visible = false;
-    this.details.visible = false;
-    this.node.addChildAt(painted, 0);
   }
 
   private cellShape(g: Graphics, x: number, y: number, inset: number): Graphics {
@@ -242,21 +236,70 @@ export class BoardView {
     }
     const g = this.highlights;
     g.clear();
-    // Rings and dots in flat color.
-    const ring = (id: CellId, color: number, dot: boolean) => {
+    const key = print.colors.key;
+    // The picked piece: a wash of color with ink corner marks, like a printer's registration marks.
+    const pick = (id: CellId, color: number) => {
       const p = pos(id);
       if (!p) return;
-      g.circle(p.x, p.y, size * 0.33).stroke({ width: size * 0.06, color, alpha: 0.85 });
-      if (dot) g.circle(p.x, p.y, size * 0.11).fill({ color, alpha: 0.85 });
+      this.cellShape(g, p.x, p.y, 4).fill({ color, alpha: 0.28 });
+      if (this.board.topology !== "square") {
+        this.cellShape(g, p.x, p.y, 5).stroke({ width: size * 0.1, color: key });
+        this.cellShape(g, p.x, p.y, 5).stroke({ width: size * 0.055, color });
+        return;
+      }
+      const half = size / 2 - 3;
+      const arm = size * 0.24;
+      for (const [sx, sy] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ] as const) {
+        const cx = p.x + sx * half,
+          cy = p.y + sy * half;
+        const path = () =>
+          g
+            .moveTo(cx, cy - sy * arm)
+            .lineTo(cx, cy)
+            .lineTo(cx - sx * arm, cy);
+        path().stroke({ width: size * 0.11, color: key, cap: "round", join: "round" });
+        path().stroke({ width: size * 0.06, color, cap: "round", join: "round" });
+      }
     };
-    if (h.selected) ring(h.selected, print.colors.highlight.selected, false);
+    // A square the piece may move to: an inked stepping stone ringed by carved dashes.
+    const step = (id: CellId, color: number) => {
+      const p = pos(id);
+      if (!p) return;
+      const r = size * 0.3;
+      const dashes = 12;
+      for (let i = 0; i < dashes; i++) {
+        const a0 = (i / dashes) * Math.PI * 2;
+        const a1 = a0 + (Math.PI * 2) / dashes / 2;
+        g.moveTo(p.x + Math.cos(a0) * r, p.y + Math.sin(a0) * r).arc(p.x, p.y, r, a0, a1);
+      }
+      g.stroke({ width: size * 0.09, color: key, cap: "round" });
+      for (let i = 0; i < dashes; i++) {
+        const a0 = (i / dashes) * Math.PI * 2;
+        const a1 = a0 + (Math.PI * 2) / dashes / 2;
+        g.moveTo(p.x + Math.cos(a0) * r, p.y + Math.sin(a0) * r).arc(p.x, p.y, r, a0, a1);
+      }
+      g.stroke({ width: size * 0.05, color, cap: "round" });
+      g.ellipse(p.x, p.y + size * 0.02, size * 0.13, size * 0.11).fill({ color: key });
+      g.ellipse(p.x, p.y, size * 0.12, size * 0.1)
+        .fill({ color })
+        .stroke({ width: size * 0.025, color: key });
+      g.ellipse(p.x - size * 0.035, p.y - size * 0.03, size * 0.04, size * 0.022).fill({
+        color: 0xffffff,
+        alpha: 0.45,
+      });
+    };
+    if (h.selected) pick(h.selected, print.colors.highlight.selected);
     for (const id of h.targets)
-      ring(id, h.revealTargets.has(id) ? print.colors.highlight.reveal : print.colors.highlight.target, true);
-    for (const id of h.spiritTargets) ring(id, print.colors.highlight.spirit, true);
+      step(id, h.revealTargets.has(id) ? print.colors.highlight.reveal : print.colors.highlight.target);
+    for (const id of h.spiritTargets) step(id, print.colors.highlight.spirit);
   }
 
   destroy(): void {
-    this.destroyed = true;
     this.pulse?.kill();
     for (const loop of this.loops) loop.kill();
     this.node.destroy({ children: true });

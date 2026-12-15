@@ -50,34 +50,47 @@ x0, y0 = (cxa + cxb) / 2 - (N // 2) * pitch, ytop
 
 lum = board.mean(axis=2)
 half = int(pitch * 0.62)
+
+
+def outline_mask(region):
+    """The tile's shape: its dark key-block outline, closed and filled. Tries harder closings until the outline holds."""
+    for close in (2, 3, 4, 6, 8):
+        dark = ndimage.binary_closing(region < 95, iterations=close)
+        filled = ndimage.binary_fill_holes(dark)
+        lab, _ = ndimage.label(filled)
+        k = lab[half, half]
+        if k and (lab == k).mean() > 0.4:
+            m = lab == k
+            # Smooth the edge: open away specks of gravel, then round off the outline.
+            m = ndimage.binary_opening(m, iterations=2)
+            return m
+    return None
+
+
 cuts, good = {}, []
 for r in range(N):
     for c in range(N):
         X, Y = int(round(x0 + c * pitch)), int(round(y0 + r * pitch))
         sl = (slice(Y - half, Y + half), slice(X - half, X + half))
-        dark = ndimage.binary_closing(lum[sl] < 95, iterations=2)
-        filled = ndimage.binary_fill_holes(dark)
-        lab, _ = ndimage.label(filled)
-        k = lab[half, half]
-        m = lab == k if k else np.zeros_like(filled)
-        cuts[(r, c)] = (sl, m, X, Y)
-        if m.mean() > 0.4:
+        m = outline_mask(lum[sl])
+        cuts[(r, c)] = (sl, m)
+        if m is not None:
             good.append(m)
-# A tile whose outline didn't close takes the typical tile shape instead.
-typical = ndimage.binary_erosion(np.mean(good, axis=0) > 0.5, iterations=4)
+# A tile whose outline never closed takes the typical tile shape instead.
+typical = ndimage.binary_erosion(np.mean(good, axis=0) > 0.5, iterations=3)
 
 tiles = {}
-for (r, c), (sl, m, X, Y) in cuts.items():
-    if m.mean() <= 0.4:
+for (r, c), (sl, m) in cuts.items():
+    if m is None:
         m = typical
-    else:
-        m = ndimage.binary_dilation(m, iterations=1)
-    ys, xs = np.nonzero(m)
+    # Soft, anti-aliased edge: blur the hard mask a little.
+    alpha = ndimage.gaussian_filter(m.astype(float), 0.8)
+    alpha = np.clip((alpha - 0.2) / 0.6, 0, 1)
+    ys, xs = np.nonzero(alpha > 0.02)
     ya, yb, xa, xb = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-    rgba = np.dstack([board[sl][ya:yb, xa:xb], (m[ya:yb, xa:xb] * 255).astype(np.uint8)])
+    rgba = np.dstack([board[sl][ya:yb, xa:xb], (alpha[ya:yb, xa:xb] * 255).astype(np.uint8)])
     name = f"tile-{r}-{c}.webp"
-    Image.fromarray(rgba).save(os.path.join(a.out, name), quality=90)
-    # Offset of the tile's top-left corner from its cell center, in image pixels.
+    Image.fromarray(rgba).save(os.path.join(a.out, name), quality=92)
     tiles[f"{r}-{c}"] = {"file": name, "dx": int(xa - half), "dy": int(ya - half), "w": int(xb - xa), "h": int(yb - ya)}
 
 json.dump({
