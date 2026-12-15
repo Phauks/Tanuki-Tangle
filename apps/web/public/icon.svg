@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Placeholder icon until the storybook art exists: warm paper, an ink board, a red seal. -->
+  <rect width="512" height="512" rx="96" fill="#efe5d0"/>
+  <g fill="none" stroke="#2b2622" stroke-width="14" stroke-linecap="round">
+    <rect x="116" y="116" width="280" height="280" rx="20"/>
+    <path d="M172 116v280M228 116v280M284 116v280M340 116v280M116 172h280M116 228h280M116 284h280M116 340h280" stroke-width="6" opacity="0.55"/>
+  </g>
+  <circle cx="256" cy="256" r="64" fill="#b5402f"/>
+  <circle cx="256" cy="256" r="64" fill="none" stroke="#fbf7ee" stroke-width="6" opacity="0.5"/>
+</svg>
