@@ -51,6 +51,10 @@ export default {
     log: "Game log",
     cardsLeft: "Cards left in the deck: {count}",
     hillCount: "Hill: {red} {redCount} of {needed}, {blue} {blueCount} of {needed}",
+    lookingBack: "Looking back",
+    lookingBackHint:
+      "This is the board after the highlighted line. Click any line in the history to look at another moment.",
+    backToGame: "Back to the game",
     chooseCardTitle: "Which card?",
     chooseCardHint: "Both cards can make this move. Pick the one to play; the other stays in your hand.",
   },

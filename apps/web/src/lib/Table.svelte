@@ -55,7 +55,49 @@
     aside?: Snippet;
   }
 
-  let { game, view, viewer, actor, canAct, resignAs, statusLine, notice = "", log, onact, controls, aside }: Props = $props();
+  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside }: Props = $props();
+
+  /*
+   * Looking back: every state the table has shown is kept with how many log
+   * lines it had, so clicking a log line shows the board as it was then.
+   * Nothing can be played while looking back.
+   */
+  interface Snapshot {
+    game: GameState;
+    view: GameState;
+    logEnd: number;
+  }
+  let snapshots = $state.raw<Snapshot[]>([]);
+  let reviewing = $state<number | null>(null);
+  $effect.pre(() => {
+    const g = liveGame;
+    const v = liveView;
+    const end = log.length;
+    untrack(() => {
+      const last = snapshots[snapshots.length - 1];
+      if (last && last.game === g) snapshots = [...snapshots.slice(0, -1), { game: g, view: v, logEnd: end }];
+      else snapshots = [...snapshots, { game: g, view: v, logEnd: end }];
+    });
+  });
+  const shown = $derived(reviewing === null ? null : (snapshots[reviewing] ?? null));
+  const game = $derived(shown ? shown.game : liveGame);
+  const view = $derived(shown ? shown.view : liveView);
+  const canAct = $derived(liveCanAct && !shown);
+  /** The snapshot a log line belongs to: the first state that had that line. */
+  function snapshotOfLine(line: number): number {
+    const i = snapshots.findIndex((s) => s.logEnd > line);
+    return i < 0 ? snapshots.length - 1 : i;
+  }
+  function lookBack(line: number) {
+    const i = snapshotOfLine(line);
+    clearSelection();
+    reviewing = i >= snapshots.length - 1 ? null : i;
+  }
+  function backToGame() {
+    reviewing = null;
+  }
+  /** The log lines of the state being looked at, to mark them in the log. */
+  const shownLogEnd = $derived(shown ? shown.logEnd : log.length);
 
   type MoveAction = Extract<Action, { type: "move" }>;
 
@@ -386,10 +428,18 @@
   </div>
 
   <div class="panel" in:slideIn|global={160}>
-    <div class="status" aria-live="polite">
-      <strong>{statusLine}</strong>
-      {#if hint || notice}<span class="message">{hint || notice}</span>{/if}
-    </div>
+    {#if shown}
+      <div class="status reviewing" aria-live="polite">
+        <strong>{t("game.lookingBack")}</strong>
+        <span class="message">{t("game.lookingBackHint")}</span>
+        <button type="button" onclick={backToGame}>{t("game.backToGame")}</button>
+      </div>
+    {:else}
+      <div class="status" aria-live="polite">
+        <strong>{statusLine}</strong>
+        {#if hint || notice}<span class="message">{hint || notice}</span>{/if}
+      </div>
+    {/if}
 
     {#if view.modules.draft?.pool.length && game.status.kind === "setup"}
       <div class="draft">
@@ -429,7 +479,11 @@
       </Tabs.List>
       <Tabs.Content value="history" class="tab-content">
         <ol class="log" aria-label={t("game.log")} bind:this={logList}>
-          {#each log as line, i (i)}<li>{line}</li>{/each}
+          {#each log as line, i (i)}
+            <li class:later={i >= shownLogEnd} class:current={i === shownLogEnd - 1}>
+              <button type="button" class="log-line" aria-current={i === shownLogEnd - 1 ? "step" : undefined} onclick={() => lookBack(i)}>{line}</button>
+            </li>
+          {/each}
         </ol>
       </Tabs.Content>
       <Tabs.Content value="rules" class="tab-content">
@@ -454,7 +508,7 @@
   </div>
 </section>
 
-<svelte:window onresize={measure} />
+<svelte:window onresize={measure} onkeydown={(e) => e.key === "Escape" && shown && backToGame()} />
 
 <style>
   /*
@@ -805,9 +859,32 @@
     max-height: 100%;
     overflow: auto;
   }
-  .log li:last-child {
+  .log li.current {
     background: var(--highlight);
     border-radius: var(--radius);
+  }
+  .log li.later {
+    opacity: 0.5;
+  }
+  .log-line {
+    all: unset;
+    display: block;
+    width: 100%;
+    cursor: pointer;
+    border-radius: var(--radius);
+  }
+  .log-line:hover {
+    text-decoration: underline;
+  }
+  .log-line:focus-visible {
+    outline: var(--keyline) solid var(--accent);
+  }
+  .status.reviewing {
+    border-color: var(--accent);
+  }
+  .status.reviewing button {
+    align-self: flex-start;
+    margin-top: var(--space-2);
   }
   .small {
     margin: 0 0 var(--space-2);
