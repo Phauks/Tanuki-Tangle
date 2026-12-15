@@ -20,8 +20,18 @@ export type PieceId = string;
 /** How card offsets are read on a board. */
 export type Topology = "square" | "hex";
 
+/**
+ * What a cell is made of. For now terrain only changes how a cell is drawn;
+ * rule modules can give it effects later (water that blocks landing, say).
+ */
+export type Terrain = "grass" | "stone" | "wood" | "water" | "sand";
+
+export const TERRAINS: readonly Terrain[] = ["grass", "stone", "wood", "water", "sand"];
+
 export interface BoardCell {
   id: CellId;
+  /** Missing means plain ground. */
+  terrain?: Terrain;
   /** Square boards: column and row, with row 0 at Red's side. Hex boards: axial q and r. */
   x: number;
   y: number;
@@ -78,7 +88,14 @@ export interface CardDefinition {
   requires?: ModuleId[];
 }
 
-export type CardSetId = "base" | "senseis-path" | "promo" | "hexitama" | "forgotten-moves" | "onikage";
+export type CardSetId =
+  | "base"
+  | "senseis-path"
+  | "promo"
+  | "hexitama"
+  | "forgotten-moves"
+  | "onikage"
+  | "custom";
 
 export type ModuleId = "knowledge" | "onikage" | "draft" | "wind-spirit";
 
@@ -99,6 +116,13 @@ export interface MatchConfig {
   cardSets: CardSetId[];
   /** Exact cards to deal, in order: Red, Red, Blue, Blue, spare. Rest form the deck. */
   cards?: CardId[];
+  /** Cards switched off: left out of the deck even though their set is on. */
+  excludedCards?: CardId[];
+  /**
+   * Cards made by players. Their ids must start with "custom/" and their set is
+   * "custom"; put "custom" in cardSets to shuffle them in, or list them in cards.
+   */
+  customCards?: CardDefinition[];
   modules: ModuleId[];
   /** Skip the coin flip and give the first turn to this seat. */
   firstPlayer?: Seat;

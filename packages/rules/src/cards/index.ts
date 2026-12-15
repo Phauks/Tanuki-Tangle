@@ -5,17 +5,48 @@ import { HEXITAMA_CARDS } from "./hexitama";
 import { ONIKAGE_CARDS } from "./onikage";
 import { PROMO_CARDS, SENSEIS_PATH_CARDS } from "./senseis-path";
 
-export const CARD_SETS: Record<CardSetId, { name: string; cards: CardDefinition[] }> = {
-  base: { name: "Base game", cards: BASE_CARDS },
-  "senseis-path": { name: "Sensei's Path", cards: SENSEIS_PATH_CARDS },
-  promo: { name: "Promo cards", cards: PROMO_CARDS },
-  hexitama: { name: "Hexitama", cards: HEXITAMA_CARDS },
-  "forgotten-moves": { name: "Forgotten Moves", cards: FORGOTTEN_MOVES_CARDS },
-  onikage: { name: "OniKage", cards: ONIKAGE_CARDS },
+export interface CardSetInfo {
+  name: string;
+  /** Where the set comes from, in a sentence. */
+  description: string;
+  cards: CardDefinition[];
+}
+
+export const CARD_SETS: Record<Exclude<CardSetId, "custom">, CardSetInfo> = {
+  base: { name: "Base game", description: "The 16 cards in the Onitama box.", cards: BASE_CARDS },
+  "senseis-path": {
+    name: "Sensei's Path",
+    description: "The official expansion of 16 new move cards.",
+    cards: SENSEIS_PATH_CARDS,
+  },
+  promo: {
+    name: "Promo cards",
+    description: "Goat and Sheep, two official promotional cards.",
+    cards: PROMO_CARDS,
+  },
+  "forgotten-moves": {
+    name: "Forgotten Moves",
+    description:
+      "A fan expansion: squares limited to empty targets or captures, dual cards and Wind Spirit cards.",
+    cards: FORGOTTEN_MOVES_CARDS,
+  },
+  onikage: {
+    name: "OniKage",
+    description: "A fan variant's 48 cards, each with a shuriken square for the hidden Ninja.",
+    cards: ONIKAGE_CARDS,
+  },
+  hexitama: {
+    name: "Hexitama",
+    description: "A fan variant's 25 cards for the hex board.",
+    cards: HEXITAMA_CARDS,
+  },
 };
 
 export const ALL_CARDS: Record<CardId, CardDefinition> = Object.fromEntries(
   Object.values(CARD_SETS).flatMap((s) => s.cards.map((c) => [c.id, c] as const)),
 );
+
+export { CARD_KINDS, cardKinds } from "./categories";
+export type { CardKind } from "./categories";
 
 export { BASE_CARDS, FORGOTTEN_MOVES_CARDS, HEXITAMA_CARDS, ONIKAGE_CARDS, PROMO_CARDS, SENSEIS_PATH_CARDS };

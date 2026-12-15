@@ -1,0 +1,125 @@
+import { CARD_SETS } from "@game/rules";
+import type { BoardDefinition, CardDefinition, CardId, GameRecord, ModuleId, Seat } from "@game/rules";
+
+/**
+ * Settings and finished games kept in this browser's local storage.
+ * Keys are generic on purpose: the app's name may change.
+ */
+const PREFERENCES_KEY = "game:preferences:v1";
+const HISTORY_KEY = "game:history:v1";
+const CUSTOM_CARDS_KEY = "game:custom-cards:v1";
+const CUSTOM_MAPS_KEY = "game:custom-maps:v1";
+const SOUND_KEY = "game:sound:v1";
+const HISTORY_LIMIT = 100;
+
+/** A preset board id, or "map:" followed by a custom map's id. */
+export type BoardChoice = string;
+export type CardMode = "random" | "chosen";
+
+export interface Preferences {
+  board: BoardChoice;
+  modules: ModuleId[];
+  opponent: "local" | "computer";
+  computerSeat: Seat;
+  /** "random": deal from every card that is switched on. "chosen": deal exactly the chosen cards. */
+  cardMode: CardMode;
+  /** Cards switched off in random mode. */
+  disabledCards: CardId[];
+  /** Cards picked in chosen mode. */
+  chosenCards: CardId[];
+}
+
+export function defaultPreferences(): Preferences {
+  return {
+    board: "classic",
+    modules: [],
+    opponent: "computer",
+    computerSeat: "blue",
+    cardMode: "random",
+    // Only the base game (and the Hexitama cards for the hex board) start switched on.
+    disabledCards: Object.values(CARD_SETS)
+      .flatMap((s) => s.cards)
+      .filter((c) => c.set !== "base" && c.set !== "hexitama")
+      .map((c) => c.id),
+    chosenCards: [],
+  };
+}
+
+function read<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage full or blocked: the game still works, it just forgets.
+  }
+}
+
+export function loadPreferences(): Preferences {
+  return { ...defaultPreferences(), ...(read<Partial<Preferences>>(PREFERENCES_KEY) ?? {}) };
+}
+
+export function savePreferences(preferences: Preferences): void {
+  write(PREFERENCES_KEY, preferences);
+}
+
+export interface SavedGame {
+  id: string;
+  record: GameRecord;
+  opponent: "local" | "computer";
+  computerSeat: Seat;
+}
+
+export function loadHistory(): SavedGame[] {
+  const games = read<SavedGame[]>(HISTORY_KEY) ?? [];
+  return games.sort((a, b) => b.record.updatedAt.localeCompare(a.record.updatedAt));
+}
+
+export function saveGame(game: SavedGame): void {
+  const games = loadHistory().filter((g) => g.id !== game.id);
+  write(HISTORY_KEY, [game, ...games].slice(0, HISTORY_LIMIT));
+}
+
+export function deleteGame(id: string): void {
+  write(
+    HISTORY_KEY,
+    loadHistory().filter((g) => g.id !== id),
+  );
+}
+
+export function loadCustomCards(): CardDefinition[] {
+  return read<CardDefinition[]>(CUSTOM_CARDS_KEY) ?? [];
+}
+
+export function saveCustomCards(cards: CardDefinition[]): void {
+  write(CUSTOM_CARDS_KEY, cards);
+}
+
+export function loadCustomMaps(): BoardDefinition[] {
+  return read<BoardDefinition[]>(CUSTOM_MAPS_KEY) ?? [];
+}
+
+export function saveCustomMaps(maps: BoardDefinition[]): void {
+  write(CUSTOM_MAPS_KEY, maps);
+}
+
+export interface SoundSettings {
+  muted: boolean;
+  music: number;
+  effects: number;
+}
+
+export function loadSoundSettings(): SoundSettings {
+  return { muted: false, music: 0.5, effects: 0.8, ...(read<Partial<SoundSettings>>(SOUND_KEY) ?? {}) };
+}
+
+export function saveSoundSettings(settings: SoundSettings): void {
+  write(SOUND_KEY, settings);
+}

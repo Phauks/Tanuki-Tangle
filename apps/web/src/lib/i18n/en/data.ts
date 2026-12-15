@@ -1,0 +1,66 @@
+/** Names for game data: rule modules, card kinds, card sets and terrain. */
+export default {
+  rules: {
+    "wind-spirit": {
+      name: "Wind Spirit",
+      description:
+        "A neutral spirit both players can move. It blocks squares and swaps places with Students.",
+    },
+    knowledge: {
+      name: "Knowledge",
+      description:
+        "Lose a Student, draw a reserve card. Later you may take a reserve card instead of the waiting card.",
+    },
+    onikage: {
+      name: "OniKage",
+      description:
+        "Each player hides a Ninja among their Students. It alone may use a card's shuriken square, once.",
+    },
+    draft: {
+      name: "Draft",
+      description: "Five cards are laid out and the players take turns picking their hands.",
+    },
+  },
+  kinds: {
+    plain: {
+      name: "Plain moves",
+      description: "Every square works for any piece, onto an empty square or a capture.",
+    },
+    conditional: {
+      name: "Empty or capture only",
+      description: "Some squares work only onto an empty square, or only to capture.",
+    },
+    dual: {
+      name: "Master and Students differ",
+      description: "The Master and the Students move differently.",
+    },
+    "wind-spirit": {
+      name: "Wind Spirit",
+      description: "Move your piece, then the Wind Spirit. Needs the Wind Spirit rule.",
+    },
+    shuriken: {
+      name: "Shuriken square",
+      description: "One extra square only the hidden Ninja may use, once. Used by the OniKage rule.",
+    },
+  },
+  cardSets: {
+    base: { name: "Base game", description: "The 16 cards in the Onitama box." },
+    "senseis-path": { name: "Sensei's Path", description: "The official expansion of 16 new move cards." },
+    promo: { name: "Promo cards", description: "Goat and Sheep, two official promotional cards." },
+    "forgotten-moves": {
+      name: "Forgotten Moves",
+      description:
+        "A fan expansion: squares limited to empty targets or captures, dual cards and Wind Spirit cards.",
+    },
+    onikage: {
+      name: "OniKage",
+      description: "A fan variant's 48 cards, each with a shuriken square for the hidden Ninja.",
+    },
+    hexitama: { name: "Hexitama", description: "A fan variant's 25 cards for the hex board." },
+    custom: { name: "Your cards", description: "Cards you made in the card maker." },
+  },
+  terrain: { plain: "Plain", grass: "Grass", stone: "Stone", wood: "Wood", water: "Water", sand: "Sand" },
+  boards: { classic: "Classic 5 by 5", hexitama: "Hexitama hex board" },
+  /** Card names, by card id. Empty in English: the printed names are used. */
+  cards: {} as Record<string, string>,
+};

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cardName, t } from "./i18n/index.svelte";
   import type { CardDefinition, CardMove } from "@game/rules";
 
   interface Props {
@@ -9,10 +10,12 @@
     highlighted?: boolean;
     dimmed?: boolean;
     note?: string;
+    /** Smaller drawing for long lists. */
+    compact?: boolean;
     onclick?: () => void;
   }
 
-  let { card, flipped = false, selected = false, highlighted = false, dimmed = false, note, onclick }: Props = $props();
+  let { card, flipped = false, selected = false, highlighted = false, dimmed = false, note, compact = false, onclick }: Props = $props();
 
   const SQRT3 = Math.sqrt(3);
 
@@ -36,11 +39,16 @@
     return { marks, reach };
   }
 
+  function hexReach(moves: CardMove[]): number {
+    return Math.max(2, ...moves.map((m) => Math.max(Math.abs(m.offset[0]), Math.abs(m.offset[1]), Math.abs(m.offset[0] + m.offset[1]))));
+  }
+
   function hexMarks(moves: CardMove[]) {
     const marks: Mark[] = [];
-    for (let q = -2; q <= 2; q++) {
-      for (let r = -2; r <= 2; r++) {
-        if (Math.abs(q + r) > 2) continue;
+    const n = hexReach(moves);
+    for (let q = -n; q <= n; q++) {
+      for (let r = -n; r <= n; r++) {
+        if (Math.abs(q + r) > n) continue;
         const move = moves.find((m) => m.offset[0] === q && m.offset[1] === r);
         marks.push({ x: 1.5 * q, y: SQRT3 * (r + q / 2), move, kind: q === 0 && r === 0 ? "piece" : move ? "move" : "empty" });
       }
@@ -69,16 +77,16 @@
     const masterOnly = card.moves.filter((m) => m.piece === "master");
     const studentOnly = card.moves.filter((m) => m.piece === "student");
     if (masterOnly.length && studentOnly.length) {
-      out.push({ label: "Students", spirit: false, moves: card.moves.filter((m) => m.piece !== "master") });
-      out.push({ label: "Master", spirit: false, moves: card.moves.filter((m) => m.piece !== "student") });
+      out.push({ label: t("card.students"), spirit: false, moves: card.moves.filter((m) => m.piece !== "master") });
+      out.push({ label: t("card.master"), spirit: false, moves: card.moves.filter((m) => m.piece !== "student") });
     } else out.push({ spirit: false, moves: card.moves });
-    if (card.spiritMoves) out.push({ label: "Then the Spirit", spirit: true, moves: card.spiritMoves });
+    if (card.spiritMoves) out.push({ label: t("card.thenSpirit"), spirit: true, moves: card.spiritMoves });
     return out;
   });
 </script>
 
-<button class="card" class:selected class:highlighted class:dimmed class:flipped type="button" {onclick} aria-pressed={selected}>
-  <span class="name">{card.name}</span>
+<button class="card" class:compact class:selected class:highlighted class:dimmed class:flipped type="button" {onclick} aria-pressed={selected}>
+  <span class="name">{cardName(card)}</span>
   <span class="grids">
     {#each grids as grid, gi (gi)}
       <span class="grid">
@@ -98,9 +106,15 @@
             {/each}
           </svg>
         {:else}
-          <svg viewBox="-4 -4.6 8 9.2" aria-hidden="true">
+          {@const n = hexReach(grid.moves)}
+          <svg viewBox="{-1.5 * n - 1} {-1.732 * n - 1} {3 * n + 2} {3.464 * n + 2}" aria-hidden="true">
             {#each hexMarks(grid.moves) as m, i (i)}
               <polygon points={hexPoints(m.x, m.y, 0.92)} fill={fill(m, grid.spirit)} stroke="var(--paper)" stroke-width="0.1" />
+              {#if m.move?.when === "move-only"}
+                <circle cx={m.x} cy={m.y} r="0.3" fill="var(--paper-light)" />
+              {:else if m.move?.when === "capture-only"}
+                <path d="M{m.x - 0.3} {m.y - 0.3} L{m.x + 0.3} {m.y + 0.3} M{m.x + 0.3} {m.y - 0.3} L{m.x - 0.3} {m.y + 0.3}" stroke="var(--paper-light)" stroke-width="0.16" />
+              {/if}
             {/each}
           </svg>
         {/if}
@@ -157,6 +171,15 @@
   svg {
     width: 4.2rem;
     height: 4.2rem;
+  }
+  .card.compact {
+    min-width: 5.5rem;
+    padding: 0.35rem 0.4rem;
+    font-size: 0.85rem;
+  }
+  .card.compact svg {
+    width: 3.1rem;
+    height: 3.1rem;
   }
   .grid-label,
   .note {

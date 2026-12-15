@@ -1,8 +1,11 @@
 <script lang="ts">
-  import type { BoardCell, CellId, GameState, Piece } from "@game/rules";
+  import type { BoardCell, BoardDefinition, CellId, Piece } from "@game/rules";
+  import { t } from "./i18n/index.svelte";
+  import { seatName } from "./words";
 
   interface Props {
-    state: GameState;
+    board: BoardDefinition;
+    pieces: Piece[];
     selected: CellId | null;
     /** Cells the selected piece can move to. */
     targets: Set<CellId>;
@@ -18,14 +21,13 @@
     oncell: (cell: CellId) => void;
   }
 
-  let { state, selected, targets, revealTargets, spiritTargets, clickable, ninja, lastMove, oncell }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, ninja, lastMove, oncell }: Props = $props();
 
   const SQRT3 = Math.sqrt(3);
   const SQUARE = 80;
   const HEX = 46;
 
   const layout = $derived.by(() => {
-    const board = state.board;
     if (board.topology === "square") {
       const maxY = Math.max(...board.cells.map((c) => c.y));
       const pos = (c: BoardCell) => ({ x: c.x * SQUARE + SQUARE / 2, y: (maxY - c.y) * SQUARE + SQUARE / 2 });
@@ -39,7 +41,7 @@
     return { pos, minX: Math.min(...xs) - HEX, minY: Math.min(...ys) - HEX, maxX: Math.max(...xs) + HEX, maxY: Math.max(...ys) + HEX };
   });
 
-  const cellById = $derived(new Map(state.board.cells.map((c) => [c.id, c])));
+  const cellById = $derived(new Map(board.cells.map((c) => [c.id, c])));
 
   function hexPoints(cx: number, cy: number): string {
     return Array.from({ length: 6 }, (_, i) => {
@@ -48,20 +50,21 @@
     }).join(" ");
   }
 
-  function templeOf(cell: CellId): string | null {
-    if (state.board.temples.red === cell) return "red";
-    if (state.board.temples.blue === cell) return "blue";
+  function templeOf(cell: CellId): "red" | "blue" | null {
+    if (board.temples.red === cell) return "red";
+    if (board.temples.blue === cell) return "blue";
     return null;
   }
 
   function pieceLabel(p: Piece): string {
-    if (p.role === "spirit") return "Wind Spirit";
-    return `${p.owner === "red" ? "Red" : "Blue"} ${p.role}${p.id === ninja ? " (your hidden Ninja)" : ""}`;
+    if (p.role === "spirit" || !p.owner) return t("pieces.spiritTitle");
+    const name = t(p.role === "master" ? "pieces.master" : "pieces.student", { seat: seatName(p.owner) });
+    return p.id === ninja ? t("pieces.hiddenNinja", { piece: name }) : name;
   }
 </script>
 
-<svg class="board" viewBox="{layout.minX - 6} {layout.minY - 6} {layout.maxX - layout.minX + 12} {layout.maxY - layout.minY + 12}" role="grid" aria-label="Game board">
-  {#each state.board.cells as cell (cell.id)}
+<svg class="board" viewBox="{layout.minX - 6} {layout.minY - 6} {layout.maxX - layout.minX + 12} {layout.maxY - layout.minY + 12}" role="grid" aria-label={t("board.label")}>
+  {#each board.cells as cell (cell.id)}
     {@const p = layout.pos(cell)}
     {@const temple = templeOf(cell.id)}
     <g
@@ -72,14 +75,15 @@
       class:selected={selected === cell.id}
       class:last={lastMove && (lastMove.from === cell.id || lastMove.to === cell.id)}
       class:temple-red={temple === "red"}
+      data-terrain={cell.terrain ?? "plain"}
       class:temple-blue={temple === "blue"}
       role="gridcell"
       tabindex="0"
-      aria-label="Cell {cell.id}{temple ? `, ${temple} temple` : ''}"
+      aria-label={temple ? t("board.cellTemple", { cell: cell.id, seat: seatName(temple) }) : t("board.cell", { cell: cell.id })}
       onclick={() => oncell(cell.id)}
       onkeydown={(e) => (e.key === "Enter" || e.key === " ") && oncell(cell.id)}
     >
-      {#if state.board.topology === "square"}
+      {#if board.topology === "square"}
         <rect x={p.x - SQUARE / 2 + 2} y={p.y - SQUARE / 2 + 2} width={SQUARE - 4} height={SQUARE - 4} rx="6" />
       {:else}
         <polygon points={hexPoints(p.x, p.y)} />
@@ -90,7 +94,7 @@
     </g>
   {/each}
 
-  {#each state.pieces as piece (piece.id)}
+  {#each pieces as piece (piece.id)}
     {@const c = cellById.get(piece.cell)}
     {#if c}
       {@const p = layout.pos(c)}
@@ -133,6 +137,26 @@
   .cell:focus-visible polygon {
     stroke: var(--accent);
     stroke-width: 4;
+  }
+  .cell[data-terrain="grass"] rect,
+  .cell[data-terrain="grass"] polygon {
+    fill: var(--terrain-grass);
+  }
+  .cell[data-terrain="stone"] rect,
+  .cell[data-terrain="stone"] polygon {
+    fill: var(--terrain-stone);
+  }
+  .cell[data-terrain="wood"] rect,
+  .cell[data-terrain="wood"] polygon {
+    fill: var(--terrain-wood);
+  }
+  .cell[data-terrain="water"] rect,
+  .cell[data-terrain="water"] polygon {
+    fill: var(--terrain-water);
+  }
+  .cell[data-terrain="sand"] rect,
+  .cell[data-terrain="sand"] polygon {
+    fill: var(--terrain-sand);
   }
   .cell.temple-red rect,
   .cell.temple-red polygon {

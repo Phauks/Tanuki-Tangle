@@ -3,6 +3,7 @@
   // offline, or when a new version is ready. Updates wait for the player, so a
   // reload never lands in the middle of a game.
   import { useRegisterSW } from "virtual:pwa-register/svelte";
+  import { t } from "../lib/i18n/index.svelte";
 
   /** How often an open game checks the server for a new version. */
   const UPDATE_CHECK_MS = 60 * 60 * 1000;
@@ -44,12 +45,12 @@
 {#if $needRefresh || $offlineReady}
   <div class="update-toast" role="status" aria-live="polite">
     {#if $needRefresh}
-      <span>A new version is ready.</span>
-      <button type="button" onclick={reload}>Reload</button>
-      <button type="button" class="quiet" onclick={dismiss}>Later</button>
+      <span>{t("update.ready")}</span>
+      <button type="button" onclick={reload}>{t("update.reload")}</button>
+      <button type="button" class="quiet" onclick={dismiss}>{t("update.later")}</button>
     {:else}
-      <span>Ready to play offline.</span>
-      <button type="button" class="quiet" onclick={dismiss}>Close</button>
+      <span>{t("update.offline")}</span>
+      <button type="button" class="quiet" onclick={dismiss}>{t("update.close")}</button>
     {/if}
   </div>
 {/if}
