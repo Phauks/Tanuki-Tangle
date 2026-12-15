@@ -1,0 +1,66 @@
+/* Placeholder palette: warm paper and ink, a hint of the storybook look to come. */
+:root {
+  --paper: #f4ecdc;
+  --paper-light: #fbf7ee;
+  --ink: #2b2622;
+  --line: #c9b99a;
+  --muted: #7a6d5d;
+  --red: #b5402f;
+  --red-soft: #ecc9bd;
+  --blue: #2f5f8a;
+  --blue-soft: #c3d4e4;
+  --accent: #c98a1b;
+  --accent-soft: #f2dfb3;
+  --target: #dbe8c0;
+  --last-move: #efe3c4;
+  --move: #5d5348;
+  --master-only: #8a5a2b;
+  --shuriken: #3d3d3d;
+  --shuriken-soft: #cfcfcf;
+  --spirit: #5f9f95;
+  --spirit-soft: #bfe0da;
+  color-scheme: light;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  color: var(--ink);
+  background: #efe5d0;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+button {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.5rem;
+  border: 2px solid var(--line);
+  background: var(--paper-light);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--ink);
+  color: var(--paper-light);
+  border-color: var(--ink);
+  justify-self: start;
+}
+
+button.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
