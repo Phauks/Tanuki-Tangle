@@ -3,6 +3,7 @@
   import type { CellId, GameState } from "@game/rules";
   import SceneBoard from "./scene/SceneBoard.svelte";
   import Card from "./Card.svelte";
+  import ShareGame from "./ShareGame.svelte";
   import { t } from "./i18n/index.svelte";
   import { cuesForEvents, moodFor, sound } from "./sound";
   import type { SavedGame } from "./storage";
@@ -11,9 +12,25 @@
   interface Props {
     game: SavedGame;
     onback: () => void;
+    /** Words on the back button; "Back to history" when left out. */
+    backLabel?: string;
+    /** For a game opened from a shared link: keeps it in this device's past games. */
+    onkeep?: () => void;
   }
 
-  let { game, onback }: Props = $props();
+  let { game, onback, backLabel, onkeep }: Props = $props();
+  let kept = $state(false);
+
+  function keep() {
+    onkeep?.();
+    kept = true;
+  }
+
+  /** A seat's name, with the player's own name after it when the game carried one. */
+  function seatLabel(seat: "red" | "blue"): string {
+    const given = game.names?.[seat];
+    return given ? `${seatName(seat)} · ${given}` : seatName(seat);
+  }
 
   // Replaying the saved actions from the seed rebuilds every position exactly.
   // svelte-ignore state_referenced_locally
@@ -81,11 +98,19 @@
 
 <section class="replay">
   <div class="top">
-    <button type="button" class="quiet" onclick={onback}>{t("replay.back")}</button>
-    <h2>{t("replay.title")}</h2>
+    <button type="button" class="quiet" onclick={onback}>{backLabel ?? t("replay.back")}</button>
+    <h2>{game.shared ? t("share.heading") : t("replay.title")}</h2>
+    {#if onkeep}
+      {#if kept}<span class="note" role="status">{t("share.kept")}</span>
+      {:else}<button type="button" onclick={keep}>{t("share.keep")}</button>{/if}
+    {/if}
+    {#if replay.ok}<ShareGame load={() => ({ record: game.record, ...(game.names ? { names: game.names } : {}) })} />{/if}
   </div>
+  {#if game.names?.red || game.names?.blue}
+    <p class="note">{t("share.players", { red: game.names?.red ?? seatName("red"), blue: game.names?.blue ?? seatName("blue") })}</p>
+  {/if}
 
-  {#if !replay.ok}<p class="problem">{t("replay.broken", { step: total })}</p>{/if}
+  {#if !replay.ok}<p class="problem">{game.shared ? t("share.olderRules") : t("replay.broken", { step: total })}</p>{/if}
 
   {#if view && current}
     <div class="transport" role="group" aria-label={t("replay.title")}>
@@ -110,7 +135,7 @@
     </label>
 
     <div class="hand">
-      <span class="seat-label blue">{seatName("blue")}</span>
+      <span class="seat-label blue">{seatLabel("blue")}</span>
       {#each view.hands.blue as id (id)}
         {@const card = view.cards[id]}
         {#if card}<Card {card} flipped compact />{/if}
@@ -145,7 +170,7 @@
       </aside>
     </div>
     <div class="hand">
-      <span class="seat-label red">{seatName("red")}</span>
+      <span class="seat-label red">{seatLabel("red")}</span>
       {#each view.hands.red as id (id)}
         {@const card = view.cards[id]}
         {#if card}<Card {card} compact />{/if}
@@ -161,6 +186,7 @@
   }
   .top {
     display: flex;
+    flex-wrap: wrap;
     gap: 1rem;
     align-items: center;
   }
@@ -194,7 +220,7 @@
   }
   .seat-label {
     font-weight: 700;
-    width: 3rem;
+    min-width: 3rem;
   }
   .seat-label.red {
     color: var(--red);
@@ -228,5 +254,10 @@
   }
   .problem {
     color: var(--red);
+  }
+  .note {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--muted);
   }
 </style>

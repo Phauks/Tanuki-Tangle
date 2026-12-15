@@ -18,12 +18,16 @@
     choosing?: boolean;
     /** A second drawing of a card already on the table, left out of the card glide. */
     copy?: boolean;
+    /** Turned around just to look at: drawn from the other side, in the other side's colour, with a dashed edge. */
+    looking?: boolean;
+    /** The waiting card: an arrow in the name band pointing at the hand that takes it next. */
+    pointer?: "up" | "down";
     /** Worn-out cards: plays left before this card wears out, out of the match's limit. */
     wear?: { left: number; limit: number };
     onclick?: () => void;
   }
 
-  let { card, seat, flipped = false, selected = false, highlighted = false, dimmed = false, note, compact = false, choosing = false, copy = false, wear, onclick }: Props = $props();
+  let { card, seat, flipped = false, selected = false, highlighted = false, dimmed = false, note, compact = false, choosing = false, copy = false, looking = false, pointer, wear, onclick }: Props = $props();
 
   /** Up to this many plays are drawn as marks; past it, only the words show. */
   const WEAR_MARKS = 8;
@@ -83,6 +87,9 @@
     return "var(--move)";
   }
 
+  /** The colour of the name band: the seat it belongs to, or the other seat's while it is turned to look. */
+  const band = $derived(looking && (seat === "red" || seat === "blue") ? (seat === "red" ? "blue" : "red") : seat);
+
   /** The card's description in the current language, if it has one. */
   const description = $derived(card.description ? tDynamic(`cardText.${card.id}`, {}, card.description) : "");
 
@@ -100,7 +107,8 @@
 </script>
 
 <button
-  class="card {seat ? `seat-${seat}` : ''}"
+  class="card {band ? `seat-${band}` : ''}"
+  class:looking
   class:compact
   class:selected
   class:highlighted
@@ -113,7 +121,8 @@
   title={description || undefined}
   data-flip-id={copy ? undefined : card.id}
 >
-  <span class="name">{cardName(card)}</span>
+  <span class="name"
+    >{#if pointer}<svg class="pointer" viewBox="0 0 24 24" aria-hidden="true"><path d={pointer === "down" ? "M12 4v14M5 12l7 7 7-7" : "M12 20V6M5 12l7-7 7 7"} /></svg>{/if}{cardName(card)}{#if looking}<span class="visually-hidden"> {t("card.lookingOnly")}</span>{/if}</span>
   <span class="grids">
     {#each grids as grid, gi (gi)}
       <span class="grid">
@@ -212,6 +221,43 @@
   }
   .card.compact[class*="seat-"] .name {
     margin: 0 -0.4rem;
+  }
+  /*
+   * The name sits on the edge nearest whoever plays the card this way round:
+   * at the top for the player at the bottom of the screen, at the bottom for
+   * the player across the table.
+   */
+  .card.flipped[class*="seat-"] {
+    padding-top: 0.5rem;
+    padding-bottom: 0;
+  }
+  .card.flipped[class*="seat-"] .name {
+    order: 2;
+    border-bottom: none;
+    border-top: var(--keyline) solid var(--ink);
+  }
+  .card .name .pointer {
+    width: 1em;
+    height: 1em;
+    margin-right: var(--space-1);
+    vertical-align: -0.15em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transform: none;
+  }
+  .card.looking {
+    border-style: dashed;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   svg {
     transition: transform 0.35s ease;

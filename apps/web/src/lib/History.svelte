@@ -52,7 +52,7 @@
           <span class="when">{formatDate(game.record.startedAt)}</span>
           <span class="what">
             <strong>{boardName(game)}</strong>
-            · {game.opponent === "computer" ? t("history.vsComputer") : t("history.local")}
+            · {game.shared ? t("history.shared") : game.opponent === "computer" ? t("history.vsComputer") : t("history.local")}
             · {t("history.moves", { count: game.record.actions.length })}
           </span>
           <span class="result" class:done={game.record.status.kind === "finished"}>{result(game)}</span>

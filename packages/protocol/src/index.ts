@@ -23,6 +23,8 @@ export const paths = {
   socket: (code: string) => `${API_PREFIX}/matches/${code}/socket`,
   /** A seated player's picture, as an image. PlayerInfo.picture gives the full address. */
   picture: (code: string, seat: Seat) => `${API_PREFIX}/matches/${code}/pictures/${seat}`,
+  /** A finished match's seed, rules and every move, so anyone can replay it. */
+  record: (code: string) => `${API_PREFIX}/matches/${code}/record`,
   /** Public rooms waiting for a second player. */
   rooms: `${API_PREFIX}/rooms`,
   /** Pairs a player with someone waiting for the same rules. */
@@ -114,6 +116,26 @@ export interface MatchSummary {
   players: PlayersInfo;
 }
 
+/**
+ * Everything needed to replay a finished match exactly: the rules are
+ * deterministic, so the config, the seed and the moves rebuild every position.
+ * The server gives this out only once the match is over, because the seed
+ * would reveal the deck and hidden choices while it is still being played.
+ */
+export interface MatchRecordResponse<Config = unknown, Action = unknown, Status = unknown> {
+  code: string;
+  config: Config;
+  seed: string;
+  /** Every accepted action, in order. */
+  actions: { seat: Seat; action: Action }[];
+  status: Status;
+  /** Milliseconds since 1970. */
+  startedAt: number;
+  updatedAt: number;
+  /** The names the players chose, if any. */
+  names: Record<Seat, string | null>;
+}
+
 export interface AppInfo {
   displayName: string;
 }
@@ -129,9 +151,22 @@ export interface PlayerInfo {
   name: string | null;
   /** The address of the player's picture (use it as an image source), or null. */
   picture: string | null;
+  /** The color the player picked for their pieces, or null if they haven't picked one. */
+  color: PlayerColor | null;
 }
 
 export type PlayersInfo = Record<Seat, PlayerInfo>;
+
+/**
+ * The colors a player can pick for their own pieces. The opponent picks theirs;
+ * when both pick the same, each client shows the other player in another color.
+ */
+export const PLAYER_COLORS = ["red", "blue", "green", "gold", "purple", "teal", "pink", "black"] as const;
+export type PlayerColor = (typeof PLAYER_COLORS)[number];
+
+export function isPlayerColor(value: unknown): value is PlayerColor {
+  return typeof value === "string" && (PLAYER_COLORS as readonly string[]).includes(value);
+}
 
 // --------------------------------------------------------------------- chat
 
@@ -184,6 +219,8 @@ export interface JoinMessage {
    * base64), at most MAX_PICTURE_LENGTH characters. About 96 pixels square is plenty.
    */
   picture?: string;
+  /** The color the player picked for their pieces. A color not in PLAYER_COLORS is ignored. */
+  color?: PlayerColor;
   /** Set to watch without taking a free seat. */
   spectate?: boolean;
 }
@@ -207,7 +244,31 @@ export type ChatSendMessage =
   | { type: "chat"; text: string; phrase?: never }
   | { type: "chat"; phrase: ChatPhrase; text?: never };
 
-export type ClientMessage<Action = unknown> = JoinMessage | ActionMessage<Action> | ChatSendMessage;
+/**
+ * Asks the other player to let the sender take back their last move. Only
+ * the move just played can be taken back, and only by the seat that played
+ * it, before the other player has moved.
+ */
+export interface UndoRequestMessage {
+  type: "undo-request";
+  /** The move to take back: the moveNumber of the latest state. */
+  moveNumber: number;
+}
+
+/** The other player's answer to an undo request. */
+export interface UndoReplyMessage {
+  type: "undo-reply";
+  accept: boolean;
+  /** The move the request was about, so a late answer can't take back a newer one. */
+  moveNumber: number;
+}
+
+export type ClientMessage<Action = unknown> =
+  | JoinMessage
+  | ActionMessage<Action>
+  | UndoRequestMessage
+  | UndoReplyMessage
+  | ChatSendMessage;
 
 /** Sent as text; the server answers PONG_MESSAGE without waking from hibernation. */
 export const PING_MESSAGE = '{"type":"ping"}';
@@ -239,6 +300,22 @@ export interface StateMessage<View = unknown, Status = unknown, Action = unknown
    * animates from the events in the view.
    */
   lastMove?: { seat: Seat; action?: Action; moveNumber: number };
+  /** Where a request to take back a move stands. Absent when there is none. */
+  undo?: UndoInfo;
+}
+
+/**
+ * A request to take back a move. "asked" is sent with every state while the
+ * request waits for an answer. "accepted" comes once, with the state the move
+ * was taken back to (its moveNumber is one less). "declined" comes once, with
+ * the unchanged state. Playing a move instead of answering declines too.
+ */
+export interface UndoInfo {
+  /** The seat that asked, which played the move. */
+  seat: Seat;
+  /** The move asked about. */
+  moveNumber: number;
+  answer: "asked" | "accepted" | "declined";
 }
 
 /**
@@ -265,6 +342,7 @@ export type RejectionCode =
   | "waiting"
   | "finished"
   | "stale"
+  | "no-undo"
   | "illegal"
   | "chat-too-fast";
 
@@ -331,6 +409,9 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         if (typeof data.picture !== "string" || !isValidPicture(data.picture)) return null;
         message.picture = data.picture;
       }
+      // An unknown color is dropped rather than refused, so an older server or
+      // a newer client's color never stops a player from joining.
+      if (isPlayerColor(data.color)) message.color = data.color;
       if (data.spectate !== undefined) {
         if (typeof data.spectate !== "boolean") return null;
         message.spectate = data.spectate;
@@ -352,6 +433,14 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (typeof data.text !== "string") return null;
       const text = cleanChatText(data.text);
       return text ? { type: "chat", text } : null;
+    }
+    case "undo-request": {
+      if (!isMoveNumber(data.moveNumber)) return null;
+      return { type: "undo-request", moveNumber: data.moveNumber };
+    }
+    case "undo-reply": {
+      if (!isMoveNumber(data.moveNumber) || typeof data.accept !== "boolean") return null;
+      return { type: "undo-reply", accept: data.accept, moveNumber: data.moveNumber };
     }
     default:
       return null;
@@ -399,6 +488,10 @@ export function cleanChatText(input: string): string {
     .trim();
   // Count by code points, so an emoji at the end isn't cut in half.
   return Array.from(tidy).slice(0, MAX_CHAT_LENGTH).join("").trim();
+}
+
+function isMoveNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

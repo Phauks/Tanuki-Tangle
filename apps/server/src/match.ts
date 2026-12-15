@@ -14,6 +14,7 @@ import {
   PING_MESSAGE,
   PONG_MESSAGE,
   SEATS,
+  isPlayerColor,
   paths,
   parseClientMessage,
   type ActionMessage,
@@ -22,12 +23,16 @@ import {
   type ChatSendMessage,
   type JoinMessage,
   type MatchPhase,
+  type MatchRecordResponse,
   type MatchSummary,
   type PlayersInfo,
   type RejectionCode,
   type Seat,
   type ServerMessage,
   type StateMessage,
+  type UndoInfo,
+  type UndoReplyMessage,
+  type UndoRequestMessage,
 } from "@game/protocol";
 import type { LobbyEntry } from "./lobby";
 import { rules } from "./rules";
@@ -82,6 +87,7 @@ interface SeatRow {
   name: string | null;
   picture: string | null;
   picture_hash: string | null;
+  color: string | null;
   [key: string]: SqlStorageValue;
 }
 
@@ -95,7 +101,7 @@ interface ChatRow {
 }
 
 /** Bump when createTables adds columns to existing tables. */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 export class Match extends DurableObject<Env> {
   private readonly sql: SqlStorage;
@@ -160,6 +166,10 @@ export class Match extends DurableObject<Env> {
       addColumn(this.sql, "seats", "picture TEXT");
       addColumn(this.sql, "seats", "picture_hash TEXT");
     }
+    if (version < 3) {
+      // Version 3: each player picks their own color.
+      addColumn(this.sql, "seats", "color TEXT");
+    }
     if (version < SCHEMA_VERSION) {
       this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)", SCHEMA_VERSION);
     }
@@ -215,6 +225,32 @@ export class Match extends DurableObject<Env> {
     };
   }
 
+  /**
+   * The seed, config and every move of a finished match, for a replay. Null when
+   * there is no match; "not-finished" while it is being played, because the
+   * seed would give away the deck and any hidden choices.
+   */
+  async record(): Promise<MatchRecordResponse | "not-finished" | null> {
+    const row = this.loadMatch();
+    if (!row) return null;
+    if (!row.finished) return "not-finished";
+    const actions = this.sql
+      .exec<{ seat: string; action: string }>("SELECT seat, action FROM moves ORDER BY move_number")
+      .toArray()
+      .map((move) => ({ seat: move.seat as Seat, action: JSON.parse(move.action) as unknown }));
+    const names = this.players();
+    return {
+      code: row.code,
+      config: JSON.parse(row.config) as unknown,
+      seed: row.seed,
+      actions,
+      status: rules.getStatus(JSON.parse(row.state)),
+      startedAt: row.created_at,
+      updatedAt: row.updated_at,
+      names: { red: names.red.name, blue: names.blue.name },
+    };
+  }
+
   /** A seated player's picture, for the Worker to serve as an image. */
   async picture(seat: Seat): Promise<{ contentType: string; base64: string } | null> {
     const row = this.sql.exec<SeatRow>("SELECT picture FROM seats WHERE seat = ?", seat).toArray()[0];
@@ -248,6 +284,8 @@ export class Match extends DurableObject<Env> {
 
     if (message.type === "join") return this.handleJoin(ws, message);
     if (message.type === "chat") return this.handleChat(ws, message);
+    if (message.type === "undo-request") return this.handleUndoRequest(ws, row, message);
+    if (message.type === "undo-reply") return this.handleUndoReply(ws, row, message);
     return this.handleAction(ws, row, message);
   }
 
@@ -323,6 +361,7 @@ export class Match extends DurableObject<Env> {
       if (!owned) return reject(ws, "bad-token", "That seat token isn't valid for this match.");
       seat = owned.seat as Seat;
       if (message.name) this.sql.exec("UPDATE seats SET name = ? WHERE seat = ?", message.name, seat);
+      if (message.color) this.sql.exec("UPDATE seats SET color = ? WHERE seat = ?", message.color, seat);
       if (picture) {
         this.sql.exec(
           "UPDATE seats SET picture = ?, picture_hash = ? WHERE seat = ?",
@@ -341,14 +380,15 @@ export class Match extends DurableObject<Env> {
       const free = SEATS.find((s) => !taken.has(s));
       if (free) {
         this.sql.exec(
-          `INSERT INTO seats (seat, token_hash, name, claimed_at, picture, picture_hash)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO seats (seat, token_hash, name, claimed_at, picture, picture_hash, color)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
           free,
           newHash,
           message.name ?? null,
           Date.now(),
           picture,
           pictureHash,
+          message.color ?? null,
         );
         seat = free;
         issuedToken = newToken;
@@ -453,6 +493,123 @@ export class Match extends DurableObject<Env> {
     }
   }
 
+  /*
+   * Taking back a move. A player may ask to take back the move they just
+   * played, once per move, until the other player moves. The other player
+   * allows or refuses it; moving instead refuses it. The request lives in the
+   * meta table (undo_move: the move asked about; undo_open: 1 while waiting).
+   */
+
+  private handleUndoRequest(ws: WebSocket, row: MatchRow, message: UndoRequestMessage): void {
+    const { joined, seat } = getAttachment(ws);
+    if (!joined || !seat)
+      return reject(ws, "not-seated", "Only a seated player can ask to take back a move.");
+    if (this.phase(row) !== "playing") return reject(ws, "no-undo", "There is no move to take back.");
+    const moveNumber = row.move_number;
+    if (message.moveNumber !== moveNumber) {
+      reject(ws, "stale", "The game moved on before your request arrived.");
+      this.sendState(ws);
+      return;
+    }
+    if (this.moveSeat(moveNumber) !== seat)
+      return reject(ws, "no-undo", "You can only take back your own last move.");
+    if (this.meta("undo_move") === moveNumber)
+      return reject(ws, "no-undo", "You have already asked about this move.");
+    // Only a move played in turn can be taken back: not a setup pick.
+    const before = this.replay(moveNumber - 1);
+    const status = before === null ? null : rules.getStatus(before);
+    if (status?.kind !== "playing" || status.toMove !== seat) {
+      return reject(ws, "no-undo", "That move can't be taken back.");
+    }
+    this.ctx.storage.transactionSync(() => {
+      this.setMeta("undo_move", moveNumber);
+      this.setMeta("undo_open", 1);
+    });
+    this.broadcastState();
+  }
+
+  private handleUndoReply(ws: WebSocket, row: MatchRow, message: UndoReplyMessage): void {
+    const { joined, seat } = getAttachment(ws);
+    if (!joined || !seat) return reject(ws, "not-seated", "Only a seated player can answer.");
+    const pending = this.pendingUndo(row);
+    if (!pending || pending.moveNumber !== message.moveNumber || pending.seat === seat) {
+      return reject(ws, "no-undo", "There is no request to answer.");
+    }
+    if (!message.accept) {
+      this.setMeta("undo_open", 0);
+      this.broadcastState(undefined, { ...pending, answer: "declined" });
+      return;
+    }
+    const before = this.replay(pending.moveNumber - 1);
+    if (before === null) {
+      this.setMeta("undo_open", 0);
+      return reject(ws, "no-undo", "That move can't be taken back.");
+    }
+    const now = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(
+        "UPDATE match SET state = ?, move_number = ?, finished = 0, updated_at = ? WHERE id = 1",
+        JSON.stringify(before),
+        pending.moveNumber - 1,
+        now,
+      );
+      this.sql.exec("DELETE FROM moves WHERE move_number >= ?", pending.moveNumber);
+      // The move number will be used again, so forget the request entirely.
+      this.sql.exec("DELETE FROM meta WHERE key IN ('undo_move', 'undo_open')");
+    });
+    this.broadcastState(undefined, { ...pending, answer: "accepted" });
+  }
+
+  /** The request waiting for an answer, if any. It lapses once another move is played. */
+  private pendingUndo(row: MatchRow): UndoInfo | null {
+    const moveNumber = row.move_number;
+    if (row.finished || this.meta("undo_open") !== 1 || this.meta("undo_move") !== moveNumber) return null;
+    const seat = this.moveSeat(moveNumber);
+    return seat ? { seat, moveNumber, answer: "asked" } : null;
+  }
+
+  /** The game after the first `moves` moves, played again from the start; null if the rules refuse one. */
+  private replay(moves: number): unknown {
+    const row = this.loadMatch();
+    if (!row) return null;
+    try {
+      let state: unknown = rules.createInitialState(JSON.parse(row.config), row.seed);
+      const played = this.sql
+        .exec<{ seat: string; action: string }>(
+          "SELECT seat, action FROM moves WHERE move_number <= ? ORDER BY move_number",
+          moves,
+        )
+        .toArray();
+      for (const move of played) {
+        const result = rules.applyAction(state, move.seat as Seat, JSON.parse(move.action));
+        if (!result.ok) return null;
+        state = result.state;
+      }
+      return state;
+    } catch (error) {
+      console.error("could not replay the match", errorMessage(error));
+      return null;
+    }
+  }
+
+  private moveSeat(moveNumber: number): Seat | null {
+    const found = this.sql
+      .exec<{ seat: string }>("SELECT seat FROM moves WHERE move_number = ?", moveNumber)
+      .toArray()[0];
+    return (found?.seat as Seat | undefined) ?? null;
+  }
+
+  private meta(key: string): number | null {
+    return (
+      this.sql.exec<{ value: number }>("SELECT value FROM meta WHERE key = ?", key).toArray()[0]?.value ??
+      null
+    );
+  }
+
+  private setMeta(key: string, value: number): void {
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", key, value);
+  }
+
   // ---------------------------------------------------------------- helpers
 
   private chatHistory(): ChatLine[] {
@@ -481,7 +638,7 @@ export class Match extends DurableObject<Env> {
       if (joined && seat) connected.add(seat);
     }
     const code = this.loadMatch()?.code ?? "";
-    const seats = this.sql.exec<SeatRow>("SELECT seat, name, picture_hash FROM seats").toArray();
+    const seats = this.sql.exec<SeatRow>("SELECT seat, name, picture_hash, color FROM seats").toArray();
     const info = {} as PlayersInfo;
     for (const seat of SEATS) {
       const row = seats.find((r) => r.seat === seat);
@@ -491,6 +648,7 @@ export class Match extends DurableObject<Env> {
         name: row?.name ?? null,
         // The hash in the address changes with the picture, so browsers can cache it forever.
         picture: row?.picture_hash ? `${paths.picture(code, seat)}?v=${row.picture_hash}` : null,
+        color: isPlayerColor(row?.color) ? row.color : null,
       };
     }
     return info;
@@ -528,7 +686,12 @@ export class Match extends DurableObject<Env> {
     return this.env.LOBBY.getByName(LOBBY_NAME);
   }
 
-  private stateFor(row: MatchRow, seat: Seat | null, lastMove?: StateMessage["lastMove"]): StateMessage {
+  private stateFor(
+    row: MatchRow,
+    seat: Seat | null,
+    lastMove?: StateMessage["lastMove"],
+    undo: UndoInfo | null = this.pendingUndo(row),
+  ): StateMessage {
     const state: unknown = JSON.parse(row.state);
     return {
       type: "state",
@@ -538,6 +701,7 @@ export class Match extends DurableObject<Env> {
       status: rules.getStatus(state),
       players: this.players(),
       ...(lastMove ? { lastMove } : {}),
+      ...(undo ? { undo } : {}),
     };
   }
 
@@ -546,9 +710,11 @@ export class Match extends DurableObject<Env> {
     if (row) send(ws, this.stateFor(row, getAttachment(ws).seat));
   }
 
-  private broadcastState(lastMove?: StateMessage["lastMove"]): void {
+  /** Sends everyone fresh state. Pass `undo` to announce an answer to a request. */
+  private broadcastState(lastMove?: StateMessage["lastMove"], undo?: UndoInfo): void {
     const row = this.loadMatch();
     if (!row) return;
+    const undoShown = undo ?? this.pendingUndo(row);
     // Build each viewer's message once, not once per socket.
     const cache = new Map<Seat | null, StateMessage>();
     for (const ws of this.ctx.getWebSockets()) {
@@ -561,7 +727,7 @@ export class Match extends DurableObject<Env> {
           lastMove && seat !== lastMove.seat
             ? { seat: lastMove.seat, moveNumber: lastMove.moveNumber }
             : lastMove;
-        message = this.stateFor(row, seat, shown);
+        message = this.stateFor(row, seat, shown, undoShown);
         cache.set(seat, message);
       }
       send(ws, message);

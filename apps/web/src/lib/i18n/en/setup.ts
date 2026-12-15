@@ -32,8 +32,6 @@ export default {
     againstComputer: "Against the computer",
     twoPlayers: "Two players on this device",
     computerPlays: "Computer plays",
-    blueTop: "Blue (top)",
-    redBottom: "Red (bottom)",
     start: "Start game",
     sections: "Game setup",
     twoPlayersHint: "Both players share this screen and take turns.",

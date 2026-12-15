@@ -67,6 +67,31 @@ body {
   min-height: 100vh;
 }
 
+/*
+ * Layouts are sized so nothing should scroll, but where something must (a
+ * long history, a small window), the scrollbar matches the print look: a thin
+ * ink thumb on a paper track.
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+}
+::-webkit-scrollbar {
+  width: calc(4 * var(--keyline));
+  height: calc(4 * var(--keyline));
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--muted);
+  border: var(--keyline) solid var(--page);
+  border-radius: var(--radius);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink);
+}
+
 button {
   font: inherit;
   padding: 0.45rem 0.9rem;

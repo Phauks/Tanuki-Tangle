@@ -8,6 +8,7 @@
  *   GET  /api/matches/CODE          who is seated and whether it has started
  *   GET  /api/matches/CODE/socket   WebSocket for playing or watching
  *   GET  /api/matches/CODE/pictures/SEAT   a seated player's picture
+ *   GET  /api/matches/CODE/record   a finished match's seed and moves, for a replay
  *   GET  /api/rooms                 public rooms waiting for a second player
  *   POST /api/matchmaking           pair with someone waiting, or open a room to wait in
  *   anything else                   the client's static files (index.html for unknown paths)
@@ -100,6 +101,17 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       return json({ error: "upgrade-required", message: "Connect with a WebSocket." }, 426);
     }
     return match.fetch(request);
+  }
+
+  // /api/matches/CODE/record
+  if (parts.length === 3 && parts[2] === "record") {
+    if (request.method !== "GET") return methodNotAllowed("GET");
+    const record = await match.record();
+    if (!record) return json({ error: "not-found", message: "No match has that code." }, 404);
+    if (record === "not-finished") {
+      return json({ error: "not-finished", message: "The game isn't over yet." }, 409);
+    }
+    return json(record);
   }
 
   // /api/matches/CODE/pictures/SEAT

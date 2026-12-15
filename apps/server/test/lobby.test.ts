@@ -232,14 +232,17 @@ describe("older matches", () => {
       for (const column of ["listing", "label", "config_key", "listed"]) {
         sql.exec(`ALTER TABLE match DROP COLUMN ${column}`);
       }
-      for (const column of ["picture", "picture_hash"]) sql.exec(`ALTER TABLE seats DROP COLUMN ${column}`);
+      for (const column of ["picture", "picture_hash", "color"])
+        sql.exec(`ALTER TABLE seats DROP COLUMN ${column}`);
       sql.exec("DROP TABLE meta");
     });
     await evictDurableObject(stub);
 
     expect(await stub.summary()).toMatchObject({ code, public: false });
-    const { player } = await seat(code, { picture: PNG });
-    expect((await player.next("state")).players.red.picture).toMatch(/\?v=/);
+    const { player } = await seat(code, { picture: PNG, color: "pink" });
+    const state = await player.next("state");
+    expect(state.players.red.picture).toMatch(/\?v=/);
+    expect(state.players.red.color).toBe("pink");
   });
 });
 

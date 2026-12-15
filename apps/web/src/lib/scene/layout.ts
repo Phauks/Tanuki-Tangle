@@ -16,7 +16,25 @@ export interface BoardLayout {
   cellSize: number;
 }
 
-export function boardLayout(board: BoardDefinition): BoardLayout {
+/**
+ * Where each cell is drawn. Red's home row is at the bottom; with `upsideDown`
+ * the board is turned half a turn so Blue's is, for a player sitting at Blue.
+ * Only cell positions turn: pieces and art stay upright.
+ */
+export function boardLayout(board: BoardDefinition, upsideDown = false): BoardLayout {
+  const layout = uprightLayout(board);
+  if (!upsideDown) return layout;
+  const { minX, minY, maxX, maxY } = layout;
+  return {
+    ...layout,
+    pos: (c) => {
+      const p = layout.pos(c);
+      return { x: minX + maxX - p.x, y: minY + maxY - p.y };
+    },
+  };
+}
+
+function uprightLayout(board: BoardDefinition): BoardLayout {
   if (board.topology === "square") {
     const maxY = Math.max(...board.cells.map((c) => c.y));
     const pos = (c: BoardCell) => ({ x: c.x * SQUARE + SQUARE / 2, y: (maxY - c.y) * SQUARE + SQUARE / 2 });
