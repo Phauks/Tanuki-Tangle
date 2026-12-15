@@ -13,6 +13,7 @@
   import SettingsMenu from "./lib/SettingsMenu.svelte";
   import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
+  import { opponentColor, showSeats, type PlayerColor } from "./lib/seat-colors.svelte";
   import { REPLAY_PATH, decodeGame } from "./lib/share";
   import { sound } from "./lib/sound";
   import {
@@ -36,7 +37,7 @@
   let prefs = $state(loadPreferences());
   let customCards = $state<CardDefinition[]>(loadCustomCards());
   let maps = $state<BoardDefinition[]>(loadCustomMaps());
-  let match = $state<{ config: MatchConfig; key: number } | null>(null);
+  let match = $state<{ config: MatchConfig; key: number; opponentColor: PlayerColor } | null>(null);
   let watching = $state<SavedGame | null>(null);
   let levels = $state<SoundSettings>(loadSoundSettings());
 
@@ -129,6 +130,11 @@
     sound.unlock();
   }
 
+  // Away from a game, "my" colour is shown as the first seat (the tanuki).
+  $effect.pre(() => {
+    if (!match && !room) showSeats("red");
+  });
+
   // Leaving the table or a replay quiets the music.
   $effect(() => {
     if (!match && !watching && !room && (!shared || typeof shared === "string")) sound.setMood("silent");
@@ -142,7 +148,9 @@
 
   async function start(config: MatchConfig) {
     if (prefs.opponent !== "online") {
-      match = { config, key: Date.now() };
+      // The computer's colour is its own (random unless set); a second player's is theirs. Never the player's.
+      const wanted = prefs.opponent === "computer" ? prefs.computerColor : prefs.guestColor;
+      match = { config, key: Date.now(), opponentColor: opponentColor(wanted as PlayerColor | "random") };
       return;
     }
     creating = true;
@@ -197,7 +205,7 @@
         </button>
       {/each}
     </nav>
-    <div class="settings-slot"><SettingsMenu bind:levels /></div>
+    <div class="settings-slot"><SettingsMenu bind:levels bind:name={prefs.playerName} /></div>
   </header>
 
   {#if screen === "play"}
@@ -220,6 +228,7 @@
           opponent={prefs.opponent === "computer" ? "computer" : "local"}
           computerSeat={prefs.computerSeat}
           level={prefs.level}
+          opponentColor={match.opponentColor}
           onexit={() => (match = null)}
         />
       {/key}
@@ -239,12 +248,11 @@
 
 <style>
   main {
-    max-width: 72rem;
+    max-width: var(--page-width);
     margin: 0 auto;
     padding: var(--space-4);
   }
   main.in-game {
-    max-width: 110rem;
     padding: var(--space-3) var(--space-4);
   }
   header {

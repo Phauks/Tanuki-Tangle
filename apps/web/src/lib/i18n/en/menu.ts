@@ -15,7 +15,6 @@ export default {
     hostOnline: "Host an online game",
     hostOnlineHint: "Make a room and send the code to a friend.",
     preview: "Preview",
-    previewNote: "The game you will play. Change the setup and this updates.",
     previewNone: "These settings can't make a game yet.",
   },
 };

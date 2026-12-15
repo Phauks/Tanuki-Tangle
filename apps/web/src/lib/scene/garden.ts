@@ -2,7 +2,7 @@ import { Container, Graphics } from "pixi.js";
 import { gsap } from "gsap";
 import type { BoardDefinition, CellId, Seat } from "@game/rules";
 import type { BoardLayout } from "./layout";
-import { print } from "./print";
+import { print, teamColors } from "./print";
 
 /**
  * The garden board: a temple garden seen from above, drawn in code.
@@ -213,7 +213,7 @@ function drawShrineCrest(layer: Container, x: number, y: number, size: number, s
   g.rect(-13, -1, 26, 3).fill(key);
   for (const px of [-11, -4, 3, 10]) g.rect(px, 2, 2.6, 12).fill(key);
   // Base step in the owner's color.
-  g.roundRect(-17, 15, 34, 5, 1.5).fill(print.colors[seat].main).stroke({ width: 1.4, color: key });
+  g.roundRect(-17, 15, 34, 5, 1.5).fill(teamColors(seat).main).stroke({ width: 1.4, color: key });
   layer.addChild(g);
 }
 

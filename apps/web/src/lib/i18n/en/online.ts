@@ -6,6 +6,7 @@ export default {
     create: "Make a room and start",
     creating: "Making a room…",
     createFailed: "Couldn't make a room. Check your connection and try again.",
+    nameInSettings: "Your name, picture and color are in Settings (the cog at the top right).",
     yourName: "Your name",
     namePlaceholder: "Shown to the other player",
     join: {

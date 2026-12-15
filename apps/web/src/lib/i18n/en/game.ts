@@ -1,6 +1,18 @@
 /** Words on the play screen: seats, turns, controls and the game log. */
 export default {
   seats: { red: "Red", blue: "Blue" },
+  /** Player colours, also used as the players' names in a game ("Green to move"). */
+  colors: {
+    red: "Red",
+    blue: "Blue",
+    green: "Green",
+    gold: "Gold",
+    purple: "Purple",
+    teal: "Teal",
+    pink: "Pink",
+    black: "Black",
+  },
+  sides: { tanuki: "The tanuki", foxes: "The foxes" },
   pieces: {
     master: "{seat}'s Master",
     student: "{seat}'s Student",

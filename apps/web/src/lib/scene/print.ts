@@ -1,3 +1,4 @@
+import { seatHex } from "../seat-colors.svelte";
 /**
  * Print styles: the woodblock techniques the scene can imitate, as settings.
  * Each one matches a numbered sketch on the style sampler
@@ -125,4 +126,12 @@ export function setPrintStyle(id: PrintStyleId): void {
   print.id = id;
   print.style = PRINT_STYLES[id];
   print.colors = print.style.bold ? BOLD : CLASSIC;
+}
+
+/** A seat's colours in the scene: the colour its player picked, or the print's own red and blue. */
+export function teamColors(seat: "red" | "blue"): { main: number; soft: number } {
+  return {
+    main: seatHex(seat) ?? print.colors[seat].main,
+    soft: seatHex(seat, true) ?? print.colors[seat].soft,
+  };
 }

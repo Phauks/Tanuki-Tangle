@@ -130,7 +130,7 @@
           {:else if page === "setup"}
             <Setup bind:prefs {maps} {customCards} {onstart} {busy} {failure} />
           {:else}
-            <JoinMatch bind:name={prefs.playerName} {onjoin} titled={false} />
+            <JoinMatch bind:name={prefs.playerName} showName={false} {onjoin} titled={false} />
           {/if}
         {/if}
       </div>
@@ -152,7 +152,6 @@
         lastMove={null}
         oncell={() => {}}
       />
-      <p class="preview-note">{t("menu.previewNote")}</p>
     {:else}
       <p class="preview-note">{t("menu.previewNone")}</p>
     {/if}

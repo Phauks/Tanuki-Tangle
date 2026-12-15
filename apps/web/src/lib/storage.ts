@@ -32,6 +32,10 @@ export interface Preferences {
   level: LevelId;
   /** Shown to the other player in online games. */
   playerName: string;
+  /** The computer's colour: one of the player colours, or picked at random (never the player's own). */
+  computerColor: string;
+  /** The second player's colour in a game on this device (never the first player's). */
+  guestColor: string;
   /** "random": deal from every card that is switched on. "chosen": deal exactly the chosen cards. */
   cardMode: CardMode;
   /** Cards switched off in random mode. */
@@ -50,6 +54,8 @@ export function defaultPreferences(): Preferences {
     computerSeat: "blue",
     level: "medium",
     playerName: "",
+    computerColor: "random",
+    guestColor: "blue",
     cardMode: "random",
     // Only the base game (and the Hexitama cards for the hex board) start switched on.
     disabledCards: Object.values(CARD_SETS)

@@ -2,7 +2,7 @@ import { Container, Graphics } from "pixi.js";
 import { gsap } from "gsap";
 import type { BoardDefinition, CellId, Terrain } from "@game/rules";
 import { type BoardLayout, hexCorners } from "./layout";
-import { print } from "./print";
+import { print, teamColors } from "./print";
 import { buildGarden, gardenFits } from "./garden";
 
 const ink = (scale = 1) => ({
@@ -242,7 +242,7 @@ export class BoardView {
    * (such as a torii gate) would read wrong on a top-down board.
    */
   private drawShrine(x: number, y: number, size: number, seat: "red" | "blue"): void {
-    const color = print.colors[seat].main;
+    const color = teamColors(seat).main;
     const shrine = new Graphics();
     shrine.position.set(x, y);
     shrine.scale.set(size / 80);
