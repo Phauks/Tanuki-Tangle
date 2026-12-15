@@ -1,5 +1,6 @@
 import { BOARD_PRESETS, boardIndex, stepFrom, validateBoard } from "./boards";
 import { ALL_CARDS } from "./cards";
+import { validateCustomCard } from "./custom-cards";
 import { MODULE_ORDER, RULE_MODULES } from "./modules";
 import type { MoveHelpers, RuleModule } from "./modules";
 import { nextRandom, seedFromString, shuffle } from "./random";
@@ -65,6 +66,21 @@ function resolveBoard(board: MatchConfig["board"]): BoardDefinition {
   return clone(board);
 }
 
+/** The built-in cards plus this match's custom cards, after checking each custom card. */
+function cardLibrary(config: MatchConfig): Record<CardId, CardDefinition> {
+  const custom = config.customCards ?? [];
+  if (!Array.isArray(custom)) throw new Error("Custom cards must be a list.");
+  if (custom.length > 200) throw new Error("Too many custom cards.");
+  const library: Record<CardId, CardDefinition> = { ...ALL_CARDS };
+  for (const card of custom) {
+    const problem = validateCustomCard(card);
+    if (problem) throw new Error(problem);
+    if (library[card.id]) throw new Error(`Card id "${card.id}" is used twice.`);
+    library[card.id] = card;
+  }
+  return library;
+}
+
 /** Checks a match configuration. Returns a list of problems, empty when it is fine. */
 export function validateConfig(config: MatchConfig): string[] {
   try {
@@ -81,13 +97,15 @@ function pickCards(
 ): { fixed: CardDefinition[]; pool: CardDefinition[] } {
   const modules = new Set(config.modules ?? []);
   for (const m of modules) if (!(m in RULE_MODULES)) throw new Error(`Unknown rule module "${m}".`);
+  const library = cardLibrary(config);
+  const excluded = new Set(config.excludedCards ?? []);
   const usable = (c: CardDefinition) =>
     c.topology === board.topology &&
     (c.requires ?? []).every((r) => modules.has(r)) &&
     (!modules.has("onikage") || c.shuriken !== undefined);
   if (config.cards && config.cards.length > 0) {
     const fixed = config.cards.map((id) => {
-      const card = ALL_CARDS[id];
+      const card = library[id];
       if (!card) throw new Error(`Unknown card "${id}".`);
       if (!usable(card))
         throw new Error(`Card "${card.name}" cannot be used with this board or these rules.`);
@@ -100,10 +118,10 @@ function pickCards(
   const seen = new Set<string>();
   const pool: CardDefinition[] = [];
   for (const set of config.cardSets ?? []) {
-    const cards = Object.values(ALL_CARDS).filter((c) => c.set === set);
+    const cards = Object.values(library).filter((c) => c.set === set);
     if (cards.length === 0) throw new Error(`Unknown card set "${set}".`);
     for (const c of cards) {
-      if (!usable(c) || seen.has(c.id)) continue;
+      if (!usable(c) || seen.has(c.id) || excluded.has(c.id)) continue;
       seen.add(c.id);
       pool.push(c);
     }
@@ -155,7 +173,8 @@ export function createInitialState(config: MatchConfig, seed: string): GameState
   }
 
   const cards: Record<CardId, CardDefinition> = {};
-  for (const id of deck) cards[id] = clone(ALL_CARDS[id] as CardDefinition);
+  const library = cardLibrary(config);
+  for (const id of deck) cards[id] = clone(library[id] as CardDefinition);
 
   const state: GameState = {
     rulesVersion: RULES_VERSION,
