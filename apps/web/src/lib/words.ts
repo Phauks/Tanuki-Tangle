@@ -1,9 +1,10 @@
+import { seatColors } from "./seat-colors.svelte";
 import type { GameEvent, GameState, Seat } from "@game/rules";
 import { cardName, t } from "./i18n/index.svelte";
 
 /** Turns game data into words through the translation layer. */
 export function seatName(seat: Seat): string {
-  return t(seat === "red" ? "seats.red" : "seats.blue");
+  return t(`colors.${seatColors[seat]}`);
 }
 
 export function pieceName(id: string, state: GameState): string {

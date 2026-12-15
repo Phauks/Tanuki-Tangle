@@ -5,10 +5,30 @@
   --ink: #2b2622;
   --line: #c9b99a;
   --muted: #7a6d5d;
-  --red: #b5402f;
-  --red-soft: #ecc9bd;
-  --blue: #2f5f8a;
-  --blue-soft: #c3d4e4;
+  /*
+   * Player colours. Each player picks one (no two the same); the seat colours
+   * --red and --blue are pointed at the picked ones while a game is shown.
+   */
+  --seat-red: #b5402f;
+  --seat-red-soft: #ecc9bd;
+  --seat-blue: #2f5f8a;
+  --seat-blue-soft: #c3d4e4;
+  --seat-green: #4a7a3a;
+  --seat-green-soft: #cfe0c2;
+  --seat-gold: #b9821f;
+  --seat-gold-soft: #f0dcb0;
+  --seat-purple: #6e3b6e;
+  --seat-purple-soft: #dccbdc;
+  --seat-teal: #2f7f7a;
+  --seat-teal-soft: #c2e0dd;
+  --seat-pink: #c0577a;
+  --seat-pink-soft: #f1cbd7;
+  --seat-black: #3a3532;
+  --seat-black-soft: #d2ccc6;
+  --red: var(--seat-red);
+  --red-soft: var(--seat-red-soft);
+  --blue: var(--seat-blue);
+  --blue-soft: var(--seat-blue-soft);
   --accent: #c98a1b;
   --accent-soft: #f2dfb3;
   --target: #dbe8c0;

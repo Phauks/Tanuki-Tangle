@@ -100,17 +100,13 @@
       <fieldset>
         <legend class="visually-hidden">{t("setup.players")}</legend>
         {#if prefs.opponent === "online"}
-          <label class="field">
-            {t("online.yourName")}
-            <input bind:value={prefs.playerName} placeholder={t("online.namePlaceholder")} maxlength={MAX_NAME_LENGTH} />
-          </label>
-          <span class="hint flush">{t("online.choiceHint")}</span>
+          <span class="hint flush">{t("online.choiceHint")} {t("online.nameInSettings")}</span>
         {:else if prefs.opponent === "computer"}
           <label class="field">
             {t("setup.computerPlays")}
             <select bind:value={prefs.computerSeat}>
-              <option value="blue">{t("seats.blue")}</option>
-              <option value="red">{t("seats.red")}</option>
+              <option value="blue">{t("sides.foxes")}</option>
+              <option value="red">{t("sides.tanuki")}</option>
             </select>
           </label>
           <label class="field">

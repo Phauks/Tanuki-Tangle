@@ -2,7 +2,7 @@ import { Assets, Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { gsap } from "gsap";
 import type { BoardDefinition, CellId, Seat } from "@game/rules";
 import type { BoardLayout } from "./layout";
-import { print } from "./print";
+import { print, teamColors } from "./print";
 import garden from "./art/garden-board/board.json";
 
 /**
@@ -170,7 +170,7 @@ export async function buildPaintedBoard(
       // The owner's color around the temple stone, as the printed board shows it.
       const ring = new Graphics()
         .roundRect(sprite.x - 2, sprite.y - 2, tile.w * scale + 4, tile.h * scale + 4, 8)
-        .stroke({ width: 3, color: print.colors[seat].main });
+        .stroke({ width: 3, color: teamColors(seat).main });
       tileLayer.addChild(ring);
     }
   }

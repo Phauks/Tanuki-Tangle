@@ -130,7 +130,7 @@
           {:else if page === "setup"}
             <Setup bind:prefs {maps} {customCards} {onstart} {busy} {failure} />
           {:else}
-            <JoinMatch bind:name={prefs.playerName} {onjoin} titled={false} />
+            <JoinMatch bind:name={prefs.playerName} showName={false} {onjoin} titled={false} />
           {/if}
         {/if}
       </div>

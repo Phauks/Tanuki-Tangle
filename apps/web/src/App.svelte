@@ -13,6 +13,7 @@
   import SettingsMenu from "./lib/SettingsMenu.svelte";
   import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
+  import { showSeats } from "./lib/seat-colors.svelte";
   import { sound } from "./lib/sound";
   import {
     loadCustomCards,
@@ -92,6 +93,11 @@
     sound.unlock();
   }
 
+  // Away from a game, "my" colour is shown as the first seat (the tanuki).
+  $effect.pre(() => {
+    if (!match && !room) showSeats("red");
+  });
+
   // Leaving the table or a replay quiets the music.
   $effect(() => {
     if (!match && !watching && !room) sound.setMood("silent");
@@ -159,7 +165,7 @@
         </button>
       {/each}
     </nav>
-    <div class="settings-slot"><SettingsMenu bind:levels /></div>
+    <div class="settings-slot"><SettingsMenu bind:levels bind:name={prefs.playerName} /></div>
   </header>
 
   {#if screen === "play"}

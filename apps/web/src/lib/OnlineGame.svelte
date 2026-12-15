@@ -6,6 +6,7 @@
    * with the same rules engine.
    */
   import { paths, type ChatLine, type ChatPhrase, type PlayersInfo, type ServerMessage } from "@game/protocol";
+  import { profile } from "./profile.svelte";
   import { MatchConnection, getMatch, type ConnectionStatus } from "@game/protocol/client";
   import type { Action, GameState, Seat } from "@game/rules";
   import { onMount } from "svelte";
@@ -70,6 +71,7 @@
     connection = new MatchConnection<GameState, GameState["status"], Action>({
       code,
       ...(name.trim() ? { name: name.trim() } : {}),
+      ...(profile.picture ? { picture: profile.picture } : {}),
       spectate,
       onMessage: receive,
       onStatus: (next) => (status = next),
