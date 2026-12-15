@@ -59,6 +59,12 @@ export function describe(events: GameEvent[], state: GameState): string[] {
       case "hill-held":
         out.push(t("events.hillHeld", { seat: seatName(e.seat), count: e.count, needed: e.needed }));
         break;
+      case "piece-stuck":
+        out.push(t("events.stuck", { piece: pieceName(e.piece, state) }));
+        break;
+      case "cell-closed":
+        out.push(t("events.closed"));
+        break;
       case "setup-finished":
         out.push(t("events.setupFinished"));
         break;

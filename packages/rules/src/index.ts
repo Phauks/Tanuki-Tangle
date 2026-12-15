@@ -31,7 +31,15 @@ export {
 } from "./boards";
 export { ALL_CARDS, CARD_KINDS, CARD_SETS, cardKinds } from "./cards";
 export type { CardKind, CardSetInfo } from "./cards";
-export { DEFAULT_HILL_TURNS, MODULE_ORDER, RULE_MODULES, TERRAIN_RULES } from "./modules";
+export {
+  DEFAULT_HILL_TURNS,
+  DEFAULT_SINKHOLE_TURNS,
+  MODULE_ORDER,
+  RULE_MODULES,
+  TERRAIN_RULES,
+  isClosed,
+  isStuck,
+} from "./modules";
 export type { RuleModule, TerrainRule } from "./modules";
 export { chooseBotAction } from "./bot";
 export { newRecord, recordAction, replayRecord } from "./record";

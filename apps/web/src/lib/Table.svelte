@@ -6,6 +6,7 @@
    * It doesn't decide what happens to a move. The driver around it does: Game
    * plays it on this device, OnlineGame sends it to the match server.
    */
+  import { terrainMarks } from "./terrain-marks";
   import { hillsOf, legalActions, takeChoices, templesOf } from "@game/rules";
   import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
   import { Tabs } from "bits-ui";
@@ -180,6 +181,7 @@
     ),
   );
   const hills = $derived(view.modules.hill ? hillsOf(view.board) : []);
+  const marks = $derived(terrainMarks(view));
   /*
    * Looking at a card: clicking any card in a hand shows every square its
    * owner could reach with it now. For the player to move this is the normal
@@ -430,6 +432,7 @@
       {ninja}
       {lastMove}
       hills={hills}
+      {marks}
       oncell={onCell}
     />
     {#if pendingPieces}

@@ -114,10 +114,13 @@ export function boardFacts(state: GameState): BoardFacts {
   const gates = MODULE_ORDER.filter((id) => modules.includes(id))
     .map((id) => RULE_MODULES[id])
     .filter((m) => m.allowsMove);
+  // These distances are kept for the whole game, so they leave out what lasts only
+  // a few turns (a held piece, a closed sinkhole) and see the board as it always is.
+  const lasting: GameState = { ...state, modules: { ...state.modules, terrain: undefined } };
   const walker = (seat: Seat): Gate => {
     const mover: Piece = { id: "walker", owner: seat, role: "master", cell: "" };
     return (from, to) =>
-      gates.every((m) => m.allowsMove?.(state, { ...mover, cell: from }, from, to, undefined) ?? true);
+      gates.every((m) => m.allowsMove?.(lasting, { ...mover, cell: from }, from, to, undefined) ?? true);
   };
   // A seat's Master walks to the other seat's temple.
   const toTemple = {

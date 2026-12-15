@@ -17,6 +17,7 @@ export default {
     cards: "Cards",
     rules: "Rules",
     hillTurns: "Turns in a row on the hill to win",
+    sinkholeTurns: "Turns a sinkhole stays closed (each player's turn counts)",
     players: "Players",
     againstComputer: "Against the computer",
     twoPlayers: "Two players on this device",
