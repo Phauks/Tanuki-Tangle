@@ -934,7 +934,7 @@
       width: 100%;
       height: 100%;
     }
-    .rail :global(.card .description) {
+    .rail :global(.card .flavor) {
       display: none;
     }
 

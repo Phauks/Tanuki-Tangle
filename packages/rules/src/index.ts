@@ -36,4 +36,4 @@ export type { RuleModule, TerrainRule } from "./modules";
 export { chooseBotAction } from "./bot";
 export { newRecord, recordAction, replayRecord } from "./record";
 export type { GameRecord, RecordedAction, ReplayResult } from "./record";
-export { CUSTOM_CARD_REACH, validateCustomCard } from "./custom-cards";
+export { CUSTOM_CARD_GLYPH_LENGTH, CUSTOM_CARD_REACH, validateCustomCard } from "./custom-cards";

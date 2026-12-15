@@ -14,12 +14,12 @@
 
   let { cards }: Props = $props();
 
-  type Mark = "piece" | "move" | "moveOnly" | "captureOnly" | "masterOnly" | "shuriken" | "spirit" | "spiritPiece";
+  type Mark = "piece" | "move" | "moveOnly" | "captureOnly" | "twoSets" | "shuriken" | "spirit" | "spiritPiece";
 
   const uses = $derived({
     moveOnly: cards.some((c) => [...c.moves, ...(c.spiritMoves ?? [])].some((m) => m.when === "move-only")),
     captureOnly: cards.some((c) => [...c.moves, ...(c.spiritMoves ?? [])].some((m) => m.when === "capture-only")),
-    masterOnly: cards.some((c) => c.moves.some((m) => m.piece === "master")),
+    twoSets: cards.some((c) => c.moves.some((m) => m.piece !== undefined)),
     shuriken: cards.some((c) => c.shuriken),
     spirit: cards.some((c) => c.spiritMoves?.length),
   });
@@ -31,7 +31,7 @@
         ["move", true],
         ["moveOnly", uses.moveOnly],
         ["captureOnly", uses.captureOnly],
-        ["masterOnly", uses.masterOnly],
+        ["twoSets", uses.twoSets],
         ["shuriken", uses.shuriken],
         ["spiritPiece", uses.spirit],
         ["spirit", uses.spirit],
@@ -46,7 +46,6 @@
     if (mark === "spiritPiece") return "var(--spirit)";
     if (mark === "shuriken") return "var(--shuriken)";
     if (mark === "spirit") return "var(--spirit-soft)";
-    if (mark === "masterOnly") return "var(--master-only)";
     return "var(--move)";
   }
 </script>
@@ -55,7 +54,12 @@
   {#each rows as mark (mark)}
     <li>
       <svg class="swatch" viewBox="-0.5 -0.5 1 1" aria-hidden="true">
-        <rect x="-0.45" y="-0.45" width="0.9" height="0.9" rx="0.12" fill={fill(mark)} />
+        {#if mark === "twoSets"}
+          <rect x="-0.45" y="-0.25" width="0.42" height="0.5" rx="0.08" fill={fill(mark)} />
+          <rect x="0.03" y="-0.25" width="0.42" height="0.5" rx="0.08" fill={fill(mark)} />
+        {:else}
+          <rect x="-0.45" y="-0.45" width="0.9" height="0.9" rx="0.12" fill={fill(mark)} />
+        {/if}
         {#if mark === "moveOnly"}
           <circle r="0.22" fill="var(--paper-light)" />
         {:else if mark === "captureOnly"}

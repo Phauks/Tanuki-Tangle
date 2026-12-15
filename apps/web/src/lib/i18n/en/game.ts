@@ -89,8 +89,9 @@ export default {
     moveOnlyHint: "Move here only if the square is empty. No capture.",
     captureOnly: "Cross: capture only",
     captureOnlyHint: "Move here only to capture a piece of theirs.",
-    masterOnly: "Brown: Master only",
-    masterOnlyHint: "Only your Master can make this move.",
+    twoSets: "Two grids: Students and Master",
+    twoSetsHint:
+      "One card, two move sets. Your Students use the grid marked Students, your Master the one marked Master.",
     shuriken: "Star: shuriken",
     shurikenHint: "Your Ninja can reveal itself and strike this square.",
     spiritPiece: "Wind Spirit",

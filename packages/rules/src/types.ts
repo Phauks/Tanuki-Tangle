@@ -84,8 +84,17 @@ export interface CardMove {
 export interface CardDefinition {
   id: CardId;
   name: string;
-  /** A short description or saying shown with the card (at most 200 characters for custom cards). */
-  description?: string;
+  /**
+   * Flavor text: a saying or bit of story printed on the card. It never says how
+   * the card plays and has no effect on the rules (at most 200 characters for custom cards).
+   */
+  flavorText?: string;
+  /**
+   * A short character shown on the card like a stamped seal, such as a kanji for
+   * its animal (虎 for Tiger). Any script; at most 4 characters for custom cards.
+   * Shown as typed, never translated.
+   */
+  glyph?: string;
   set: CardSetId;
   topology: Topology;
   moves: CardMove[];

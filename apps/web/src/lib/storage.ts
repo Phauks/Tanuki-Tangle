@@ -111,7 +111,11 @@ export function deleteGame(id: string): void {
 }
 
 export function loadCustomCards(): CardDefinition[] {
-  return read<CardDefinition[]>(CUSTOM_CARDS_KEY) ?? [];
+  const cards = read<(CardDefinition & { description?: string })[]>(CUSTOM_CARDS_KEY) ?? [];
+  // Cards saved before flavor text had its own name kept it under "description".
+  return cards.map(({ description, ...card }) =>
+    description && card.flavorText === undefined ? { ...card, flavorText: description } : card,
+  );
 }
 
 export function saveCustomCards(cards: CardDefinition[]): void {

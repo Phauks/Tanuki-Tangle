@@ -14,7 +14,6 @@
   --target: #dbe8c0;
   --last-move: #efe3c4;
   --move: #5d5348;
-  --master-only: #8a5a2b;
   --shuriken: #3d3d3d;
   --shuriken-soft: #cfcfcf;
   --spirit: #5f9f95;
@@ -53,6 +52,11 @@
   --card-grid-size: 4.2rem;
   --card-grid-size-compact: 3.1rem;
   --card-grid-size-wide: 4.2rem;
+  /* A card's seal character: vermilion ink in a Japanese serif. */
+  --seal: var(--red);
+  --font-glyph: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  --text-glyph: 1.5rem;
+  --text-glyph-compact: 1.1rem;
   /* The play screen's card rail and panel. */
   --rail-width: 10.5rem;
   --panel-min-width: 17rem;
