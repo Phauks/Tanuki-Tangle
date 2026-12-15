@@ -152,7 +152,6 @@
         lastMove={null}
         oncell={() => {}}
       />
-      <p class="preview-note">{t("menu.previewNote")}</p>
     {:else}
       <p class="preview-note">{t("menu.previewNone")}</p>
     {/if}
