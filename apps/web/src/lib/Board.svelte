@@ -17,6 +17,8 @@
     spiritTargets: Set<CellId>;
     /** Pieces that can be clicked right now. */
     clickable: Set<CellId>;
+    /** Turn the board half a turn, so Blue's side is at the bottom. */
+    upsideDown?: boolean;
     /** A Ninja the viewer is allowed to see. */
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
@@ -33,9 +35,9 @@
     element?: SVGSVGElement | null;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, ninja, lastMove, hills = [], oncell, overlay = false, element = $bindable(null) }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, ninja, lastMove, hills = [], oncell, overlay = false, element = $bindable(null) }: Props = $props();
 
-  const layout = $derived(boardLayout(board));
+  const layout = $derived(boardLayout(board, upsideDown));
 
   const cellById = $derived(new Map(board.cells.map((c) => [c.id, c])));
 

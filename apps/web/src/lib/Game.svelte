@@ -136,6 +136,7 @@
   {statusLine}
   {notice}
   {log}
+  bottomSeat={opponent === "computer" ? viewer : "red"}
   onact={act}
 >
   {#snippet controls()}

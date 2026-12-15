@@ -53,9 +53,12 @@
     controls?: Snippet;
     /** Extra content above the game log. */
     aside?: Snippet;
+    /** The seat drawn at the bottom of the screen: the player's own side. */
+    bottomSeat?: Seat;
   }
 
-  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside }: Props = $props();
+  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside, bottomSeat = "red" }: Props = $props();
+  const topSeat = $derived<Seat>(bottomSeat === "red" ? "blue" : "red");
 
   /*
    * Looking back: every state the table has shown is kept with how many log
@@ -357,10 +360,38 @@
   const passes = $derived(legal.filter((a) => a.type === "pass"));
 </script>
 
+{#snippet hand(seat: Seat, place: "top" | "bottom")}
+  <div class="hand {place}" aria-label={t("game.handOf", { seat: seatName(seat) })}>
+    {#each view.hands[seat] as id (id)}
+      {@const card = view.cards[id]}
+      {#if card}
+        <div class="card-slot">
+          <Card {card} {seat} flipped={(place === "top") !== turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, seat)} />
+          <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
+          </button>
+        </div>
+      {/if}
+    {/each}
+    {#each view.modules.knowledge?.reserve[seat] ?? [] as id (id)}
+      {@const card = view.cards[id]}
+      {#if card}
+        <div class="card-slot">
+          <Card {card} {seat} compact flipped={(place === "top") !== turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
+          <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
+          </button>
+        </div>
+      {/if}
+    {/each}
+  </div>
+{/snippet}
+
 <section class="table" bind:this={table} style:--table-room="{boardMaxHeight}px">
   <div class="board-area" bind:this={boardArea}>
     <SceneBoard
       board={view.board}
+      upsideDown={bottomSeat === "blue"}
       pieces={view.pieces}
       events={view.lastEvents}
       stamp={game}
@@ -383,7 +414,7 @@
           {#each [...new Set(pendingCards.map((m) => m.card))] as id (id)}
             {@const card = view.cards[id]}
             {#if card && actor}
-              <Card {card} seat={actor} copy choosing flipped={actor === "blue" ? !turned.has(id) : turned.has(id)} onclick={() => onCard(id, actor ?? "red")} />
+              <Card {card} seat={actor} copy choosing flipped={(actor === topSeat) !== turned.has(id)} onclick={() => onCard(id, actor ?? "red")} />
             {/if}
           {/each}
         </div>
@@ -393,45 +424,22 @@
   </div>
 
   <div class="rail" aria-label={t("game.cardsInPlay")} in:slideIn|global={60}>
-    <div class="hand blue" aria-label={t("game.handOf", { seat: seatName("blue") })}>
-      {#each view.hands.blue as id (id)}
-        {@const card = view.cards[id]}
-        {#if card}
-          <div class="card-slot">
-            <Card {card} seat="blue" flipped={!turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "blue")} />
-            <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
-          </button>
-          </div>
-        {/if}
-      {/each}
-      {#each view.modules.knowledge?.reserve.blue ?? [] as id (id)}
-        {@const card = view.cards[id]}
-        {#if card}
-          <div class="card-slot">
-            <Card {card} seat="blue" compact flipped={!turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
-            <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
-          </button>
-          </div>
-        {/if}
-      {/each}
-    </div>
+    {@render hand(topSeat, "top")}
 
     {#if spare && view.spare}
       {@const spareId = view.spare}
-      <div class="waiting" data-next={nextTaker}>
+      <div class="waiting" data-next={nextTaker} data-toward={nextTaker ? (nextTaker === bottomSeat ? "bottom" : "top") : undefined}>
         <div class="card-slot">
           {#if nextTaker}
             <span class="next-taker {nextTaker}" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d={nextTaker === "red" ? "M12 4v14M5 12l7 7 7-7" : "M12 20V6M5 12l7-7 7 7"} /></svg>
+              <svg viewBox="0 0 24 24"><path d={nextTaker === bottomSeat ? "M12 4v14M5 12l7 7 7-7" : "M12 20V6M5 12l7-7 7 7"} /></svg>
             </span>
             <span class="visually-hidden">{t("game.takesNext", { seat: seatName(nextTaker) })}</span>
           {/if}
           <Card
             card={spare}
             seat="waiting"
-            flipped={(actor === "blue") !== turned.has(spareId)}
+            flipped={(actor === topSeat) !== turned.has(spareId)}
             selected={choices.length > 1 && (takeCard ?? spareId) === spareId}
             note={spareNote}
             onclick={() => onCard(spareId, "spare")}
@@ -443,30 +451,7 @@
       </div>
     {/if}
 
-    <div class="hand red" aria-label={t("game.handOf", { seat: seatName("red") })}>
-      {#each view.hands.red as id (id)}
-        {@const card = view.cards[id]}
-        {#if card}
-          <div class="card-slot">
-            <Card {card} seat="red" flipped={turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, "red")} />
-            <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
-          </button>
-          </div>
-        {/if}
-      {/each}
-      {#each view.modules.knowledge?.reserve.red ?? [] as id (id)}
-        {@const card = view.cards[id]}
-        {#if card}
-          <div class="card-slot">
-            <Card {card} seat="red" compact flipped={turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
-            <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
-          </button>
-          </div>
-        {/if}
-      {/each}
-    </div>
+    {@render hand(bottomSeat, "bottom")}
   </div>
 
   <div class="panel" in:slideIn|global={160}>
@@ -572,9 +557,9 @@
     gap: var(--space-3);
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
-      "blue blue waiting"
+      "top top waiting"
       "board board board"
-      "red red ."
+      "bottom bottom ."
       "panel panel panel";
     align-items: start;
   }
@@ -628,11 +613,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
   }
-  .hand.blue {
-    grid-area: blue;
+  .hand.top {
+    grid-area: top;
   }
-  .hand.red {
-    grid-area: red;
+  .hand.bottom {
+    grid-area: bottom;
   }
   .waiting {
     grid-area: waiting;
@@ -682,11 +667,17 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  .waiting[data-toward="bottom"] :global(.card) {
+    border-bottom-width: calc(3 * var(--keyline));
+  }
+  .waiting[data-toward="top"] :global(.card) {
+    border-top-width: calc(3 * var(--keyline));
+  }
   .waiting[data-next="red"] :global(.card) {
-    border-bottom: calc(3 * var(--keyline)) solid var(--red);
+    border-color: var(--red);
   }
   .waiting[data-next="blue"] :global(.card) {
-    border-top: calc(3 * var(--keyline)) solid var(--blue);
+    border-color: var(--blue);
   }
   .visually-hidden {
     position: absolute;
