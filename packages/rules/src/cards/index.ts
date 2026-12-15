@@ -22,7 +22,7 @@ export const CARD_SETS: Record<Exclude<CardSetId, "custom">, CardSetInfo> = {
   },
   promo: {
     name: "Promo cards",
-    description: "Goat and Sheep, two official promotional cards.",
+    description: "The 14 official promo cards, most first given to Dice Tower Kickstarter backers.",
     cards: PROMO_CARDS,
   },
   "way-of-the-wind": {
