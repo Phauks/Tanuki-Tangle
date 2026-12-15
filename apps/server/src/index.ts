@@ -7,17 +7,28 @@
  *   POST /api/matches               create a match, returns its room code
  *   GET  /api/matches/CODE          who is seated and whether it has started
  *   GET  /api/matches/CODE/socket   WebSocket for playing or watching
+ *   GET  /api/matches/CODE/pictures/SEAT   a seated player's picture
+ *   GET  /api/rooms                 public rooms waiting for a second player
+ *   POST /api/matchmaking           pair with someone waiting, or open a room to wait in
  *   anything else                   the client's static files (index.html for unknown paths)
  */
 import { appConfig } from "@game/config";
 import {
   API_PREFIX,
+  SEATS,
+  cleanLabel,
   makeRoomCode,
   normalizeRoomCode,
   type AppInfo,
   type CreateMatchResponse,
+  type MatchmakingResponse,
+  type PublicRoomsResponse,
+  type Seat,
 } from "@game/protocol";
+import { LOBBY_NAME } from "./match";
+import { rules } from "./rules";
 
+export { Lobby } from "./lobby";
 export { Match } from "./match";
 
 /** Largest request body the API reads, in bytes. */
@@ -50,6 +61,19 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     return json(info);
   }
 
+  // /api/rooms
+  if (parts.length === 1 && parts[0] === "rooms") {
+    if (request.method !== "GET") return methodNotAllowed("GET");
+    const response: PublicRoomsResponse = { rooms: await lobby(env).listPublic() };
+    return json(response);
+  }
+
+  // /api/matchmaking
+  if (parts.length === 1 && parts[0] === "matchmaking") {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    return findMatch(request, env);
+  }
+
   if (parts[0] !== "matches") return notFound();
 
   // /api/matches
@@ -78,31 +102,26 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     return match.fetch(request);
   }
 
+  // /api/matches/CODE/pictures/SEAT
+  if (parts.length === 4 && parts[2] === "pictures") {
+    if (request.method !== "GET") return methodNotAllowed("GET");
+    const seat = SEATS.find((s) => s === parts[3]);
+    if (!seat) return notFound();
+    return pictureResponse(await match.picture(seat as Seat));
+  }
+
   return notFound();
 }
 
 async function createMatch(request: Request, env: Env): Promise<Response> {
-  let config: unknown;
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) {
-    return json({ error: "too-large", message: "That request is too large." }, 413);
-  }
-  if (text.trim() !== "") {
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      return json({ error: "bad-json", message: "The request body isn't valid JSON." }, 400);
-    }
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
-      return json({ error: "bad-body", message: "Send a JSON object." }, 400);
-    }
-    config = (body as { config?: unknown }).config;
-  }
+  const body = await readBody(request);
+  if (body instanceof Response) return body;
+  const listing = body.public === true ? "public" : null;
+  const label = listing ? cleanLabel(body.label) : null;
 
   for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
     const code = makeRoomCode();
-    const result = await env.MATCHES.getByName(code).create(code, config);
+    const result = await env.MATCHES.getByName(code).create(code, body.config, { listing, label });
     if (result.ok) {
       const response: CreateMatchResponse = { code };
       return json(response, 201);
@@ -112,6 +131,76 @@ async function createMatch(request: Request, env: Env): Promise<Response> {
     }
     // "exists": that code is taken, try another.
   }
+  return noCode();
+}
+
+async function findMatch(request: Request, env: Env): Promise<Response> {
+  const body = await readBody(request);
+  if (body instanceof Response) return body;
+  // Players are paired only with someone who chose exactly the same rules.
+  const configKey = await sha256(canonicalJson(body.config ?? rules.defaultMatchConfig));
+  const result = await lobby(env).findMatch(configKey, body.config);
+  if (result.ok) {
+    const response: MatchmakingResponse = { code: result.code, waiting: result.waiting };
+    return json(response);
+  }
+  if (result.reason === "invalid-config") {
+    return json({ error: "invalid-config", message: result.message }, 400);
+  }
+  return noCode();
+}
+
+/** Reads an optional JSON object body. Returns an error response if it's unusable. */
+async function readBody(request: Request): Promise<Record<string, unknown> | Response> {
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) {
+    return json({ error: "too-large", message: "That request is too large." }, 413);
+  }
+  if (text.trim() === "") return {};
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: "bad-json", message: "The request body isn't valid JSON." }, 400);
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return json({ error: "bad-body", message: "Send a JSON object." }, 400);
+  }
+  return body as Record<string, unknown>;
+}
+
+function pictureResponse(picture: { contentType: string; base64: string } | null): Response {
+  if (!picture) return json({ error: "not-found", message: "That player has no picture." }, 404);
+  const bytes = Uint8Array.from(atob(picture.base64), (c) => c.charCodeAt(0));
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": picture.contentType,
+      // The address carries a hash of the picture, so a new picture gets a new address.
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+function lobby(env: Env) {
+  return env.LOBBY.getByName(LOBBY_NAME);
+}
+
+/** JSON with object keys sorted, so the same rules always give the same text. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === "object" && !Array.isArray(inner)
+      ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : inner,
+  );
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function noCode(): Response {
   return json({ error: "no-code", message: "Couldn't find a free room code. Please try again." }, 503);
 }
 

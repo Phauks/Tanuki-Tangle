@@ -11,6 +11,17 @@ A Cloudflare Worker that serves the game's web client and runs online matches. E
 
 The message types are in [`packages/protocol`](../../packages/protocol/src/index.ts), and [`packages/protocol/src/client.ts`](../../packages/protocol/src/client.ts) is a small browser helper that handles joining, reconnecting and the seat token.
 
+## Finding someone to play
+
+Besides sharing a room code, there are two ways to meet a stranger. Both go through the lobby, a second Durable Object ([`src/lobby.ts`](src/lobby.ts)) with one instance for the whole game. The lobby is only an index: each match object stays the source of truth and tells the lobby when its room opens (host seated and connected, second seat free) and when it closes.
+
+- **Public rooms.** `POST /api/matches` with `{"public":true,"label":"…"}` creates a room that `GET /api/rooms` lists, newest first, while its host waits. It drops off the list when the second player sits down or the host disconnects, and comes back if the host returns.
+- **Matchmaking.** `POST /api/matchmaking` with `{"config":…}` (or nothing, for a classic match) answers `{"code","waiting"}`. If someone is already waiting for exactly the same rules, the caller gets that room (`waiting: false`) and it is held for them for 30 seconds; otherwise a new room is opened for the caller to wait in (`waiting: true`). Either way the browser then joins the room as usual. Rules are compared as JSON with sorted keys, hashed.
+
+## Player pictures
+
+A join may carry `picture`, a PNG, JPEG or WebP data URL of at most 32,768 characters (about a 96 pixel square). The match stores it with the seat, and the players list gives every viewer an address for it, `/api/matches/CODE/pictures/SEAT?v=HASH`, which the Worker serves as an image. The hash changes with the picture, so browsers may cache each address for good.
+
 ## The seam with the rules engine
 
 The server never looks inside the game. [`src/rules-contract.ts`](src/rules-contract.ts) lists the five things it needs from `@game/rules` (`defaultMatchConfig`, `createInitialState`, `applyAction`, `viewFor`, `getStatus`), and [`src/rules.ts`](src/rules.ts) is the only file that imports the rules, with a compile-time check that the real package fits. Until `packages/rules` exists, the server runs on a stand-in game ([`test/stand-in-rules.ts`](test/stand-in-rules.ts)); the server's own tests always use the stand-in, so they test the server and not the rules.
@@ -33,4 +44,4 @@ The app's display name, Worker name and hostname live in [`packages/config/app.j
 
 ## Deploying
 
-`npm run deploy` at the repository root builds every package that has a build script (the web client), then runs `wrangler deploy`. Wrangler uploads the Worker and the client's files, creates the `Match` class (migration `v1`), and attaches the custom domain from `app.json`. For a [Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), Cloudflare creates the DNS record and certificate itself, so no manual DNS change is needed.
+`npm run deploy` at the repository root builds every package that has a build script (the web client), then runs `wrangler deploy`. Wrangler uploads the Worker and the client's files, creates the `Match` and `Lobby` classes (migrations `v1` and `v2`), and attaches the custom domain from `app.json`. For a [Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), Cloudflare creates the DNS record and certificate itself, so no manual DNS change is needed.

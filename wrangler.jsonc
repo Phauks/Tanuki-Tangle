@@ -34,6 +34,10 @@
       {
         "name": "MATCHES",
         "class_name": "Match"
+      },
+      {
+        "name": "LOBBY",
+        "class_name": "Lobby"
       }
     ]
   },
@@ -42,6 +46,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "Match"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "Lobby"
       ]
     }
   ],
