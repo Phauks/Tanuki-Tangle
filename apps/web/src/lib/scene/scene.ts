@@ -97,6 +97,8 @@ export class StoryScene {
     canvas.setAttribute("aria-hidden", "true");
     canvas.style.position = "absolute";
     canvas.style.inset = "0";
+    // Over the Three.js garden, under the SVG click layer.
+    canvas.style.zIndex = "1";
     host.prepend(canvas);
 
     this.pieceLayer.sortableChildren = true;
