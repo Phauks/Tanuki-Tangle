@@ -114,7 +114,17 @@ export interface MatchSummary {
   public: boolean;
   phase: MatchPhase;
   players: PlayersInfo;
+  /** Where the game stands, so a list of games can say whose turn it is. */
+  status: MatchStatus;
+  /** Moves played so far. */
+  moveNumber: number;
 }
+
+/** Where a game stands, as the rules report it. Nothing in it is secret. */
+export type MatchStatus =
+  | { kind: "setup"; waitingFor: Seat[] }
+  | { kind: "playing"; toMove: Seat }
+  | { kind: "finished"; winner: Seat | null; reason: string };
 
 /**
  * Everything needed to replay a finished match exactly: the rules are
