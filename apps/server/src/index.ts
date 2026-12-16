@@ -11,6 +11,7 @@
  *   GET  /api/matches/CODE/record   a finished match's seed and moves, for a replay
  *   GET  /api/rooms                 public rooms waiting for a second player
  *   POST /api/matchmaking           pair with someone waiting, or open a room to wait in
+ *   GET  /assets/...                the client's hashed build files; a missing one is a 404
  *   anything else                   the client's static files (index.html for unknown paths)
  */
 import { appConfig } from "@game/config";
@@ -37,9 +38,30 @@ const MAX_BODY_BYTES = 32 * 1024;
 /** Room codes are random; a collision is rare, so a few tries is plenty. */
 const CREATE_ATTEMPTS = 5;
 
+/** Where Vite puts the client's hashed build files (stylesheets, scripts, fonts). */
+const ASSETS_PREFIX = "/assets";
+
+/**
+ * A hashed build file, or a 404. The single-page fallback would answer a
+ * missing file with index.html and a 200, and a browser that asked for an old
+ * or new stylesheet while a deploy rolls out would then load a page with no
+ * styles. Worse, the offline service worker would save that page as the
+ * stylesheet and serve it on every visit. A 404 makes the browser and the
+ * service worker treat the file as missing and try again later instead.
+ */
+async function buildFile(request: Request, env: Env): Promise<Response> {
+  const response = await env.ASSETS.fetch(request);
+  const type = response.headers.get("content-type") ?? "";
+  if (response.ok && type.startsWith("text/html")) {
+    return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
+  }
+  return response;
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname.startsWith(`${ASSETS_PREFIX}/`)) return buildFile(request, env);
     if (url.pathname !== API_PREFIX && !url.pathname.startsWith(`${API_PREFIX}/`)) {
       return env.ASSETS.fetch(request);
     }
