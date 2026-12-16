@@ -7,6 +7,7 @@
   import { onMount } from "svelte";
   import { t } from "./i18n/index.svelte";
   import { hasNews, myGames, opponentName, standing } from "./my-games.svelte";
+  import IconButton from "./ui/IconButton.svelte";
 
   interface Props {
     onopen: (code: string) => void;
@@ -43,13 +44,7 @@
           </span>
         </span>
         <button type="button" class="primary" onclick={() => onopen(game.code)}>{t("myGames.open")}</button>
-        <button
-          type="button"
-          class="quiet"
-          aria-label={t("myGames.removeLabel", { code: game.code })}
-          title={t("myGames.removeLabel", { code: game.code })}
-          onclick={() => myGames.forget(game.code)}>{t("myGames.remove")}</button
-        >
+        <IconButton icon="delete" danger label={t("myGames.removeLabel", { code: game.code })} onclick={() => myGames.forget(game.code)} />
       </li>
     {/each}
   </ul>

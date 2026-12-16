@@ -24,7 +24,11 @@ export interface MyGame {
 }
 
 /** What the server says about a game, fetched when a list is shown. */
-export type GameCheck = { state: "loading" } | { state: "gone" } | { state: "unknown" } | { state: "found"; summary: MatchSummary };
+export type GameCheck =
+  | { state: "loading" }
+  | { state: "gone" }
+  | { state: "unknown" }
+  | { state: "found"; summary: MatchSummary };
 
 function load(): MyGame[] {
   try {
@@ -104,7 +108,16 @@ class MyGames {
 export const myGames = new MyGames();
 
 /** How a game stands for this player, as a key under "myGames." in the words. */
-export type Standing = "yourTurn" | "theirTurn" | "waiting" | "setup" | "won" | "lost" | "drawn" | "checking" | "unknown";
+export type Standing =
+  | "yourTurn"
+  | "theirTurn"
+  | "waiting"
+  | "setup"
+  | "won"
+  | "lost"
+  | "drawn"
+  | "checking"
+  | "unknown";
 
 export function standing(game: MyGame, check: GameCheck | undefined): Standing {
   if (!check || check.state === "loading") return "checking";

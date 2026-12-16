@@ -3,11 +3,12 @@ export default {
   myGames: {
     title: "Your games",
     others: "Your other games",
+    game: "Game",
+    standing: "Now",
     none: "No online games yet. Make a room or join one, and it will wait here until you come back.",
     room: "Room {code}",
     against: "against {name}",
     open: "Continue",
-    remove: "Remove",
     removeLabel: "Remove room {code} from this list",
     news: "New",
     newsLabel: "The other player has moved since you looked.",

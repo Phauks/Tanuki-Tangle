@@ -31,9 +31,15 @@ describe("my games", () => {
     expect(standing(game, found({ phase: "waiting" }))).toBe("waiting");
     expect(standing(game, found({ status: { kind: "setup", waitingFor: ["red"] } }))).toBe("yourTurn");
     expect(standing(game, found({ status: { kind: "setup", waitingFor: ["blue"] } }))).toBe("setup");
-    expect(standing(game, found({ phase: "finished", status: { kind: "finished", winner: "red", reason: "" } }))).toBe("won");
-    expect(standing(game, found({ phase: "finished", status: { kind: "finished", winner: "blue", reason: "" } }))).toBe("lost");
-    expect(standing(game, found({ phase: "finished", status: { kind: "finished", winner: null, reason: "" } }))).toBe("drawn");
+    expect(
+      standing(game, found({ phase: "finished", status: { kind: "finished", winner: "red", reason: "" } })),
+    ).toBe("won");
+    expect(
+      standing(game, found({ phase: "finished", status: { kind: "finished", winner: "blue", reason: "" } })),
+    ).toBe("lost");
+    expect(
+      standing(game, found({ phase: "finished", status: { kind: "finished", winner: null, reason: "" } })),
+    ).toBe("drawn");
     expect(standing(game, undefined)).toBe("checking");
     expect(standing(game, { state: "unknown" })).toBe("unknown");
   });
