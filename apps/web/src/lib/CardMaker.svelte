@@ -1,4 +1,6 @@
 <script lang="ts">
+  import IconButton from "./ui/IconButton.svelte";
+  import ListTable from "./ui/ListTable.svelte";
   import { CUSTOM_CARD_GLYPH_LENGTH, CUSTOM_CARD_REACH, validateCustomCard } from "@game/rules";
   import type { CardDefinition, CardMove, Topology } from "@game/rules";
   import Card from "./Card.svelte";
@@ -284,17 +286,16 @@
     <h2>{t("cardMaker.preview")}</h2>
     <Card card={draft} />
     <h2>{t("cardMaker.yours")}</h2>
-    {#if cards.length === 0}
-      <p class="hint">{t("cardMaker.none")}</p>
-    {/if}
-    <ul class="mine">
-      {#each cards as card (card.id)}
-        <li>
-          <Card {card} compact onclick={() => edit(card)} note={t("cardMaker.clickToEdit")} />
-          <button type="button" class="quiet" onclick={() => remove(card)}>{t("cardMaker.delete", { name: cardName(card) })}</button>
-        </li>
-      {/each}
-    </ul>
+    <ListTable label={t("cardMaker.yours")} headings={[t("cardMaker.name"), t("cardMaker.board")]} rows={cards} key={(card) => card.id} empty={t("cardMaker.none")}>
+      {#snippet cells(card)}
+        <td><strong>{cardName(card)}</strong></td>
+        <td>{card.topology === "hex" ? t("cardMaker.hex") : t("cardMaker.square")}</td>
+      {/snippet}
+      {#snippet actions(card)}
+        <IconButton icon="edit" label={t("cardMaker.edit", { name: cardName(card) })} onclick={() => edit(card)} />
+        <IconButton icon="delete" danger label={t("cardMaker.delete", { name: cardName(card) })} onclick={() => remove(card)} />
+      {/snippet}
+    </ListTable>
   </div>
 </section>
 
@@ -328,9 +329,10 @@
     min-height: 0;
     overflow: auto;
   }
+  /* Same title size as every panel (ui/Panel.svelte). */
   h2 {
-    margin: var(--space-1) 0;
-    font-size: var(--text-status);
+    margin: 0;
+    font-size: var(--text-title-small);
   }
   .row {
     display: flex;
@@ -400,18 +402,6 @@
     gap: var(--space-2);
     min-height: 0;
     overflow: auto;
-  }
-  .mine {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-  }
-  .mine li {
-    display: grid;
-    justify-items: center;
   }
   label.stacked {
     display: grid;

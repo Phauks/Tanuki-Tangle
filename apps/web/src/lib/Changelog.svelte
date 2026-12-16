@@ -2,10 +2,10 @@
   /** What changed in the game, for players, newest first. */
   import { CHANGELOG } from "./changelog";
   import { formatDay, t, tDynamic } from "./i18n/index.svelte";
+  import Panel from "./ui/Panel.svelte";
 </script>
 
-<section class="changelog">
-  <h2>{t("changelog.title")}</h2>
+<Panel title={t("changelog.title")}>
   <p class="intro">{t("changelog.intro")}</p>
   {#each CHANGELOG as day (day.date)}
     <h3>{formatDay(day.date)}</h3>
@@ -13,22 +13,9 @@
       {#each day.ids as id (id)}<li>{tDynamic(`changelog.items.${id}`)}</li>{/each}
     </ul>
   {/each}
-</section>
+</Panel>
 
 <style>
-  .changelog {
-    max-width: var(--measure);
-    max-height: 100%;
-    overflow: auto;
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-4);
-    border: var(--keyline) solid var(--ink);
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-print);
-  }
-  h2,
   h3 {
     margin: 0;
   }

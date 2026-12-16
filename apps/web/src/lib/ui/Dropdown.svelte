@@ -4,21 +4,24 @@
    * list drawn in the game's own style. Built on Bits UI's Select.
    */
   import { Select } from "bits-ui";
+  import SettingRow from "./SettingRow.svelte";
 
   interface Props {
     value: string;
     label: string;
+    /** A line under the label, in smaller muted type. */
+    hint?: string;
     items: { value: string; label: string }[];
     disabled?: boolean;
     onchange?: (value: string) => void;
   }
-  let { value = $bindable(), label, items, disabled = false, onchange }: Props = $props();
+  let { value = $bindable(), label, hint, items, disabled = false, onchange }: Props = $props();
   const id = $props.id();
   const shown = $derived(items.find((item) => item.value === value)?.label ?? "");
 </script>
 
-<div class="dropdown" class:disabled>
-  <span class="label" id={id}>{label}</span>
+<SettingRow {label} {hint} labelId={id} {disabled}>
+<div class="dropdown">
   <Select.Root type="single" bind:value {items} {disabled} onValueChange={(next) => onchange?.(next)}>
     <Select.Trigger class="dropdown-trigger" aria-labelledby={id}>
       <span class="chosen">{shown}</span>
@@ -35,16 +38,11 @@
     </Select.Portal>
   </Select.Root>
 </div>
+</SettingRow>
 
 <style>
   .dropdown {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-  .dropdown.disabled {
-    opacity: 0.55;
   }
   .dropdown :global(.dropdown-trigger) {
     display: inline-flex;

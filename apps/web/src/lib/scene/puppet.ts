@@ -1,3 +1,4 @@
+import { seatAnimals } from "../seat-colors.svelte";
 import { Container, Graphics } from "pixi.js";
 import { gsap } from "gsap";
 import type { Piece } from "@game/rules";
@@ -55,7 +56,11 @@ export class Puppet {
     this.root.addChild(this.ground, this.body);
     this.body.position.set(0, this.restY);
     if (piece.role === "spirit") this.drawSpirit();
-    else this.drawCritter(piece.owner === "blue" ? "kitsune" : "tanuki", piece.role === "master");
+    else
+      this.drawCritter(
+        piece.owner && seatAnimals[piece.owner] === "fox" ? "kitsune" : "tanuki",
+        piece.role === "master",
+      );
   }
 
   get id(): string {

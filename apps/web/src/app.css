@@ -49,11 +49,23 @@
   --sinkhole-open: #4a3b2c;
   --mire-mud: #8a7656;
   --page: #efe5d0;
+  /* The animals' fur, matching the animated scene's clean print (scene/print.ts). */
+  --tanuki-fur: #8a6a4b;
+  --tanuki-dark: #4a3626;
+  --tanuki-belly: #e8d3b0;
+  --tanuki-mask: #3b2b1f;
+  --fox-fur: #d9823b;
+  --fox-dark: #8a4318;
+  --fox-belly: #fbf3e4;
   /* The widest the page grows, on every screen: menus and games alike. */
   --page-width: 110rem;
   /* Comfortable reading widths for running text. */
   --measure: 72rem;
   --measure-column: 26rem;
+  /* The menu column while setting up a game: players, board, rules and cards. */
+  --measure-setup: 40rem;
+  /* The narrowest a choice tile gets before tiles wrap to fewer columns. */
+  --tile-min: 15rem;
   --measure-narrow: 18rem;
   /* Switches, sliders and dropdowns (lib/ui). */
   --switch-size: 1.5rem;
