@@ -105,6 +105,9 @@
   --review-miss: #a3485f;
   --review-blunder: var(--red);
   --review-badge: 1.5rem;
+  /* Assist marks on the board: a move that wins now, and one that lets the other side win next. */
+  --assist-wins: var(--accent);
+  --assist-loses: #b23a28;
   --review-arrow: var(--review-best);
   --player-wave-height: 3.4rem;
   --player-play-size: 3.2rem;
