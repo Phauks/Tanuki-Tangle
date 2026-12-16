@@ -92,13 +92,13 @@ export class Player {
 }
 
 /** Creates a match and seats two players. Returns them with the first mover first. */
-export async function startMatch(): Promise<{
+export async function startMatch(config?: unknown): Promise<{
   code: string;
   first: Player;
   second: Player;
   tokens: Record<string, string>;
 }> {
-  const code = await createMatch();
+  const code = await createMatch(config);
   const red = await Player.connect(code);
   red.send({ type: "join", name: "Red" });
   const redWelcome = await red.next("welcome");
