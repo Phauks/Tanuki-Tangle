@@ -1,6 +1,6 @@
 /** Words on the play screen: seats, turns, controls and the game log. */
 export default {
-  seats: { red: "Red", blue: "Blue" },
+  seats: { red: "Red", blue: "Blue", green: "Green", gold: "Gold" },
   /** Player colours, also used as the players' names in a game ("Green to move"). */
   colors: {
     red: "Red",
@@ -146,6 +146,10 @@ export default {
     hillHeld: "{seat} holds the hill ({count} of {needed}).",
     stuck: "{piece} is stuck in the mire and cannot move next turn.",
     closed: "The sinkhole caves in behind it.",
+    /** Three and four player games: a player is out, and the others play on. */
+    outCapture: "{seat} is out: {by} captured its Master.",
+    outTemple: "{seat} is out: {by} reached its temple.",
+    outResign: "{seat} resigns and is out.",
     over: "The game is over.",
   },
 };

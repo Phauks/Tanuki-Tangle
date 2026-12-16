@@ -145,3 +145,8 @@ export function formatDate(iso: string): string {
 export function formatTime(time: number): string {
   return new Intl.DateTimeFormat(current.code, { timeStyle: "short" }).format(new Date(time));
 }
+
+/** A clock time with seconds, for when moves were played. */
+export function formatClock(time: number): string {
+  return new Intl.DateTimeFormat(current.code, { timeStyle: "medium" }).format(new Date(time));
+}

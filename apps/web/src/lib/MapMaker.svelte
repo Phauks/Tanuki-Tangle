@@ -196,8 +196,10 @@
       height = Math.max(...map.cells.map((c) => c.y)) + 1;
     } else radius = Math.max(...map.cells.map((c) => Math.max(Math.abs(c.x), Math.abs(c.y), Math.abs(c.x + c.y))));
     cells = Object.fromEntries(map.cells.map((c) => [c.id, { ...c }]));
-    master = map.start.red.master;
-    students = [...map.start.red.students];
+    // The map maker draws Red's side and mirrors it for Blue.
+    const redStart = map.start.red ?? { master: map.center, students: [] };
+    master = redStart.master;
+    students = [...redStart.students];
     temples = templesOf(map, "red");
     hills = [...(map.hills ?? [])];
     center = map.center;

@@ -10,6 +10,7 @@ import {
   legalActions,
   validateConfig,
   viewFor,
+  handOf,
 } from "../src";
 import type { Action, GameState, MatchConfig, Piece, Seat } from "../src";
 
@@ -105,8 +106,8 @@ describe("setup", () => {
     expect(board.cells).toHaveLength(29);
     const counts = [-2, -1, 0, 1, 2].map((q) => board.cells.filter((c) => c.x === q).length);
     expect(counts).toEqual([5, 6, 7, 6, 5]);
-    expect(board.start.red.master).toBe("0,3");
-    expect(board.start.blue.master).toBe("0,-3");
+    expect(board.start.red?.master).toBe("0,3");
+    expect(board.start.blue?.master).toBe("0,-3");
   });
 });
 
@@ -247,7 +248,7 @@ describe("Knowledge", () => {
     expect(s.lastEvents).toContainEqual({ type: "reserve-drawn", seat: "blue", card: "base/frog" });
     // Blue may now take the reserve Frog instead of the waiting Tiger; Tiger goes to the reserve.
     s = mustApply(s, "blue", { type: "move", card: "base/ox", from: "4,4", to: "4,3", take: "base/frog" });
-    expect(s.hands.blue.sort()).toEqual(["base/frog", "base/monkey"]);
+    expect(handOf(s, "blue").sort()).toEqual(["base/frog", "base/monkey"]);
     expect(s.modules.knowledge?.reserve.blue).toEqual(["base/tiger"]);
     expect(s.spare).toBe("base/ox");
   });
@@ -380,7 +381,7 @@ describe("views", () => {
     expect(v.deck).toEqual([]);
     expect(v.deckSize).toBe(11);
     expect(v.random).toBe(0);
-    expect(Object.keys(v.cards).sort()).toEqual([...s.hands.red, ...s.hands.blue, s.spare].sort());
+    expect(Object.keys(v.cards).sort()).toEqual([...handOf(s, "red"), ...handOf(s, "blue"), s.spare].sort());
     // A view still answers legal moves for the browser.
     expect(legalActions(v, s.firstPlayer)).toEqual(legalActions(s, s.firstPlayer));
   });

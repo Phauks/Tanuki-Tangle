@@ -7,6 +7,9 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      review:
+        "Replays play like a music player, with a game review that labels every move, says why it was good or bad and shows the better move. The in-game history has the same player, every move shows the time it was made, and the review works several moves at once.",
+      slowCoin: "The opening coin toss is slower, so you can follow it and see who goes first.",
       setupLeft:
         "Setting up a game happens on the left (players, board, rules and cards, each choice a box you press), and the right shows the game as it will be played, with each board's size.",
       animals:

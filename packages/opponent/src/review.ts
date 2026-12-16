@@ -92,7 +92,41 @@ export interface MoveReview {
   bestFinish: number | null;
   /** How many single moves ahead the search looked. */
   depth: number;
+  /**
+   * The play the search expects after the move that was played: each side's
+   * best reply in turn, a few moves long. The coach notes read it to say what
+   * the move leads to.
+   */
+  line: { seat: Seat; action: Action }[];
+  /** The better move followed by the play expected after it. Empty when the played move was as good. */
+  bestLine: { seat: Seat; action: Action }[];
+  /** The mover's win chance with the next best move, when this one was the best. */
+  winSecond: number | null;
+  /**
+   * What the label was worked out from, apart from the move before. Kept so
+   * moves can be searched out of order (several at once) and labelled in order
+   * afterwards with `settleReview`. Null for actions that are not moves.
+   */
+  basis: ClassifyBasis | null;
+  /** True for a non-move that does not end the game: it keeps the chance from the move before. */
+  carries: boolean;
 }
+
+/** The parts of a label that come from this move's own search. */
+export interface ClassifyBasis {
+  lost: number;
+  onlyMove: boolean;
+  isBest: boolean;
+  secondLost: number | null;
+  winBest: number;
+  winPlayed: number;
+  sacrifice: boolean;
+  /** The best move forced a win and the played one did not. */
+  missedWin?: boolean;
+}
+
+/** How many moves of expected play a review keeps. */
+const LINE_PLIES = 6;
 
 export interface ReviewOptions {
   /** Most thinking time per move, in milliseconds (default 1500). */
@@ -145,20 +179,26 @@ function finishTurns(score: number): number | null {
 interface Scored {
   moves: RootScore[];
   depth: number;
+  searcher: Searcher | null;
 }
 
 function scoreRoot(state: GameState, seat: Seat, options: Required<ReviewOptions>): Scored {
   const now = options.now;
-  const result = new Searcher().search(state, seat, {
+  const searcher = new Searcher();
+  const result = searcher.search(state, seat, {
     maxDepth: options.maxDepth,
     deadline: now() + options.thinkMs,
     now,
     scoreAll: true,
   });
-  if (result.moves.length > 1 || result.moves.length === 0) return result;
+  if (result.moves.length > 1 || result.moves.length === 0) return { ...result, searcher };
   // One move only: the search does not score it, so score it through the reply.
   const only = result.moves[0] as RootScore;
-  return { moves: [{ ...only, score: scoreAfter(state, seat, only.action, options) }], depth: 1 };
+  return {
+    moves: [{ ...only, score: scoreAfter(state, seat, only.action, options) }],
+    depth: 1,
+    searcher: null,
+  };
 }
 
 /** The score, for `seat`, of playing `action`: search the position after it from the other side. */
@@ -220,20 +260,13 @@ function leftHanging(after: GameState, seat: Seat, landed: CellId): boolean {
  *   move was a mistake or worse and this one gave away 5 points or more of that
  *   chance without being a blunder.
  */
-export function classify(input: {
-  lost: number;
-  onlyMove: boolean;
-  isBest: boolean;
-  secondLost: number | null;
-  winBest: number;
-  winPlayed: number;
-  /** The mover's chance before this move, as the review of the move before saw it. */
-  winBefore: number;
-  sacrifice: boolean;
-  punishable: boolean;
-  /** The best move forced a win and the played one did not. */
-  missedWin?: boolean;
-}): MoveClass {
+export function classify(
+  input: ClassifyBasis & {
+    /** The mover's chance before this move, as the review of the move before saw it. */
+    winBefore: number;
+    punishable: boolean;
+  },
+): MoveClass {
   const { lost } = input;
   if (input.onlyMove) return "forced";
   if (input.isBest || lost <= 0.5) {
@@ -302,10 +335,15 @@ export function reviewMove(
       finish: null,
       bestFinish: null,
       depth: 0,
+      line: [],
+      bestLine: [],
+      winSecond: null,
+      basis: null,
+      carries: finished() === null,
     };
   }
 
-  const { moves, depth } = scoreRoot(before, seat, opts);
+  const { moves, depth, searcher } = scoreRoot(before, seat, opts);
   const key = actionKey(played);
   const top = moves[0];
   const found = moves.find((m) => m.key === key);
@@ -324,41 +362,70 @@ export function reviewMove(
     const mover = before.pieces.find((p) => p.cell === played.from);
     sacrifice = !took && mover?.role === "student" && leftHanging(afterState, seat, played.to);
   }
-  const punishable =
-    previous !== null &&
-    previous.seat !== seat &&
-    (previous.kind === "mistake" || previous.kind === "blunder");
-
   const onlyMove = playableActions(before, seat).length <= 1;
-  const winBefore = previous ? (seat === "red" ? previous.redWin : 100 - previous.redWin) : 50;
   const missedWin =
     lost >= 5 && pliesToFinish(bestScore) !== null && bestScore > 0 && playedScore < bestScore;
-  const kind = classify({
+  const basis: ClassifyBasis = {
     lost,
     onlyMove,
     isBest,
     secondLost,
     winBest,
     winPlayed,
-    winBefore,
     sacrifice,
-    punishable,
     missedWin,
-  });
+  };
+  const best = isBest || lost <= 0.5 || !top ? null : top.action;
+  /** The expected play after `action`, read from this search. */
+  const lineAfter = (action: Action): { seat: Seat; action: Action }[] => {
+    const result = applyAction(before, seat, action);
+    if (!result.ok || !searcher || result.state.status.kind !== "playing") return [];
+    return searcher.line(result.state, result.state.status.toMove, LINE_PLIES);
+  };
+  return settleReview(
+    {
+      index,
+      seat,
+      kind: null,
+      basis,
+      carries: false,
+      best,
+      line: lineAfter(played),
+      bestLine: best ? [{ seat, action: best }, ...lineAfter(best).slice(0, LINE_PLIES - 1)] : [],
+      winSecond: isBest && second ? winChance(second.score) : null,
+      bestScore,
+      playedScore,
+      winBest,
+      winPlayed,
+      redWin: finished() ?? redAfter(winPlayed),
+      accuracy: moveAccuracy(winBest, winPlayed),
+      finish: finishTurns(playedScore),
+      bestFinish: isBest || lost <= 0.5 ? null : finishTurns(bestScore),
+      depth,
+    },
+    previous,
+  );
+}
+
+/**
+ * Finishes a review with the review of the action just before it: the label
+ * (a failure to punish a mistake, or a player already winning easily, depends
+ * on the move before) and, for a non-move, the chance it keeps. Moves searched
+ * out of order are settled here in order.
+ */
+export function settleReview(review: MoveReview, previous: MoveReview | null): MoveReview {
+  if (!review.basis) {
+    return review.carries ? { ...review, redWin: previous?.redWin ?? 50 } : review;
+  }
+  const seat = review.seat;
+  const winBefore = previous ? (seat === "red" ? previous.redWin : 100 - previous.redWin) : 50;
+  const punishable =
+    previous !== null &&
+    previous.seat !== seat &&
+    (previous.kind === "mistake" || previous.kind === "blunder");
   return {
-    index,
-    seat,
-    kind,
-    best: isBest || lost <= 0.5 || !top ? null : top.action,
-    bestScore,
-    playedScore,
-    winBest,
-    winPlayed,
-    redWin: finished() ?? redAfter(winPlayed),
-    accuracy: moveAccuracy(winBest, winPlayed),
-    finish: finishTurns(playedScore),
-    bestFinish: isBest || lost <= 0.5 ? null : finishTurns(bestScore),
-    depth,
+    ...review,
+    kind: classify({ ...review.basis, winBefore, punishable }),
   };
 }
 

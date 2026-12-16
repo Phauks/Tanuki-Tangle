@@ -17,7 +17,8 @@
   import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
   import CardKey from "./CardKey.svelte";
-  import { cardName, t, tDynamic } from "./i18n/index.svelte";
+  import { cardName, formatClock, t, tDynamic } from "./i18n/index.svelte";
+  import PlayerBar from "./review/PlayerBar.svelte";
   import { session } from "./session.svelte";
   import { sound } from "./sound";
   import { captureCards, playCards } from "./scene/card-flip";
@@ -87,6 +88,8 @@
     game: GameState;
     view: GameState;
     logEnd: number;
+    /** When this state arrived (ms). Null for the first one, which may be a game joined part way. */
+    at: number | null;
   }
   let snapshots = $state.raw<Snapshot[]>([]);
   let reviewing = $state<number | null>(null);
@@ -101,8 +104,8 @@
         reviewing = null;
       }
       const last = snapshots[snapshots.length - 1];
-      if (last && last.game === g) snapshots = [...snapshots.slice(0, -1), { game: g, view: v, logEnd: end }];
-      else snapshots = [...snapshots, { game: g, view: v, logEnd: end }];
+      if (last && last.game === g) snapshots = [...snapshots.slice(0, -1), { ...last, view: v, logEnd: end }];
+      else snapshots = [...snapshots, { game: g, view: v, logEnd: end, at: last ? Date.now() : null }];
     });
   });
   const shown = $derived(reviewing === null ? null : (snapshots[reviewing] ?? null));
@@ -129,6 +132,43 @@
   }
   /** The log lines of the state being looked at, to mark them in the log. */
   const shownLogEnd = $derived(shown ? shown.logEnd : log.length);
+
+  // The History tab's player: the same controls as the replay, stepping through the states seen so far.
+  const historyTotal = $derived(Math.max(0, snapshots.length - 1));
+  const historyStep = $derived(reviewing ?? historyTotal);
+  let historyPlaying = $state(false);
+  const HISTORY_SPEEDS = [0.5, 1, 2, 4];
+  let historySpeed = $state(1);
+  function historySeek(step: number) {
+    const target = Math.max(0, Math.min(historyTotal, step));
+    clearSelection();
+    reviewing = target >= historyTotal ? null : target;
+  }
+  function historyToggle() {
+    if (historyPlaying) {
+      historyPlaying = false;
+      return;
+    }
+    if (reviewing === null) historySeek(0);
+    historyPlaying = true;
+  }
+  $effect(() => {
+    if (!historyPlaying) return;
+    if (reviewing === null) {
+      historyPlaying = false;
+      return;
+    }
+    const timer = setTimeout(() => historySeek(historyStep + 1), 1100 / historySpeed);
+    return () => clearTimeout(timer);
+  });
+  /** A log line's time, on the first line of each move only. */
+  function lineTime(line: number): number | null {
+    const i = snapshotOfLine(line);
+    const snap = snapshots[i];
+    if (!snap || snap.at === null) return null;
+    const start = snapshots[i - 1]?.logEnd ?? 0;
+    return line === start ? snap.at : null;
+  }
 
   type MoveAction = Extract<Action, { type: "move" }>;
 
@@ -570,7 +610,7 @@
           {t("game.hillTitle")}
         </span>
         {#each [topSeat, bottomSeat] as seat (seat)}
-          {@const held = hill.held[seat]}
+          {@const held = hill.held[seat] ?? 0}
           <div class="hill-row {seat}">
             <span class="hill-seat">{seatName(seat)}</span>
             <span class="pips" aria-hidden="true">
@@ -630,10 +670,26 @@
         <Tabs.Trigger value="game" class="tab">{t("game.tabGame")}</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="history" class="tab-content">
+        <div class="history-player">
+          <PlayerBar
+            compact
+            step={historyStep}
+            total={historyTotal}
+            playing={historyPlaying}
+            speed={historySpeed}
+            onseek={historySeek}
+            ontoggle={historyToggle}
+            onspeed={() => (historySpeed = HISTORY_SPEEDS[(HISTORY_SPEEDS.indexOf(historySpeed) + 1) % HISTORY_SPEEDS.length] as number)}
+          />
+        </div>
         <ol class="log" aria-label={t("game.log")} bind:this={logList}>
           {#each log as line, i (i)}
+            {@const at = lineTime(i)}
             <li class:later={i >= shownLogEnd} class:current={i === shownLogEnd - 1}>
-              <button type="button" class="log-line" aria-current={i === shownLogEnd - 1 ? "step" : undefined} onclick={() => lookBack(i)}>{line}</button>
+              <button type="button" class="log-line" aria-current={i === shownLogEnd - 1 ? "step" : undefined} onclick={() => lookBack(i)}>
+                <span>{line}</span>
+                {#if at !== null}<time class="log-time" datetime={new Date(at).toISOString()}>{formatClock(at)}</time>{/if}
+              </button>
             </li>
           {/each}
         </ol>
@@ -1228,9 +1284,27 @@
   .log li.later {
     opacity: 0.5;
   }
+  /* The player stays at the top of the tab while the log scrolls under it. */
+  .history-player {
+    position: sticky;
+    top: calc(-1 * var(--space-2));
+    z-index: 1;
+    margin: calc(-1 * var(--space-2)) 0 var(--space-2);
+    padding-top: var(--space-2);
+    background: var(--surface);
+  }
+  .log-time {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-variant-numeric: tabular-nums;
+  }
   .log-line {
     all: unset;
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-2);
     width: 100%;
     cursor: pointer;
     border-radius: var(--radius);

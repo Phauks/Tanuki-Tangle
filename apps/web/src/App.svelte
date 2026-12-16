@@ -104,8 +104,25 @@
     room = null;
   }
 
+  // A replay opened from History gets its own entry in the browser's history,
+  // so the browser's Back button returns to the History list.
+  function watch(game: SavedGame) {
+    history.pushState({ replay: true }, "");
+    watching = game;
+  }
+  // Leaving a replay goes back to the menu, which still shows History beside it.
+  $effect(() => {
+    if (screen === "history" && !watching) screen = "play";
+  });
+
+  function stopWatching() {
+    if ((history.state as { replay?: boolean } | null)?.replay) history.back();
+    else watching = null;
+  }
+
   // The browser's back and forward buttons move between rooms and the start screen.
   function onAddressChange() {
+    if (!(history.state as { replay?: boolean } | null)?.replay) watching = null;
     room = roomFromAddress();
     if (room) screen = "play";
     void openShared();
@@ -253,7 +270,7 @@
           onreview={(game) => {
             match = null;
             screen = "history";
-            watching = game;
+            watch(game);
           }}
         />
       {/key}
@@ -269,7 +286,7 @@
         onopen={go}
         onwatch={(game) => {
           screen = "history";
-          watching = game;
+          watch(game);
         }}
         busy={creating}
         failure={createFailure}
@@ -288,7 +305,7 @@
       </div>
     </div>
   {:else if watching}
-    <Replay game={watching} onback={() => go("play")} />
+    <Replay game={watching} onback={stopWatching} />
   {/if}
   </div>
 </main>

@@ -60,6 +60,10 @@ export const playerColors = $state<Picks>(load());
 export const seatColors = $state<Record<Seat, PlayerColor>>({
   red: playerColors.mine,
   blue: playerColors.theirs,
+  // The screen shows two players for now; the engine's extra seats for three
+  // and four player games keep their own colours until it shows more.
+  green: "green",
+  gold: "gold",
 });
 
 /**
@@ -80,7 +84,12 @@ function loadAnimal(): Animal {
 }
 export const playerAnimal = $state<{ mine: Animal }>({ mine: loadAnimal() });
 /** The animal each seat is drawn as right now. */
-export const seatAnimals = $state<Record<Seat, Animal>>({ red: "tanuki", blue: "fox" });
+export const seatAnimals = $state<Record<Seat, Animal>>({
+  red: "tanuki",
+  blue: "fox",
+  green: "tanuki",
+  gold: "fox",
+});
 
 /** Pick my animal. */
 export function pickMyAnimal(animal: Animal): void {

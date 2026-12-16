@@ -221,21 +221,31 @@ export function coinFlip(
   draw(winner === "red" ? "blue" : "red");
   coin.addChild(face);
   coin.scale.set(0);
-  const spins = 7;
-  const spin = 0.11;
-  tl.to(coin.scale, { x: 1, y: 1, duration: 0.25, ease: "back.out(2)" }, at);
-  tl.to(coin, { y: y - size * 2.2, duration: spins * spin, ease: "power2.out" }, at + 0.2);
-  tl.to(coin, { y, duration: 0.35, ease: "bounce.out" }, at + 0.2 + spins * spin);
+  // A slow, readable toss: it rises, turns over less and less often as it
+  // falls, bounces once, and rests on the winner long enough to read.
+  const spins = 9;
+  const turns = Array.from({ length: spins }, (_, i) => 0.14 + (0.2 * i) / (spins - 1));
+  const air = turns.reduce((a, b) => a + b, 0);
+  const start = at + 0.35;
+  tl.to(coin.scale, { x: 1, y: 1, duration: 0.4, ease: "back.out(2)" }, at);
+  tl.to(coin, { y: y - size * 2.6, duration: air * 0.45, ease: "power2.out" }, start);
+  tl.to(coin, { y, duration: air * 0.55, ease: "power2.in" }, start + air * 0.45);
+  tl.to(coin, { y: y - size * 0.35, duration: 0.18, ease: "power1.out", yoyo: true, repeat: 1 }, start + air);
+  let t = start;
   for (let i = 0; i < spins; i++) {
-    const t = at + 0.2 + i * spin;
-    tl.to(face.scale, { x: 0, duration: spin / 2, ease: "sine.in" }, t);
+    const turn = turns[i] ?? 0.2;
+    tl.to(face.scale, { x: 0, duration: turn / 2, ease: "sine.in" }, t);
     // Each half turn shows the other face; the last one lands on the winner.
     const showing: Seat = (spins - i) % 2 === 1 ? winner : winner === "red" ? "blue" : "red";
-    tl.call(() => draw(showing), [], t + spin / 2);
-    tl.to(face.scale, { x: 1, duration: spin / 2, ease: "sine.out" }, t + spin / 2);
+    tl.call(() => draw(showing), [], t + turn / 2);
+    tl.to(face.scale, { x: 1, duration: turn / 2, ease: "sine.out" }, t + turn / 2);
+    t += turn;
   }
-  const end = at + 0.2 + spins * spin + 0.35;
-  tl.to(coin.scale, { x: 1.25, y: 1.25, duration: 0.12, yoyo: true, repeat: 1 }, end);
-  tl.to(coin, { alpha: 0, duration: 0.3 }, end + 0.45);
-  tl.call(removeLater(coin), [], end + 0.8);
+  const end = start + air + 0.36;
+  tl.to(coin.scale, { x: 1.25, y: 1.25, duration: 0.2, yoyo: true, repeat: 1 }, end);
+  tl.to(coin, { alpha: 0, duration: 0.5 }, end + 1.3);
+  tl.call(removeLater(coin), [], end + 1.9);
 }
+
+/** How long the coin toss holds the scene before play goes on, in seconds. */
+export const COIN_FLIP_SECONDS = 3.9;

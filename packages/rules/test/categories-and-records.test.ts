@@ -12,6 +12,7 @@ import {
   replayRecord,
   validateConfig,
   validateCustomCard,
+  handOf,
 } from "../src";
 import type { GameRecord, MatchConfig, Seat } from "../src";
 
@@ -35,7 +36,7 @@ describe("card categories", () => {
       modules: [],
     };
     const s = createInitialState(config, "x");
-    const dealt = [...s.hands.red, ...s.hands.blue, s.spare, ...s.deck];
+    const dealt = [...handOf(s, "red"), ...handOf(s, "blue"), s.spare, ...s.deck];
     expect(dealt).toHaveLength(5);
     expect(dealt.some((c) => excluded.includes(c as string))).toBe(false);
     expect(

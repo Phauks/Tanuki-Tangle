@@ -69,6 +69,16 @@ export function describe(events: GameEvent[], state: GameState): string[] {
       case "setup-finished":
         out.push(t("events.setupFinished"));
         break;
+      case "seat-out":
+        out.push(
+          !e.by
+            ? t("events.outResign", { seat: seatName(e.seat) })
+            : t(e.reason === "reached-temple" ? "events.outTemple" : "events.outCapture", {
+                seat: seatName(e.seat),
+                by: seatName(e.by),
+              }),
+        );
+        break;
       case "game-over":
         if (!e.winner) out.push(t("events.over"));
         else

@@ -53,6 +53,11 @@ export interface RuleModule {
   takeChoices?(state: GameState, seat: Seat): CardId[];
   /** Runs when a seat takes a card other than the waiting card. */
   onTakeFromReserve?(state: GameState, seat: Seat, taken: CardId, waiting: CardId | null): void;
+  /**
+   * Runs when a seat goes out of a game of three or more players, after its
+   * pieces and hand are gone, so the module can forget it.
+   */
+  onSeatOut?(state: GameState, seat: Seat): void;
   /** Hides this module's secrets from a viewer. */
   redact?(state: GameState, viewer: Seat | "spectator"): void;
 }

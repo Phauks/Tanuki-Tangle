@@ -1,4 +1,4 @@
-import { applyAction, legalActions, otherSeat, takeChoices, templesOf } from "@game/rules";
+import { applyAction, handOf, legalActions, otherSeat, takeChoices, templesOf } from "@game/rules";
 import type { Action, GameState, Seat } from "@game/rules";
 import { WIN, evaluate, occupancy } from "./evaluate";
 
@@ -78,17 +78,18 @@ export function positionKey(state: GameState, toMove: Seat): string {
   const parts = [
     toMove,
     pieces.join(";"),
-    [...state.hands.red].sort().join(","),
-    [...state.hands.blue].sort().join(","),
+    [...handOf(state, "red")].sort().join(","),
+    [...handOf(state, "blue")].sort().join(","),
     state.spare ?? "",
   ];
   const k = state.modules.knowledge;
-  if (k) parts.push([...k.reserve.red].sort().join(","), [...k.reserve.blue].sort().join(","));
+  if (k)
+    parts.push([...(k.reserve.red ?? [])].sort().join(","), [...(k.reserve.blue ?? [])].sort().join(","));
   const o = state.modules.onikage;
   if (o) {
     const cellOf = (id: string | null) => state.pieces.find((p) => p.id === id)?.cell ?? "-";
     parts.push(
-      `${o.revealed.red ? 1 : 0}${o.revealed.blue ? 1 : 0}${cellOf(o.ninja.red)}/${cellOf(o.ninja.blue)}`,
+      `${o.revealed.red ? 1 : 0}${o.revealed.blue ? 1 : 0}${cellOf(o.ninja.red ?? null)}/${cellOf(o.ninja.blue ?? null)}`,
     );
   }
   const terrain = state.modules.terrain;
@@ -230,6 +231,44 @@ export class Searcher {
     }
     // A stable sort keeps the earlier (previously better) move first among equal scores.
     return out.sort((a, b) => b.score - a.score);
+  }
+
+  /**
+   * The line of play the last search expects from `state`: each side's best
+   * move in turn, read back from the transposition table. Stops where the
+   * table has no best move, the game ends, or after `plies` moves.
+   */
+  line(state: GameState, seat: Seat, plies: number): { seat: Seat; action: Action }[] {
+    const out: { seat: Seat; action: Action }[] = [];
+    let current = state;
+    let toMove = seat;
+    const seen = new Set<string>();
+    for (let i = 0; i < plies && current.status.kind === "playing"; i++) {
+      const key = positionKey(current, toMove);
+      if (seen.has(key)) break;
+      seen.add(key);
+      const best = this.table.get(key)?.best;
+      if (!best) break;
+      const action = playableActions(current, toMove).find((a) => actionKey(a) === best);
+      if (!action) break;
+      const result = applyAction(current, toMove, action);
+      if (!result.ok) break;
+      out.push({ seat: toMove, action });
+      current = result.state;
+      toMove = current.status.kind === "playing" ? current.status.toMove : otherSeat(toMove);
+    }
+    // The search's last step only checks for a win on the spot without storing it: add that winning move.
+    if (out.length < plies && current.status.kind === "playing") {
+      const seat = current.status.toMove;
+      for (const action of playableActions(current, seat)) {
+        const result = applyAction(current, seat, action);
+        if (result.ok && result.state.status.kind === "finished" && result.state.status.winner === seat) {
+          out.push({ seat, action });
+          break;
+        }
+      }
+    }
+    return out;
   }
 
   /**

@@ -4,7 +4,7 @@ import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/r
 import { animationStarted } from "./activity";
 import { BEAT_SECONDS, type Beat, catchUpSpeed, planBeats } from "./beats";
 import { BoardView } from "./board";
-import { coinFlip, gust, inkSplash, leafFlutter, leafShower, smokePuff } from "./effects";
+import { COIN_FLIP_SECONDS, coinFlip, gust, inkSplash, leafFlutter, leafShower, smokePuff } from "./effects";
 import { type BoardLayout, boardLayout } from "./layout";
 import { type PrintStyleId, print, setPrintStyle } from "./print";
 import { PrintFilter } from "./print-filter";
@@ -27,6 +27,11 @@ export interface Frame {
   top: number;
   width: number;
   viewBox: { x: number; y: number; width: number; height: number };
+}
+
+/** The screen's pixel ratio, up to 4 (past that, extra pixels cost more than they show). */
+function pixelRatio(): number {
+  return Math.min(4, window.devicePixelRatio || 1);
 }
 
 /**
@@ -59,6 +64,7 @@ export class StoryScene {
   private highlights: Highlights | null = null;
   private masked: readonly PieceId[] = [];
   private destroyed = false;
+  private ratioQuery: MediaQueryList | null = null;
   /** Animations queued or playing, so the game can wait until the board is quiet (see activity.ts). */
   private readonly inFlight = new Set<() => void>();
 
@@ -74,7 +80,7 @@ export class StoryScene {
         resizeTo: host,
         backgroundAlpha: 0,
         antialias: true,
-        resolution: Math.min(2, window.devicePixelRatio || 1),
+        resolution: pixelRatio(),
         autoDensity: true,
       });
     } catch (error) {
@@ -101,7 +107,26 @@ export class StoryScene {
     this.applyStyle();
 
     this.app.ticker.add(this.tick);
+    this.watchPixelRatio();
   }
+
+  /**
+   * Browser zoom, or moving the window to another screen, changes the pixel
+   * ratio after the scene started. Follow it, or the scene is drawn for the old
+   * ratio and stretched, which looks soft.
+   */
+  private watchPixelRatio = (): void => {
+    if (this.destroyed) return;
+    const ratio = pixelRatio();
+    if (this.app.renderer.resolution !== ratio) {
+      this.app.renderer.resolution = ratio;
+      this.printFilter.density = ratio;
+      this.app.resize();
+    }
+    this.ratioQuery?.removeEventListener("change", this.watchPixelRatio);
+    this.ratioQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    this.ratioQuery.addEventListener("change", this.watchPixelRatio, { once: true });
+  };
 
   private tick = (): void => {
     this.printFilter.time = performance.now() / 1000;
@@ -234,7 +259,7 @@ export class StoryScene {
       case "coin-flip": {
         const { minX, maxX, minY, maxY } = this.layout ?? { minX: 0, maxX: 0, minY: 0, maxY: 0 };
         coinFlip(this.effectLayer, (minX + maxX) / 2, (minY + maxY) / 2, size * 0.4, beat.winner, tl, at);
-        return at + 1.6;
+        return at + COIN_FLIP_SECONDS;
       }
       case "hop": {
         const mover = this.puppets.get(beat.piece);
@@ -421,6 +446,7 @@ export class StoryScene {
 
   destroy(): void {
     this.destroyed = true;
+    this.ratioQuery?.removeEventListener("change", this.watchPixelRatio);
     for (const finished of this.inFlight) finished();
     this.inFlight.clear();
     for (const puppet of this.puppets.values()) puppet.destroy();
