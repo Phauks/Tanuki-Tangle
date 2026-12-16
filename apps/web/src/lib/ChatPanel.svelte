@@ -5,6 +5,7 @@
    * who speak different languages can still say "good game"), and a box for
    * their own words. Spectators never see it; the server doesn't send them chat.
    */
+  import Toggle from "./ui/Toggle.svelte";
   import { CHAT_PHRASES, MAX_CHAT_LENGTH, cleanChatText, type ChatLine, type ChatPhrase } from "@game/protocol";
   import type { Seat } from "@game/rules";
   import { formatTime, t } from "./i18n/index.svelte";
@@ -93,10 +94,7 @@
     <button type="submit" disabled={!canSend || !draft.trim()}>{t("online.chat.send")}</button>
   </form>
 
-  <label class="hide">
-    <input type="checkbox" checked={hidden} onchange={(e) => onhide(e.currentTarget.checked)} />
-    {t("online.chat.hide")}
-  </label>
+  <div class="hide"><Toggle label={t("online.chat.hide")} checked={hidden} onchange={onhide} /></div>
 </div>
 
 <style>
@@ -192,9 +190,7 @@
     color: var(--ink);
   }
   .hide {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
+    display: block;
     font-size: var(--text-small);
     color: var(--muted);
   }
