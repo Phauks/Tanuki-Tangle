@@ -9,8 +9,11 @@
   import { PAUSE_MAX, PAUSE_MIN, computerPace, setComputerPause } from "./opponent/pace.svelte";
   import { clearPicture, profile, setPictureFromFile } from "./profile.svelte";
   import { PRINT_STYLE_IDS, type PrintStyleId } from "./scene/print";
-  import { setPaintedBoard, setSceneEnabled, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
+  import { LOCATION_IDS, type LocationId, setSceneEnabled, setSceneLocation, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
   import type { SoundSettings } from "./storage";
+  import Dropdown from "./ui/Dropdown.svelte";
+  import Range from "./ui/Range.svelte";
+  import Toggle from "./ui/Toggle.svelte";
 
   interface Props {
     levels: SoundSettings;
@@ -56,60 +59,49 @@
   </div>{/if}
   <div class="section">
     <span class="heading">{t("sound.label")}</span>
-    <label class="row">
-      <input type="checkbox" checked={!levels.muted} onchange={(e) => (levels.muted = !(e.currentTarget as HTMLInputElement).checked)} />
-      {t("settings.soundOn")}
-    </label>
-    <label class="row" class:off={levels.muted}>
-      <span>{t("sound.music")}</span>
-      <input type="range" min="0" max="1" step="0.05" bind:value={levels.music} disabled={levels.muted} />
-    </label>
-    <label class="row" class:off={levels.muted}>
-      <span>{t("sound.effects")}</span>
-      <input type="range" min="0" max="1" step="0.05" bind:value={levels.effects} disabled={levels.muted} />
-    </label>
+    <Toggle label={t("settings.soundOn")} checked={!levels.muted} onchange={(on) => (levels.muted = !on)} />
+    <Range label={t("sound.music")} bind:value={levels.music} disabled={levels.muted} />
+    <Range label={t("sound.effects")} bind:value={levels.effects} disabled={levels.muted} />
   </div>
   <div class="section">
     <span class="heading">{t("scene.label")}</span>
-    <label class="row">
-      <input type="checkbox" checked={sceneSettings.enabled} onchange={(e) => setSceneEnabled((e.currentTarget as HTMLInputElement).checked)} />
-      {t("settings.sceneOn")}
-    </label>
-    <label class="row" class:off={!sceneSettings.enabled}>
-      <span>{t("scene.look")}</span>
-      <select value={sceneSettings.style} disabled={!sceneSettings.enabled} onchange={(e) => setSceneStyle((e.currentTarget as HTMLSelectElement).value as PrintStyleId)}>
-        {#each PRINT_STYLE_IDS as id (id)}<option value={id}>{t(`scene.looks.${id}`)}</option>{/each}
-      </select>
-    </label>
-    <label class="row" class:off={!sceneSettings.enabled}>
-      <input type="checkbox" checked={sceneSettings.paintedBoard} disabled={!sceneSettings.enabled} onchange={(e) => setPaintedBoard((e.currentTarget as HTMLInputElement).checked)} />
-      {t("scene.paintedBoard")}
-    </label>
+    <Toggle label={t("settings.sceneOn")} checked={sceneSettings.enabled} onchange={setSceneEnabled} />
+    <Dropdown
+      label={t("scene.look")}
+      value={sceneSettings.style}
+      items={PRINT_STYLE_IDS.map((id) => ({ value: id, label: t(`scene.looks.${id}`) }))}
+      disabled={!sceneSettings.enabled}
+      onchange={(id) => setSceneStyle(id as PrintStyleId)}
+    />
+    <Dropdown
+      label={t("scene.location")}
+      value={sceneSettings.location}
+      items={LOCATION_IDS.map((id) => ({ value: id, label: t(`scene.locations.${id}`) }))}
+      disabled={!sceneSettings.enabled}
+      onchange={(id) => setSceneLocation(id as LocationId)}
+    />
   </div>
   <div class="section">
     <span class="heading">{t("settings.computer")}</span>
-    <label class="row">
-      <span>{t("settings.computerPause")}</span>
-      <input
-        type="range"
-        min={PAUSE_MIN}
-        max={PAUSE_MAX}
-        step="0.25"
-        value={computerPace.seconds}
-        oninput={(e) => setComputerPause(Number((e.currentTarget as HTMLInputElement).value))}
-      />
-    </label>
+    <Range
+      label={t("settings.computerPause")}
+      bind:value={() => computerPace.seconds, setComputerPause}
+      min={PAUSE_MIN}
+      max={PAUSE_MAX}
+      step={0.25}
+      valueText={t("settings.computerPauseValue", { count: computerPace.seconds, seconds: computerPace.seconds })}
+    />
     <span class="hint">{t("settings.computerPauseValue", { count: computerPace.seconds, seconds: computerPace.seconds })}</span>
   </div>
   <!-- Shown even with one language, so players know where to find it. -->
   {#if LANGUAGES.length > 0}
     <div class="section">
-      <label class="row">
-        <span>{t("nav.language")}</span>
-        <select value={languageCode()} onchange={(e) => setLanguage((e.currentTarget as HTMLSelectElement).value)}>
-          {#each LANGUAGES as language (language.code)}<option value={language.code}>{language.name}</option>{/each}
-        </select>
-      </label>
+      <Dropdown
+        label={t("nav.language")}
+        value={languageCode()}
+        items={LANGUAGES.map((language) => ({ value: language.code, label: language.name }))}
+        onchange={setLanguage}
+      />
     </div>
   {/if}
 </div>
@@ -132,21 +124,6 @@
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.06em;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-  .row:has(input[type="checkbox"]) {
-    justify-content: flex-start;
-  }
-  .row.off {
-    opacity: 0.5;
-  }
-  .row input[type="range"] {
-    width: calc(3 * var(--tap-size));
   }
   .hint {
     font-size: var(--text-small);

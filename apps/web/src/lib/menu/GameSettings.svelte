@@ -12,6 +12,7 @@
   import { t, tDynamic } from "../i18n/index.svelte";
   import { buildConfig, resolveChoice } from "../match";
   import SceneBoard from "../scene/SceneBoard.svelte";
+  import Toggle from "../ui/Toggle.svelte";
   import type { Preferences } from "../storage";
 
   interface Props {
@@ -108,13 +109,12 @@
       <fieldset>
         <legend class="visually-hidden">{t("setup.rules")}</legend>
         {#each MODULE_ORDER as id (id)}
-          <label class="rule">
-            <input type="checkbox" checked={prefs.modules.includes(id)} onchange={() => toggleModule(id)} />
-            <span>
-              <strong>{tDynamic(`rules.${id}.name`, {}, RULE_MODULES[id].name)}</strong>
-              <span class="hint">{tDynamic(`rules.${id}.description`, {}, RULE_MODULES[id].description)}</span>
-            </span>
-          </label>
+          <Toggle
+            label={tDynamic(`rules.${id}.name`, {}, RULE_MODULES[id].name)}
+            hint={tDynamic(`rules.${id}.description`, {}, RULE_MODULES[id].description)}
+            checked={prefs.modules.includes(id)}
+            onchange={() => toggleModule(id)}
+          />
           {#if id === "hill" && prefs.modules.includes("hill")}
             <label class="sub-option">
               {t("setup.hillTurns")}
@@ -178,7 +178,7 @@
   .game-settings :global(.section-body:focus-visible) {
     outline: var(--keyline) solid var(--accent);
   }
-  .game-settings :global(.board-body) {
+  .game-settings :global(.board-body:not([hidden])) {
     display: grid;
     grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr);
     gap: var(--space-4);
@@ -219,20 +219,6 @@
     border: none;
     display: grid;
     gap: var(--space-3);
-  }
-  .rule {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--space-2);
-    align-items: start;
-  }
-  .rule > span {
-    display: grid;
-    gap: var(--space-1);
-  }
-  .hint {
-    font-size: var(--text-small);
-    color: var(--muted);
   }
   .sub-option {
     display: flex;

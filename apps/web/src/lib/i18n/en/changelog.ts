@@ -7,7 +7,7 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
-      menu: "A new main menu: New Game, Join Game, Design Card, Design Map, History, Changelog and Settings, with the game's board, rules and cards always on the right. Room codes go in six boxes, rooms can be listed publicly, and Find a player pairs you with someone.",
+      menu: "A new main menu: New Game, Join Game, Design (cards and maps), History, Changelog and Settings, with the game's board, rules and cards always on the right. Room codes go in six boxes, rooms can be listed publicly, and Find a player pairs you with someone.",
       noScroll: "Every screen fits a laptop without scrolling.",
       cardSeal:
         "Cards can carry flavor text and a seal character, and one card can give the Master and the Students different moves.",

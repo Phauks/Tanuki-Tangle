@@ -244,14 +244,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  svg {
-    transition: transform 0.35s ease;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    svg {
-      transition: none;
-    }
-  }
+  /* Turning a card swaps its grid at once: no spin, which felt nauseating. */
   .card.flipped svg {
     transform: rotate(180deg);
   }

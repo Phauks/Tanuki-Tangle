@@ -245,14 +245,16 @@ export type ChatSendMessage =
   | { type: "chat"; phrase: ChatPhrase; text?: never };
 
 /**
- * Asks the other player to let the sender take back their last move. Only
- * the move just played can be taken back, and only by the seat that played
- * it, before the other player has moved.
+ * Asks the other player to let the game go back to an earlier position,
+ * taking back every move after it. Either seated player may ask, during play
+ * or after the game has ended.
  */
 export interface UndoRequestMessage {
   type: "undo-request";
-  /** The move to take back: the moveNumber of the latest state. */
+  /** The moveNumber of the latest state, so a request can't land on a game that has moved on. */
   moveNumber: number;
+  /** The position to go back to: the game as it was after this many moves (0 is the start). */
+  to: number;
 }
 
 /** The other player's answer to an undo request. */
@@ -305,16 +307,18 @@ export interface StateMessage<View = unknown, Status = unknown, Action = unknown
 }
 
 /**
- * A request to take back a move. "asked" is sent with every state while the
- * request waits for an answer. "accepted" comes once, with the state the move
- * was taken back to (its moveNumber is one less). "declined" comes once, with
+ * A request to go back to an earlier position. "asked" is sent with every
+ * state while the request waits for an answer. "accepted" comes once, with
+ * the state gone back to (its moveNumber is `to`). "declined" comes once, with
  * the unchanged state. Playing a move instead of answering declines too.
  */
 export interface UndoInfo {
-  /** The seat that asked, which played the move. */
+  /** The seat that asked. */
   seat: Seat;
-  /** The move asked about. */
+  /** The moveNumber when it was asked. */
   moveNumber: number;
+  /** The position asked for: the game after this many moves. */
+  to: number;
   answer: "asked" | "accepted" | "declined";
 }
 
@@ -435,8 +439,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return text ? { type: "chat", text } : null;
     }
     case "undo-request": {
-      if (!isMoveNumber(data.moveNumber)) return null;
-      return { type: "undo-request", moveNumber: data.moveNumber };
+      if (!isMoveNumber(data.moveNumber) || !isMoveNumber(data.to) || data.to >= data.moveNumber) return null;
+      return { type: "undo-request", moveNumber: data.moveNumber, to: data.to };
     }
     case "undo-reply": {
       if (!isMoveNumber(data.moveNumber) || typeof data.accept !== "boolean") return null;

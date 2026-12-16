@@ -72,6 +72,13 @@
   let host = $state<HTMLDivElement | null>(null);
   let svg = $state<SVGSVGElement | null>(null);
   let scene = $state<StoryScene | null>(null);
+  /** Set when the scene could not start (no WebGL), so the plain board shows instead. */
+  let failed = $state(false);
+  /**
+   * The scene is on: lay the board out for it from the first frame, as a see-through
+   * click layer over the sand, so the plain board never shows first and then swaps.
+   */
+  const live = $derived(sceneSettings.enabled && !failed);
   const motion = $derived(motionAllowed());
 
   // Start the scene when it is switched on, and tear it down when it is switched off.
@@ -85,6 +92,7 @@
         created?.destroy();
         return;
       }
+      if (!created) failed = true;
       made = created;
       scene = created;
     });
@@ -101,10 +109,6 @@
 
   $effect(() => {
     scene?.setStyle(sceneSettings.style);
-  });
-
-  $effect(() => {
-    scene?.setPaintedBoard(sceneSettings.paintedBoard);
   });
 
   // Keep the scene lined up with the SVG board as the page resizes.
@@ -153,7 +157,7 @@
   });
 </script>
 
-<div class="stage" class:live={!!scene} bind:this={host}>
+<div class="stage" class:live bind:this={host}>
   <div class="board-slot">
     <Board
       {board}
@@ -173,7 +177,7 @@
       {oncell}
       {arrows}
       {badge}
-      overlay={!!scene}
+      overlay={live}
       bind:element={svg}
     />
   </div>
@@ -194,6 +198,7 @@
     --scene-pad-x: calc(2 * var(--scene-pad-side));
     --scene-pad-y: calc(var(--scene-pad-top) + var(--scene-pad-bottom));
     padding: var(--scene-pad-top) var(--scene-pad-side) var(--scene-pad-bottom);
+    background: var(--garden-sand);
     box-shadow: 0 0.4rem 1.2rem rgb(43 38 34 / 0.18);
   }
   .board-slot {

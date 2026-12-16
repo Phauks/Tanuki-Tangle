@@ -1,16 +1,19 @@
 <script lang="ts">
   /**
    * The start screen, laid out like a video game's main menu. The left column
-   * is the menu: a path at the top ("Main Menu › New Game › CPU") whose
-   * earlier steps go back, and the current page's choices under it. The right
+   * is the menu: the page's title, a Back button on every submenu (Escape
+   * goes back too), and the page's choices under it. The right
    * side always shows what the next game is played with (board, rules, cards).
    *
    *   Main Menu → New Game → Local Game / Online Game / CPU
-   *             → Join Game · Design Card · Design Map · History · Changelog · Settings
+   *             → Design → Design Card / Design Map
+   *             → Join Game · History · Changelog · Settings
    */
   import { listPublicRooms } from "@game/protocol/client";
   import { normalizeRoomCode, type PublicRoom } from "@game/protocol";
   import { LEVEL_ORDER } from "@game/opponent";
+  import Dropdown from "../ui/Dropdown.svelte";
+  import Toggle from "../ui/Toggle.svelte";
   import { validateConfig } from "@game/rules";
   import type { BoardDefinition, CardDefinition, MatchConfig } from "@game/rules";
   import { fly } from "svelte/transition";
@@ -42,7 +45,7 @@
 
   let { prefs = $bindable(), levels = $bindable(), maps, customCards, onstart, onfind, onjoin, onopen, busy = false, failure = "" }: Props = $props();
 
-  type Page = "main" | "new" | "local" | "cpu" | "online" | "join" | "settings";
+  type Page = "main" | "new" | "local" | "cpu" | "online" | "join" | "design" | "settings";
   let stack = $state<Page[]>(["main"]);
   const page = $derived(stack[stack.length - 1] ?? "main");
   /** Which way the pages slide: forward into a submenu, or back out of one. */
@@ -55,6 +58,7 @@
     cpu: "menu.cpu",
     online: "menu.onlineGame",
     join: "menu.joinGame",
+    design: "menu.design",
     settings: "menu.settings",
   };
 
@@ -120,11 +124,14 @@
   const items: { label: Parameters<typeof t>[0]; go: () => void }[] = [
     { label: "menu.newGame", go: () => open("new") },
     { label: "menu.joinGame", go: () => open("join") },
-    { label: "menu.designCard", go: () => onopen("cards") },
-    { label: "menu.designMap", go: () => onopen("maps") },
+    { label: "menu.design", go: () => open("design") },
     { label: "menu.history", go: () => onopen("history") },
     { label: "menu.changelog", go: () => onopen("changelog") },
     { label: "menu.settings", go: () => open("settings") },
+  ];
+  const designs: { label: Parameters<typeof t>[0]; go: () => void }[] = [
+    { label: "menu.designCard", go: () => onopen("cards") },
+    { label: "menu.designMap", go: () => onopen("maps") },
   ];
   const modes: { label: Parameters<typeof t>[0]; page: Page }[] = [
     { label: "menu.localGame", page: "local" },
@@ -162,25 +169,24 @@
 
 <div class="menu-screen">
   <nav class="menu" aria-label={t("menu.label")}>
-    <ol class="path" aria-label={t("menu.path")}>
-      {#each stack as step, i (i)}
-        <li>
-          {#if i < stack.length - 1}
-            <button type="button" class="crumb" onclick={() => backTo(i)}>
-              {t(titles[step])}
-            </button>
-          {:else}
-            <h2 aria-current="page">{t(titles[step])}</h2>
-          {/if}
-        </li>
-      {/each}
-    </ol>
+    <div class="head">
+      {#if stack.length > 1}
+        <button type="button" class="back" onclick={() => backTo(stack.length - 2)}><span aria-hidden="true">‹</span> {t("menu.back")}</button>
+      {/if}
+      <h2>{t(titles[page])}</h2>
+    </div>
 
     {#key page}
       <div class="page" in:slide>
         {#if page === "main"}
           <ul class="items">
             {#each items as item (item.label)}
+              <li><button type="button" class="item" onclick={item.go}>{t(item.label)}</button></li>
+            {/each}
+          </ul>
+        {:else if page === "design"}
+          <ul class="items">
+            {#each designs as item (item.label)}
               <li><button type="button" class="item" onclick={item.go}>{t(item.label)}</button></li>
             {/each}
           </ul>
@@ -202,36 +208,30 @@
           {@render startButton(t("setup.start"), () => config && onstart(config))}
         {:else if page === "cpu"}
           {@render swatches(t("settings.yourColor"), playerColors.mine, PLAYER_COLORS, pickMyColor)}
-          <label class="field">
-            {t("setup.computerPlays")}
-            <select bind:value={prefs.computerSeat}>
-              <option value="blue">{t("sides.foxes")}</option>
-              <option value="red">{t("sides.tanuki")}</option>
-            </select>
-          </label>
-          <label class="field">
-            {t("opponent.difficulty")}
-            <select bind:value={prefs.level}>
-              {#each LEVEL_ORDER as id (id)}<option value={id}>{t(`opponent.levels.${id}`)}</option>{/each}
-            </select>
+          <Dropdown
+            label={t("setup.computerPlays")}
+            bind:value={prefs.computerSeat}
+            items={[
+              { value: "blue", label: t("sides.foxes") },
+              { value: "red", label: t("sides.tanuki") },
+            ]}
+          />
+          <div class="field">
+            <Dropdown label={t("opponent.difficulty")} bind:value={prefs.level} items={LEVEL_ORDER.map((id) => ({ value: id, label: t(`opponent.levels.${id}`) }))} />
             <span class="hint">{t(`opponent.hints.${prefs.level}`)}</span>
-          </label>
-          <label class="field">
-            {t("setup.computerColor")}
-            <select bind:value={prefs.computerColor}>
-              <option value="random">{t("setup.colorRandom")}</option>
-              {#each PLAYER_COLORS.filter((c) => c !== playerColors.mine) as color (color)}
-                <option value={color}>{t(`colors.${color}`)}</option>
-              {/each}
-            </select>
-          </label>
+          </div>
+          <Dropdown
+            label={t("setup.computerColor")}
+            bind:value={prefs.computerColor}
+            items={[
+              { value: "random", label: t("setup.colorRandom") },
+              ...PLAYER_COLORS.filter((c) => c !== playerColors.mine).map((color) => ({ value: color, label: t(`colors.${color}`) })),
+            ]}
+          />
           {@render startButton(t("setup.start"), () => config && onstart(config))}
         {:else if page === "online"}
           {@render swatches(t("settings.yourColor"), playerColors.mine, PLAYER_COLORS, pickMyColor)}
-          <label class="check">
-            <input type="checkbox" bind:checked={publicRoom} />
-            <span>{t("menu.publicRoom")} <span class="hint">{t("menu.publicRoomHint")}</span></span>
-          </label>
+          <Toggle label={t("menu.publicRoom")} hint={t("menu.publicRoomHint")} bind:checked={publicRoom} />
           {#if publicRoom}
             <label class="field">
               {t("menu.roomLabel")}
@@ -263,7 +263,9 @@
           <div class="rooms">
             <div class="rooms-head">
               <h3>{t("menu.openRooms")}</h3>
-              <button type="button" class="quiet" onclick={loadRooms}>{t("menu.refresh")}</button>
+              <button type="button" class="refresh" aria-label={t("menu.refresh")} title={t("menu.refresh")} onclick={loadRooms}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></svg>
+              </button>
             </div>
             {#if roomsProblem}
               <p class="hint">{roomsProblem}</p>
@@ -312,36 +314,25 @@
     box-shadow: var(--shadow-print);
     overflow: hidden;
   }
-  .path {
+  /* The menu's title, with a Back button in front of it on every submenu. */
+  .head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-2);
-    margin: 0;
+    align-items: center;
+    gap: var(--space-3);
     padding: 0 0 var(--space-2);
-    list-style: none;
     border-bottom: var(--keyline) solid var(--ink);
   }
-  .path li + li::before {
-    content: "›";
-    margin-right: var(--space-2);
-    color: var(--muted);
-  }
-  .path li {
-    display: flex;
-    align-items: baseline;
-  }
-  .crumb {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--muted);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .crumb:hover,
-  .crumb:focus-visible {
-    color: var(--ink);
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--tap-size);
+    padding: 0 var(--space-3);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-print);
+    font-weight: 700;
   }
   h2 {
     margin: 0;
@@ -381,12 +372,6 @@
   .field {
     display: grid;
     gap: var(--space-1);
-  }
-  .check {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--space-2);
-    align-items: start;
   }
   .hint {
     margin: 0;
@@ -437,6 +422,25 @@
     gap: var(--space-2);
     padding-top: var(--space-3);
     border-top: var(--keyline) solid var(--line);
+  }
+  .refresh {
+    width: var(--tap-size);
+    height: var(--tap-size);
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: var(--keyline) solid var(--ink);
+    border-radius: 50%;
+    background: var(--surface);
+  }
+  .refresh svg {
+    width: 60%;
+    height: 60%;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .rooms-head {
     display: flex;

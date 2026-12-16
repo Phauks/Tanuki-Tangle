@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Toggle from "../ui/Toggle.svelte";
   import { MOVE_CLASSES, playerAccuracy, tally } from "@game/opponent";
   import type { MoveClass, MoveReview } from "@game/opponent";
   import type { Action, GameRecord, GameState, Seat } from "@game/rules";
@@ -223,7 +224,7 @@
                 {#each reasons.better as line, i (i)}<li>{line}</li>{/each}
               </ul>
             {/if}
-            <label class="toggle"><input type="checkbox" bind:checked={showBest} /> {t("review.showBest")}</label>
+            <div class="toggle"><Toggle label={t("review.showBest")} bind:checked={showBest} /></div>
           {/if}
           <p class="note">{t("review.winChange", { seat: seatName(entry.seat), before: chance(current.winBest), after: chance(current.winPlayed) })}</p>
         {:else if working && entry.action.type !== "choose-ninja" && entry.action.type !== "draft-pick"}
@@ -405,9 +406,7 @@
     color: var(--review-best);
   }
   .toggle {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
+    display: block;
     font-size: var(--text-small);
     margin-bottom: var(--space-2);
   }
