@@ -7,6 +7,8 @@
    * base cards.
    */
   import { createInitialState } from "@game/rules";
+  import { fade } from "svelte/transition";
+  import { motionAllowed } from "../scene/settings.svelte";
   import type { BoardDefinition, CardDefinition, CardSetId, GameState, ModuleId } from "@game/rules";
   import { t } from "../i18n/index.svelte";
   import { buildConfig, resolveChoice } from "../match";
@@ -52,6 +54,7 @@
   <div class="preview">
     {#if preview}
       {#key `${prefs.board}:${seatColors.red}:${seatColors.blue}:${seatAnimals.red}`}
+        <div class="scene" in:fade={{ duration: motionAllowed() ? 180 : 0 }}>
         <SceneBoard
           board={preview.board}
           pieces={preview.pieces}
@@ -67,6 +70,7 @@
           lastMove={null}
           oncell={() => {}}
         />
+        </div>
       {/key}
     {:else}
       <p class="note">{t("menu.previewNone")}</p>
@@ -82,6 +86,10 @@
     /* The page's width less the menu column, gaps and frames (a percentage can't size the scene's stage). */
     --board-max-w: calc(100vw - var(--menu-column) - 6rem);
     --board-max-h: calc(100dvh - 12rem);
+  }
+  .scene {
+    display: grid;
+    justify-items: center;
   }
   .note {
     margin: 0;

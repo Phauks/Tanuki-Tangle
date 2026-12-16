@@ -22,7 +22,7 @@
   let { label, hint, description, selected, role = "radio", disabled = false, onclick, aside }: Props = $props();
 </script>
 
-<button type="button" class="tile" {role} aria-checked={selected} title={description} {disabled} {onclick}>
+<button type="button" class="tile" {role} aria-checked={selected} title={description ?? hint} {disabled} {onclick}>
   <span class="row">
     <span class="label">{label}</span>
     {#if aside}<span class="aside">{@render aside()}</span>{/if}
@@ -101,5 +101,11 @@
     color: var(--muted);
     font-size: var(--text-label);
     line-height: 1.3;
+    /* Long rules stay short here; the whole text is the tooltip. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--hint-lines);
+    line-clamp: var(--hint-lines);
+    overflow: hidden;
   }
 </style>

@@ -33,6 +33,8 @@
     /** Pieces stuck in a mire and caved-in sinkholes, when the Terrain rules are on. */
     marks?: TerrainMarks;
     oncell: (cell: CellId) => void;
+    /** The cell under the pointer or keyboard focus, or null when it leaves the board. */
+    onhover?: (cell: CellId | null) => void;
     /**
      * A piece is being dragged: `at` is where it is now, in board units, and
      * null when it is let go (`dropped` is true when it was let go on a square
@@ -58,7 +60,7 @@
     warnings?: Map<CellId, { kind: "wins" | "loses"; label: string }>;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, spotlight = null, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, ondrag, overlay = false, element = $bindable(null), arrows = [], badge = null, warnings }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, spotlight = null, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, onhover, ondrag, overlay = false, element = $bindable(null), arrows = [], badge = null, warnings }: Props = $props();
 
   const layout = $derived(boardLayout(board, upsideDown));
 
@@ -215,6 +217,10 @@
       tabindex="0"
       aria-label={cellLabel(cell.id, temple)}
       onclick={() => oncell(cell.id)}
+      onpointerenter={() => onhover?.(cell.id)}
+      onpointerleave={() => onhover?.(null)}
+      onfocus={() => onhover?.(cell.id)}
+      onblur={() => onhover?.(null)}
       onkeydown={(e) => (e.key === "Enter" || e.key === " ") && oncell(cell.id)}
     >
       {#if board.topology === "square"}

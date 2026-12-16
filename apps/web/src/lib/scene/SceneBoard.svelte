@@ -40,6 +40,7 @@
     /** Pieces stuck in a mire and caved-in sinkholes. */
     marks?: TerrainMarks;
     oncell: (cell: CellId) => void;
+    onhover?: (cell: CellId | null) => void;
     /** Arrows over the board, such as a game review's better move. */
     arrows?: { from: CellId; to: CellId }[];
     /** A review label's mark on a cell's corner. */
@@ -68,6 +69,7 @@
     hills = [],
     marks,
     oncell,
+    onhover,
     arrows = [],
     badge = null,
     warnings,
@@ -202,6 +204,7 @@
       {hills}
       {marks}
       {oncell}
+      {onhover}
       ondrag={(from, at, dropped) => scene?.dragPiece(from, at, dropped)}
       {arrows}
       {badge}
