@@ -5,14 +5,14 @@
    * tab. Every choice is a box you press. The right side of the menu shows
    * the game these choices make (GamePreview.svelte).
    */
-  import { MODULE_ORDER, RULE_MODULES } from "@game/rules";
+  import { MODULE_ORDER, RULE_MODULES, createInitialState } from "@game/rules";
   import type { BoardDefinition, CardDefinition, ModuleId } from "@game/rules";
   import { Tabs } from "bits-ui";
   import { untrack, type Snippet } from "svelte";
   import CardPicker from "../CardPicker.svelte";
   import { t, tDynamic } from "../i18n/index.svelte";
   import { boardSize } from "../board-size";
-  import { resolveChoice } from "../match";
+  import { buildConfig, resolveChoice } from "../match";
   import type { Preferences } from "../storage";
   import Range from "../ui/Range.svelte";
   import Tile from "../ui/Tile.svelte";
@@ -35,6 +35,18 @@
   function toggleModule(id: ModuleId) {
     prefs.modules = prefs.modules.includes(id) ? prefs.modules.filter((m) => m !== id) : [...prefs.modules, id];
   }
+
+  /** Worn-out cards: how many cards could replace worn-out ones in this setup. Null when the rule is off or no game can start. */
+  const wearSpare = $derived.by((): number | null => {
+    if (!prefs.modules.includes("wear")) return null;
+    const config = buildConfig(prefs, maps, customCards).config;
+    if (!config) return null;
+    try {
+      return createInitialState(config, "preview").deck.length;
+    } catch {
+      return null;
+    }
+  });
 
   const boards = $derived(
     [
@@ -85,6 +97,21 @@
         {#if id === "hill" && prefs.modules.includes("hill")}
           <div class="sub-option">
             <Range label={t("setup.hillTurnsCount", { count: prefs.hillTurns })} bind:value={prefs.hillTurns} min={1} max={10} step={1} valueText={String(prefs.hillTurns)} />
+          </div>
+        {/if}
+        {#if id === "wear" && prefs.modules.includes("wear")}
+          <div class="sub-option wear">
+            <Range label={t("setup.wearLimitCount", { count: prefs.wearLimit })} bind:value={prefs.wearLimit} min={1} max={10} step={1} valueText={String(prefs.wearLimit)} />
+            <div class="tiles" role="radiogroup" aria-label={t("setup.wearPile")}>
+              <Tile label={t("setup.wearPileAll")} selected={prefs.wearPileMode === "all"} onclick={() => (prefs.wearPileMode = "all")} />
+              <Tile label={t("setup.wearPileBonus")} selected={prefs.wearPileMode === "bonus"} onclick={() => (prefs.wearPileMode = "bonus")} />
+            </div>
+            {#if prefs.wearPileMode === "bonus"}
+              <Range label={t("setup.wearPileSizeCount", { count: prefs.wearPileSize })} bind:value={prefs.wearPileSize} min={1} max={15} step={1} valueText={String(prefs.wearPileSize)} />
+            {/if}
+            {#if wearSpare !== null}
+              <p class="wear-note">{wearSpare > 0 ? t("setup.wearPileCount", { count: wearSpare }) : t("setup.wearPileEmpty")}</p>
+            {/if}
           </div>
         {/if}
       {/each}
@@ -147,5 +174,14 @@
   .sub-option {
     grid-column: 1 / -1;
     padding: 0 var(--space-3) var(--space-2);
+  }
+  .sub-option.wear {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .wear-note {
+    margin: 0;
+    font-size: var(--text-label);
+    color: var(--muted);
   }
 </style>

@@ -66,6 +66,14 @@ export function describe(events: GameEvent[], state: GameState): string[] {
       case "cell-closed":
         out.push(t("events.closed"));
         break;
+      case "card-worn":
+        out.push(
+          t("events.cardWorn", { card: card(e.card, state), replacement: card(e.replacement, state) }),
+        );
+        break;
+      case "worn-reshuffled":
+        out.push(t("events.wornReshuffled", { count: e.count }));
+        break;
       case "setup-finished":
         out.push(t("events.setupFinished"));
         break;

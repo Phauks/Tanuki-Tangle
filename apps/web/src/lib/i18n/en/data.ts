@@ -25,6 +25,11 @@ export default {
       description:
         "End several of your turns in a row with a piece on a hill to win. Maps can mark hills; otherwise the center is the hill.",
     },
+    wear: {
+      name: "Worn-out cards",
+      description:
+        "A card played a set number of times wears out and leaves the game. A new card from the draw pile replaces it.",
+    },
     terrain: {
       name: "Terrain rules",
       description:

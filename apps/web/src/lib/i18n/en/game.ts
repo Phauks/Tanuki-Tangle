@@ -76,6 +76,16 @@ export default {
     hillWon: "Held!",
     choosePieceTitle: "Which piece?",
     choosePieceHint: "More than one piece can move there with this card. Click one of the glowing pieces.",
+    wearLeft: { one: "{count} play left", other: "{count} plays left" },
+    wornPile: "Worn out: {cards}.",
+    wearPileLeft: {
+      one: "{count} new card left in the draw pile.",
+      other: "{count} new cards left in the draw pile.",
+    },
+    wearSummary: {
+      one: "Cards wear out after {count} play.",
+      other: "Cards wear out after {count} plays.",
+    },
     lookingBack: "Looking back",
     lookingBackHint:
       "This is the board after the highlighted line. Click any line in the history to look at another moment.",
@@ -144,6 +154,11 @@ export default {
     winResign: "{seat} wins because the other player resigned.",
     winHill: "{seat} wins by holding the hill.",
     hillHeld: "{seat} holds the hill ({count} of {needed}).",
+    cardWorn: "{card} wears out and leaves the game. {replacement} takes its place.",
+    wornReshuffled: {
+      one: "The draw pile is empty: {count} worn-out card is shuffled into a new one.",
+      other: "The draw pile is empty: {count} worn-out cards are shuffled into a new one.",
+    },
     stuck: "{piece} is stuck in the mire and cannot move next turn.",
     closed: "The sinkhole caves in behind it.",
     /** Three and four player games: a player is out, and the others play on. */
