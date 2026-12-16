@@ -33,6 +33,8 @@
     /** Pieces stuck in a mire and caved-in sinkholes, when the Terrain rules are on. */
     marks?: TerrainMarks;
     oncell: (cell: CellId) => void;
+    /** The cell under the pointer or keyboard focus, or null when it leaves the board. */
+    onhover?: (cell: CellId | null) => void;
     /**
      * When the animated scene draws the board and pieces underneath, this SVG
      * stays on top as a see-through layer that only takes clicks, keyboard
@@ -47,7 +49,7 @@
     badge?: { cell: CellId; mark: string; color: string; label: string } | null;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, spotlight = null, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, overlay = false, element = $bindable(null), arrows = [], badge = null }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, spotlight = null, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, onhover, overlay = false, element = $bindable(null), arrows = [], badge = null }: Props = $props();
 
   const layout = $derived(boardLayout(board, upsideDown));
 
@@ -114,6 +116,10 @@
       tabindex="0"
       aria-label={cellLabel(cell.id, temple)}
       onclick={() => oncell(cell.id)}
+      onpointerenter={() => onhover?.(cell.id)}
+      onpointerleave={() => onhover?.(null)}
+      onfocus={() => onhover?.(cell.id)}
+      onblur={() => onhover?.(null)}
       onkeydown={(e) => (e.key === "Enter" || e.key === " ") && oncell(cell.id)}
     >
       {#if board.topology === "square"}

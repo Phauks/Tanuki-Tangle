@@ -108,6 +108,9 @@
     showSeats("red", wanted && wanted !== "random" ? (wanted as PlayerColor) : undefined);
   });
 
+  /** What opens on the right (the preview, History, Changelog, Settings) slides in from the right edge. */
+  const sideIn = (node: Element) => fly(node, { x: 80, duration: motionAllowed() ? 260 : 0 });
+
   const slide = (node: Element) => fly(node, { x: 40 * direction, duration: motionAllowed() ? 220 : 0 });
 
   // What the game settings make, and why a game can't start if it can't.
@@ -323,15 +326,15 @@
   </div>
 
   {#if menuState.side === "history"}
-    <div class="side"><History {onwatch} /></div>
+    <div class="side" in:sideIn><History {onwatch} /></div>
   {:else if menuState.side === "changelog"}
-    <div class="side"><Changelog /></div>
+    <div class="side" in:sideIn><Changelog /></div>
   {:else if menuState.side === "settings"}
-    <div class="side settings-side">
+    <div class="side settings-side" in:sideIn>
       <Panel title={t("menu.settings")}><SettingsPanel bind:levels bind:name={prefs.playerName} /></Panel>
     </div>
   {:else}
-    <div class="side"><GamePreview {prefs} {maps} {customCards} /></div>
+    <div class="side" in:sideIn><GamePreview {prefs} {maps} {customCards} /></div>
   {/if}
 </div>
 

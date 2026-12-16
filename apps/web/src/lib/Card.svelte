@@ -73,12 +73,13 @@
     }).join(" ");
   }
 
+  /** The piece's own square is in its team's colour; the squares it moves to are ink. */
   function fill(mark: Mark, spirit = false): string {
-    if (mark.kind === "piece") return spirit ? "var(--spirit)" : "var(--ink)";
+    if (mark.kind === "piece") return spirit ? "var(--spirit)" : band === "red" || band === "blue" ? `var(--${band})` : "var(--ink)";
     if (mark.kind === "shuriken") return "var(--shuriken)";
     if (mark.kind !== "move") return "var(--paper-light)";
     if (spirit) return "var(--spirit-soft)";
-    return "var(--move)";
+    return "var(--ink)";
   }
 
   /** The colour of the name band: the seat it belongs to, or the other seat's while it is turned to look. */

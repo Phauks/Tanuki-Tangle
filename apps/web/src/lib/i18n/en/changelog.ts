@@ -7,6 +7,10 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      playDrawer:
+        'A new play screen: each player\'s cards sit side by side in their own band, with the waiting card and the status between them. History, Rules and Game are in a drawer on the right that you can close. Resign is in the Menu, and "Which card?" is asked beside the cards instead of over the board.',
+      hoverPieces:
+        "Pick a card, then point at a square to see which pieces could move there. Clicking one of your pieces while a card is picked picks that piece. Card grids show your square in your color and the moves in ink, and the Rules tab says Your and Opponent's.",
       review:
         "Replays play like a music player, with a game review that labels every move, says why it was good or bad and shows the better move. The in-game history has the same player, every move shows the time it was made, and the review works several moves at once.",
       slowCoin: "The opening coin toss is slower, so you can follow it and see who goes first.",

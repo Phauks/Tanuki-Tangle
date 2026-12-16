@@ -10,9 +10,11 @@
   interface Props {
     /** The cards in this game, to choose which rows to show. */
     cards: CardDefinition[];
+    /** Whose colour "your piece" is drawn in: the seat at the bottom of the screen. */
+    seat?: "red" | "blue";
   }
 
-  let { cards }: Props = $props();
+  let { cards, seat = "red" }: Props = $props();
 
   type Mark = "piece" | "move" | "moveOnly" | "captureOnly" | "twoSets" | "shuriken" | "spirit" | "spiritPiece";
 
@@ -42,11 +44,11 @@
   );
 
   function fill(mark: Mark): string {
-    if (mark === "piece") return "var(--ink)";
+    if (mark === "piece") return `var(--${seat})`;
     if (mark === "spiritPiece") return "var(--spirit)";
     if (mark === "shuriken") return "var(--shuriken)";
     if (mark === "spirit") return "var(--spirit-soft)";
-    return "var(--move)";
+    return "var(--ink)";
   }
 </script>
 
