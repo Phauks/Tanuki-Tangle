@@ -1,5 +1,6 @@
 /** The Changelog screen's entries, newest first. Their words are in i18n/<language>/changelog.ts. */
 export const CHANGELOG: { date: string; ids: string[] }[] = [
+  { date: "2026-12-16", ids: ["slowCoin"] },
   {
     date: "2026-12-15",
     ids: [

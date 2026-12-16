@@ -7,6 +7,7 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      slowCoin: "The opening coin toss is slower, so you can follow it and see who goes first.",
       menu: "A new main menu: New Game, Join Game, Design (cards and maps), History, Changelog and Settings, with the game's board, rules and cards always on the right. Room codes go in six boxes, rooms can be listed publicly, and Find a player pairs you with someone.",
       noScroll: "Every screen fits a laptop without scrolling.",
       cardSeal:

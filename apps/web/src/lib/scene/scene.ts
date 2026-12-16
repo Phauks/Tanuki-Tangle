@@ -4,7 +4,7 @@ import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/r
 import { animationStarted } from "./activity";
 import { BEAT_SECONDS, type Beat, catchUpSpeed, planBeats } from "./beats";
 import { BoardView } from "./board";
-import { coinFlip, gust, inkSplash, leafFlutter, leafShower, smokePuff } from "./effects";
+import { COIN_FLIP_SECONDS, coinFlip, gust, inkSplash, leafFlutter, leafShower, smokePuff } from "./effects";
 import { type BoardLayout, boardLayout } from "./layout";
 import { type PrintStyleId, print, setPrintStyle } from "./print";
 import { PrintFilter } from "./print-filter";
@@ -234,7 +234,7 @@ export class StoryScene {
       case "coin-flip": {
         const { minX, maxX, minY, maxY } = this.layout ?? { minX: 0, maxX: 0, minY: 0, maxY: 0 };
         coinFlip(this.effectLayer, (minX + maxX) / 2, (minY + maxY) / 2, size * 0.4, beat.winner, tl, at);
-        return at + 1.6;
+        return at + COIN_FLIP_SECONDS;
       }
       case "hop": {
         const mover = this.puppets.get(beat.piece);
