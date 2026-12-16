@@ -9,7 +9,8 @@
   /**
    * The garden's camera, light and clock, inside the Three.js canvas.
    *
-   * The camera looks straight down, without perspective, and its edges are
+   * The camera looks down without perspective, tilted from straight down by
+   * the player's setting, and its edges are
    * worked out from where the SVG board sits on the stage, so one cell of the
    * garden lies exactly under one cell of the board.
    *
@@ -20,18 +21,19 @@
     garden: Garden3D;
     frame: Frame | null;
     motion: boolean;
+    /** Radians from straight down. */
+    tilt: number;
     story: StoryScene | null;
   }
 
-  let { garden, frame, motion, story }: Props = $props();
+  let { garden, frame, motion, tilt, story }: Props = $props();
 
   const { scene, size, renderer, renderStage } = useThrelte();
   scene.background = SAND_COLOR;
 
   const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
-  camera.up.set(0, 0, -1);
-  camera.position.set(0, 30, 0);
-  camera.lookAt(0, 0, 0);
+  /** How far the camera sits from the board's center. Without perspective, only its direction matters. */
+  const DISTANCE = 30;
 
   const ambient = new AmbientLight(0xffffff, Math.PI * 0.7);
   const sun = new DirectionalLight(0xfff4e0, Math.PI * 0.36);
@@ -49,11 +51,18 @@
     const { x, y } = frame.viewBox;
     const a = garden.toGarden(x - frame.left / s, y - frame.top / s);
     const b = garden.toGarden(x + (width - frame.left) / s, y + (height - frame.top) / s);
+    // Tilted back about the board's center: the screen's up runs up the ground, foreshortened by cos(tilt).
+    camera.position.set(0, Math.cos(tilt) * DISTANCE, Math.sin(tilt) * DISTANCE);
+    camera.up.set(0, Math.sin(tilt), -Math.cos(tilt));
+    camera.lookAt(0, 0, 0);
     camera.left = a.x;
     camera.right = b.x;
     camera.top = -a.z;
     camera.bottom = -b.z;
     camera.updateProjectionMatrix();
+    const squash = Math.max(0.2, Math.cos(tilt));
+    a.z /= squash;
+    b.z /= squash;
     garden.setView({ left: a.x, right: b.x, top: a.z, bottom: b.z });
     // Shadows only where the camera looks, so their detail goes to what is seen.
     const cx = (a.x + b.x) / 2;

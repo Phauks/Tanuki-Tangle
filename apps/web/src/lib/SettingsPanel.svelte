@@ -10,7 +10,17 @@
   import { PAUSE_MAX, PAUSE_MIN, computerPace, setComputerPause } from "./opponent/pace.svelte";
   import { clearPicture, profile, setPictureFromFile } from "./profile.svelte";
   import { PRINT_STYLE_IDS, type PrintStyleId } from "./scene/print";
-  import { LOCATION_IDS, type LocationId, setSceneEnabled, setSceneLocation, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
+  import {
+    LOCATION_IDS,
+    type LocationId,
+    TILT_MAX,
+    TILT_STEP,
+    setSceneEnabled,
+    setSceneLocation,
+    setSceneStyle,
+    setSceneTilt,
+    sceneSettings,
+  } from "./scene/settings.svelte";
   import type { SoundSettings } from "./storage";
   import Dropdown from "./ui/Dropdown.svelte";
   import Range from "./ui/Range.svelte";
@@ -85,6 +95,16 @@
       disabled={!sceneSettings.enabled}
       onchange={(id) => setSceneLocation(id as LocationId)}
     />
+    <Range
+      label={t("scene.tilt")}
+      bind:value={() => sceneSettings.tilt, setSceneTilt}
+      min={0}
+      max={TILT_MAX}
+      step={TILT_STEP}
+      disabled={!sceneSettings.enabled}
+      valueText={sceneSettings.tilt === 0 ? t("scene.tiltStraight") : t("scene.tiltValue", { degrees: sceneSettings.tilt })}
+    />
+    <span class="hint">{sceneSettings.tilt === 0 ? t("scene.tiltStraight") : t("scene.tiltValue", { degrees: sceneSettings.tilt })}</span>
   </div>
   <div class="section">
     <span class="heading">{t("settings.computer")}</span>

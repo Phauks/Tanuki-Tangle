@@ -57,6 +57,8 @@ export class StoryScene {
   private highlights: Highlights | null = null;
   private masked: readonly PieceId[] = [];
   private dragged: Puppet | null = null;
+  /** How far the camera tilts from straight down, in radians: puppets stand up to face it. */
+  private tilt = 0;
   private dropTimer = 0;
   private destroyed = false;
   /** Timelines still acting something out, stopped when the scene or its board goes away. */
@@ -78,6 +80,12 @@ export class StoryScene {
     for (const puppet of this.puppets.values())
       puppet.root.zIndex = puppet === this.dragged ? Number.MAX_SAFE_INTEGER : puppet.root.y;
     return flushFlat(this.world);
+  }
+
+  /** The camera's tilt from straight down, in radians. Pieces stand up to face it; the board stays on the ground. */
+  setTilt(radians: number): void {
+    this.tilt = radians;
+    for (const puppet of this.puppets.values()) puppet.stand(radians);
   }
 
   /** The board's size on screen sets how finely shapes are drawn, so they stay sharp. */
@@ -188,6 +196,7 @@ export class StoryScene {
       }
       if (!puppet) {
         puppet = new Puppet({ ...piece }, this.layout.cellSize);
+        puppet.stand(this.tilt);
         puppet.root.position.set(pos.x, pos.y);
         this.pieceLayer.addChild(puppet.root);
         this.puppets.set(piece.id, puppet);

@@ -19,13 +19,15 @@
     /** Where the SVG board sits in the stage, as the 2D scene gets it. */
     frame: Frame | null;
     motion: boolean;
+    /** The camera's tilt from straight down, in radians. */
+    tilt: number;
     /** The pieces, board marks and effects, drawn as flat layers over the garden. */
     story: StoryScene | null;
     /** This browser cannot draw the scene (no WebGL 2), so the plain board should show. */
     onfail: () => void;
   }
 
-  let { board, upsideDown = false, frame, motion, story, onfail }: Props = $props();
+  let { board, upsideDown = false, frame, motion, tilt, story, onfail }: Props = $props();
 
   /** Whether this browser can draw WebGL 2; without it the stage keeps its plain sand. */
   function webglAvailable(): boolean {
@@ -74,7 +76,7 @@
   <div class="garden" aria-hidden="true">
     <Canvas {dpr} toneMapping={NoToneMapping} shadows={PCFShadowMap} renderMode="always" autoRender={false}>
       {#if garden}
-        <GardenWorld {garden} {frame} {motion} {story} />
+        <GardenWorld {garden} {frame} {motion} {tilt} {story} />
       {/if}
     </Canvas>
   </div>
