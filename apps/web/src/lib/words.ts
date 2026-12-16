@@ -1,9 +1,10 @@
+import { seatColors } from "./seat-colors.svelte";
 import type { GameEvent, GameState, Seat } from "@game/rules";
 import { cardName, t } from "./i18n/index.svelte";
 
 /** Turns game data into words through the translation layer. */
 export function seatName(seat: Seat): string {
-  return t(seat === "red" ? "seats.red" : "seats.blue");
+  return t(`colors.${seatColors[seat]}`);
 }
 
 export function pieceName(id: string, state: GameState): string {
@@ -59,6 +60,12 @@ export function describe(events: GameEvent[], state: GameState): string[] {
       case "hill-held":
         out.push(t("events.hillHeld", { seat: seatName(e.seat), count: e.count, needed: e.needed }));
         break;
+      case "piece-stuck":
+        out.push(t("events.stuck", { piece: pieceName(e.piece, state) }));
+        break;
+      case "cell-closed":
+        out.push(t("events.closed"));
+        break;
       case "card-worn":
         out.push(
           t("events.cardWorn", { card: card(e.card, state), replacement: card(e.replacement, state) }),
@@ -69,6 +76,16 @@ export function describe(events: GameEvent[], state: GameState): string[] {
         break;
       case "setup-finished":
         out.push(t("events.setupFinished"));
+        break;
+      case "seat-out":
+        out.push(
+          !e.by
+            ? t("events.outResign", { seat: seatName(e.seat) })
+            : t(e.reason === "reached-temple" ? "events.outTemple" : "events.outCapture", {
+                seat: seatName(e.seat),
+                by: seatName(e.by),
+              }),
+        );
         break;
       case "game-over":
         if (!e.winner) out.push(t("events.over"));

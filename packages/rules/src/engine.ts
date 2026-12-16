@@ -1,10 +1,21 @@
-import { BOARD_PRESETS, boardIndex, stepFrom, templesOf, validateBoard } from "./boards";
+import { BOARD_PRESETS, boardIndex, boardSeats, stepFrom, templesOf, validateBoard } from "./boards";
 import { ALL_CARDS } from "./cards";
 import { validateCustomCard } from "./custom-cards";
 import { MODULE_ORDER, RULE_MODULES } from "./modules";
 import type { MoveHelpers, RuleModule } from "./modules";
 import { nextRandom, seedFromString, shuffle } from "./random";
-import { SEATS, otherSeat } from "./types";
+import {
+  activeSeats,
+  handOf,
+  isInGame,
+  nextSeat,
+  opponentsOf,
+  outSeats,
+  sameSide,
+  seatsOf,
+  sideOf,
+} from "./seats";
+import { ALL_SEATS } from "./types";
 import type {
   Action,
   ActionResult,
@@ -20,6 +31,7 @@ import type {
   Piece,
   Seat,
   Status,
+  WinReason,
 } from "./types";
 
 /** Bump when the shape of GameState or the rules change in a way old saved states cannot follow. */
@@ -92,10 +104,56 @@ export function validateConfig(config: MatchConfig): string[] {
   }
 }
 
+/**
+ * The seats that play this match, in turn order: the configured seats, or every
+ * seat the board has. Also checks the teams and the ending. Throws when unusable.
+ */
+function matchSeats(config: MatchConfig, board: BoardDefinition): Seat[] {
+  const available = boardSeats(board);
+  let seats: Seat[];
+  if (config.seats !== undefined) {
+    if (!Array.isArray(config.seats)) throw new Error("Seats must be a list.");
+    for (const s of config.seats)
+      if (!available.includes(s)) throw new Error(`This board has no seat "${String(s)}".`);
+    if (new Set(config.seats).size !== config.seats.length) throw new Error("A seat is listed twice.");
+    seats = available.filter((s) => config.seats?.includes(s));
+  } else {
+    seats = [...available];
+  }
+  if (seats.length < 2) throw new Error("A game needs at least 2 players.");
+  if (config.firstPlayer !== undefined && !seats.includes(config.firstPlayer))
+    throw new Error("The first player must be one of the seats in the game.");
+  if (config.ending !== undefined && config.ending !== "last-standing" && config.ending !== "first-win")
+    throw new Error(`Unknown ending "${String(config.ending)}".`);
+  if (config.teams !== undefined) {
+    if (!Array.isArray(config.teams)) throw new Error("Teams must be a list.");
+    const placed = new Set<Seat>();
+    for (const team of config.teams) {
+      if (!Array.isArray(team) || team.length === 0) throw new Error("A team must list its seats.");
+      for (const s of team) {
+        if (!seats.includes(s)) throw new Error(`Team seat "${String(s)}" is not in the game.`);
+        if (placed.has(s)) throw new Error(`Seat "${s}" is in two teams.`);
+        placed.add(s);
+      }
+    }
+    const sides =
+      config.teams.filter((t) => t.length > 0).length + seats.filter((s) => !placed.has(s)).length;
+    if (sides < 2) throw new Error("Teams must leave at least two sides.");
+  }
+  return seats;
+}
+
+/** Cards a deal needs: two in each hand and one waiting beside the board. */
+function cardsNeeded(players: number): number {
+  return players * 2 + 1;
+}
+
 function pickCards(
   config: MatchConfig,
   board: BoardDefinition,
+  players: number,
 ): { fixed: CardDefinition[]; pool: CardDefinition[] } {
+  const needed = cardsNeeded(players);
   const modules = new Set(config.modules ?? []);
   for (const m of modules) if (!(m in RULE_MODULES)) throw new Error(`Unknown rule module "${m}".`);
   const library = cardLibrary(config);
@@ -113,7 +171,7 @@ function pickCards(
       return card;
     });
     if (new Set(config.cards).size !== config.cards.length) throw new Error("A card is listed twice.");
-    if (fixed.length < 5) throw new Error("At least 5 cards are needed.");
+    if (fixed.length < needed) throw new Error(`At least ${needed} cards are needed.`);
     return { fixed, pool: [] };
   }
   const seen = new Set<string>();
@@ -127,8 +185,8 @@ function pickCards(
       pool.push(c);
     }
   }
-  if (pool.length < 5)
-    throw new Error("These card sets have fewer than 5 cards that fit this board and these rules.");
+  if (pool.length < needed)
+    throw new Error(`These card sets have fewer than ${needed} cards that fit this board and these rules.`);
   return { fixed: [], pool };
 }
 
@@ -138,18 +196,19 @@ function pickCards(
  */
 export function createInitialState(config: MatchConfig, seed: string): GameState {
   const board = resolveBoard(config.board);
-  const { fixed, pool } = pickCards(config, board);
+  const seats = matchSeats(config, board);
+  const { fixed, pool } = pickCards(config, board, seats.length);
   const modules = MODULE_ORDER.filter((id) => (config.modules ?? []).includes(id));
   let random = seedFromString(seed);
 
-  // The coin flip.
+  // The coin flip (with more players, a roll of a die with a face for each).
   let firstPlayer: Seat;
   if (config.firstPlayer) {
     firstPlayer = config.firstPlayer;
   } else {
     const [flip, next] = nextRandom(random);
     random = next;
-    firstPlayer = flip < 0.5 ? "red" : "blue";
+    firstPlayer = seats[Math.min(seats.length - 1, Math.floor(flip * seats.length))] as Seat;
   }
 
   let deck: CardId[];
@@ -165,8 +224,9 @@ export function createInitialState(config: MatchConfig, seed: string): GameState
   }
 
   const pieces: Piece[] = [];
-  for (const seat of SEATS) {
+  for (const seat of seats) {
     const start = board.start[seat];
+    if (!start) throw new Error(`The board has no start for ${seat}.`);
     pieces.push({ id: `${seat}-master`, owner: seat, role: "master", cell: start.master });
     start.students.forEach((cell, i) =>
       pieces.push({ id: `${seat}-student-${i + 1}`, owner: seat, role: "student", cell }),
@@ -182,9 +242,10 @@ export function createInitialState(config: MatchConfig, seed: string): GameState
     config: clone({ ...config, modules }),
     board,
     cards,
+    seats,
     pieces,
     captured: [],
-    hands: { red: [], blue: [] },
+    hands: Object.fromEntries(seats.map((s) => [s, []])),
     spare: null,
     deck,
     deckSize: deck.length,
@@ -200,8 +261,7 @@ export function createInitialState(config: MatchConfig, seed: string): GameState
   const active = activeModules(state);
   if (!active.some((m) => m.replacesDeal)) {
     // Deal as the printed game does: two cards each and one waiting beside the board.
-    state.hands.red = state.deck.splice(0, 2);
-    state.hands.blue = state.deck.splice(0, 2);
+    for (const s of seats) state.hands[s] = state.deck.splice(0, 2);
     state.spare = state.deck.shift() ?? null;
     state.deckSize = state.deck.length;
   }
@@ -214,7 +274,8 @@ export function createInitialState(config: MatchConfig, seed: string): GameState
 function setupStatus(state: GameState): Status {
   const waiting = new Set<Seat>();
   for (const m of activeModules(state)) for (const s of m.setupWaitingFor?.(state) ?? []) waiting.add(s);
-  if (waiting.size > 0) return { kind: "setup", waitingFor: SEATS.filter((s) => waiting.has(s)) };
+  const waitingFor = activeSeats(state).filter((s) => waiting.has(s));
+  if (waitingFor.length > 0) return { kind: "setup", waitingFor };
   return { kind: "playing", toMove: state.firstPlayer };
 }
 
@@ -248,7 +309,13 @@ function appliesTo(move: CardMove, piece: Piece): boolean {
 }
 
 /** Targets an owned piece may reach with a list of card squares. */
-function pieceTargets(piece: Piece, seat: Seat, moves: CardMove[], h: MoveHelpers): CellId[] {
+function pieceTargets(
+  state: GameState,
+  piece: Piece,
+  seat: Seat,
+  moves: CardMove[],
+  h: MoveHelpers,
+): CellId[] {
   const out: CellId[] = [];
   for (const m of moves) {
     if (!appliesTo(m, piece)) continue;
@@ -256,7 +323,7 @@ function pieceTargets(piece: Piece, seat: Seat, moves: CardMove[], h: MoveHelper
     if (!to || out.includes(to)) continue;
     const occupant = h.pieceAt(to);
     if (occupant) {
-      if (occupant.owner === seat || occupant.role === "spirit") continue;
+      if (occupant.role === "spirit" || (occupant.owner && sameSide(state, seat, occupant.owner))) continue;
       if (m.when === "move-only") continue;
     } else if (m.when === "capture-only") continue;
     if (!h.allows(piece, piece.cell, to)) continue;
@@ -286,14 +353,14 @@ function moveActions(state: GameState, seat: Seat): MoveAction[] {
   const own = state.pieces.filter((p) => p.owner === seat);
   const spirit = hasModule(state, "wind-spirit") ? state.pieces.find((p) => p.role === "spirit") : undefined;
   const out: MoveAction[] = [];
-  for (const cardId of state.hands[seat]) {
+  for (const cardId of handOf(state, seat)) {
     const card = state.cards[cardId];
     if (!card) continue;
     if (card.spiritMoves) {
       // A Wind Spirit card: move your piece, then the Spirit; a part with no legal move is skipped.
       const first: MoveAction[] = [];
       for (const piece of own)
-        for (const to of pieceTargets(piece, seat, card.moves, h))
+        for (const to of pieceTargets(state, piece, seat, card.moves, h))
           first.push({ type: "move", card: cardId, from: piece.cell, to });
       if (!spirit) {
         out.push(...first);
@@ -316,7 +383,7 @@ function moveActions(state: GameState, seat: Seat): MoveAction[] {
       continue;
     }
     for (const piece of own)
-      for (const to of pieceTargets(piece, seat, card.moves, h))
+      for (const to of pieceTargets(state, piece, seat, card.moves, h))
         out.push({ type: "move", card: cardId, from: piece.cell, to });
     if (spirit)
       for (const to of spiritTargets(spirit, card.moves, h))
@@ -352,7 +419,7 @@ export function legalActions(state: GameState, seat: Seat): Action[] {
   if (status.toMove !== seat) return [];
   const moves = moveActions(state, seat);
   if (moves.length > 0) return moves;
-  return state.hands[seat].map((card): Action => ({ type: "pass", card }));
+  return handOf(state, seat).map((card): Action => ({ type: "pass", card }));
 }
 
 function sameMove(a: MoveAction, b: MoveAction): boolean {
@@ -407,17 +474,61 @@ function moveOnBoard(state: GameState, from: CellId, to: CellId, events: GameEve
   }
 }
 
-function winner(
+/**
+ * Opponents that a seat's move has beaten: their Master was captured, or the
+ * mover's Master stands on one of their temples. In turn order.
+ */
+function beaten(
   state: GameState,
   seat: Seat,
-): { winner: Seat; reason: "captured-master" | "reached-temple" } | null {
-  const enemy = otherSeat(seat);
-  if (!state.pieces.some((p) => p.owner === enemy && p.role === "master"))
-    return { winner: seat, reason: "captured-master" };
+): { seat: Seat; reason: "captured-master" | "reached-temple" }[] {
+  const out: { seat: Seat; reason: "captured-master" | "reached-temple" }[] = [];
   const master = state.pieces.find((p) => p.owner === seat && p.role === "master");
-  if (master && templesOf(state.board, enemy).includes(master.cell))
-    return { winner: seat, reason: "reached-temple" };
-  return null;
+  for (const enemy of opponentsOf(state, seat)) {
+    if (!state.pieces.some((p) => p.owner === enemy && p.role === "master"))
+      out.push({ seat: enemy, reason: "captured-master" });
+    else if (master && templesOf(state.board, enemy).includes(master.cell))
+      out.push({ seat: enemy, reason: "reached-temple" });
+  }
+  return out;
+}
+
+/** Sides still in the game: each team with a member still playing, and each player alone. */
+function sidesLeft(state: GameState): Seat[][] {
+  const sides: Seat[][] = [];
+  for (const s of activeSeats(state))
+    if (!sides.some((side) => side.includes(s))) sides.push(sideOf(state, s));
+  return sides;
+}
+
+/**
+ * Takes a seat out of the game: its pieces leave the board, its cards leave
+ * play and the rule modules forget it. Only for games of three or more players.
+ */
+function knockOut(
+  state: GameState,
+  seat: Seat,
+  reason: WinReason,
+  by: Seat | undefined,
+  events: GameEvent[],
+) {
+  const leaving = state.pieces.filter((p) => p.owner === seat);
+  state.pieces = state.pieces.filter((p) => p.owner !== seat);
+  state.captured.push(...leaving.map((p) => ({ ...p })));
+  state.hands[seat] = [];
+  state.out = [...outSeats(state), seat];
+  for (const m of activeModules(state)) m.onSeatOut?.(state, seat);
+  events.push({ type: "seat-out", seat, reason, ...(by ? { by } : {}), pieces: leaving.map((p) => p.id) });
+}
+
+/** Ends the game with `winner`'s side winning. Two player games keep the status they always had. */
+function gameOver(state: GameState, winner: Seat, reason: WinReason, events: GameEvent[]): ActionResult {
+  state.status =
+    seatsOf(state).length > 2
+      ? { kind: "finished", winner, reason, winners: sideOf(state, winner) }
+      : { kind: "finished", winner, reason };
+  events.push({ type: "game-over", winner, reason });
+  return finish(state, events);
 }
 
 function exchangeCard(
@@ -430,13 +541,14 @@ function exchangeCard(
   const choices = takeChoices(state, seat);
   const chosen = take ?? state.spare ?? undefined;
   if (chosen !== undefined && !choices.includes(chosen)) return "You cannot take that card.";
-  state.hands[seat] = state.hands[seat].filter((c) => c !== used);
+  const hand = handOf(state, seat).filter((c) => c !== used);
+  state.hands[seat] = hand;
   events.push({ type: "card-used", seat, card: used });
   if (chosen !== undefined) {
     const fromReserve = chosen !== state.spare;
     if (fromReserve)
       for (const m of activeModules(state)) m.onTakeFromReserve?.(state, seat, chosen, state.spare);
-    state.hands[seat].push(chosen);
+    hand.push(chosen);
     events.push({ type: "card-taken", seat, card: chosen, fromReserve });
   }
   state.spare = used;
@@ -476,17 +588,15 @@ function isAction(value: unknown): value is Action {
  * is refused. The input state is never changed.
  */
 export function applyAction(state: GameState, seat: Seat, action: Action): ActionResult {
-  if (seat !== "red" && seat !== "blue") return { ok: false, reason: "Unknown seat." };
+  if (!ALL_SEATS.includes(seat) || !seatsOf(state).includes(seat))
+    return { ok: false, reason: "Unknown seat." };
   if (!isAction(action)) return { ok: false, reason: "That is not a valid action." };
   if (state.status.kind === "finished") return { ok: false, reason: "The game is over." };
+  if (!isInGame(state, seat)) return { ok: false, reason: "You are out of the game." };
   const next = copyState(state);
   const events: GameEvent[] = [];
 
-  if (action.type === "resign") {
-    next.status = { kind: "finished", winner: otherSeat(seat), reason: "resigned" };
-    events.push({ type: "game-over", winner: otherSeat(seat), reason: "resigned" });
-    return finish(next, events);
-  }
+  if (action.type === "resign") return resign(next, seat, events);
 
   if (next.status.kind === "setup") {
     for (const m of activeModules(next)) {
@@ -505,7 +615,7 @@ export function applyAction(state: GameState, seat: Seat, action: Action): Actio
 
   if (action.type === "pass") {
     if (moveActions(next, seat).length > 0) return { ok: false, reason: "You must move when you can." };
-    if (!next.hands[seat].includes(action.card))
+    if (!handOf(next, seat).includes(action.card))
       return { ok: false, reason: "That card is not in your hand." };
     events.push({ type: "passed", seat });
     const problem = exchangeCard(next, seat, action.card, action.take, events);
@@ -526,27 +636,55 @@ export function applyAction(state: GameState, seat: Seat, action: Action): Actio
   const problem = exchangeCard(next, seat, legal.card, action.take, events);
   if (problem) return { ok: false, reason: problem };
 
-  const won = winner(next, seat);
-  if (won) {
-    next.moveNumber += 1;
-    next.status = { kind: "finished", winner: won.winner, reason: won.reason };
-    events.push({ type: "game-over", winner: won.winner, reason: won.reason });
-    return finish(next, events);
+  const knocked = beaten(next, seat);
+  const first = knocked[0];
+  if (first) {
+    // Two player games, and first-win games, end at the first Master captured or temple reached.
+    if (seatsOf(next).length === 2 || next.config.ending === "first-win") {
+      next.moveNumber += 1;
+      return gameOver(next, seat, first.reason, events);
+    }
+    for (const k of knocked) knockOut(next, k.seat, k.reason, seat, events);
+    if (sidesLeft(next).length <= 1) {
+      next.moveNumber += 1;
+      return gameOver(next, seat, first.reason, events);
+    }
   }
   return endTurn(next, seat, events);
+}
+
+/**
+ * A player gives up. With two players (or two sides left) the other side wins;
+ * with more, the player is out and the others play on.
+ */
+function resign(state: GameState, seat: Seat, events: GameEvent[]): ActionResult {
+  const others = sidesLeft(state).filter((side) => !side.includes(seat));
+  const partnersLeft = sideOf(state, seat).some((s) => s !== seat && isInGame(state, s));
+  if (others.length === 1 && !partnersLeft) {
+    // The winner is the first seat of the other side still playing, after the resigning seat.
+    let winner = nextSeat(state, seat);
+    while (sameSide(state, seat, winner)) winner = nextSeat(state, winner);
+    if (seatsOf(state).length > 2) knockOut(state, seat, "resigned", undefined, events);
+    return gameOver(state, winner, "resigned", events);
+  }
+  const wasToMove = state.status.kind === "playing" && state.status.toMove === seat;
+  knockOut(state, seat, "resigned", undefined, events);
+  if (state.status.kind === "setup") {
+    state.status = setupStatus(state);
+    if (state.status.kind === "playing") events.push({ type: "setup-finished" });
+  } else if (wasToMove) {
+    state.status = { kind: "playing", toMove: nextSeat(state, seat) };
+  }
+  return finish(state, events);
 }
 
 function endTurn(state: GameState, seat: Seat, events: GameEvent[]): ActionResult {
   state.moveNumber += 1;
   for (const m of activeModules(state)) {
     const won = m.endTurn?.(state, seat, events);
-    if (won) {
-      state.status = { kind: "finished", winner: won.winner, reason: won.reason };
-      events.push({ type: "game-over", winner: won.winner, reason: won.reason });
-      return finish(state, events);
-    }
+    if (won) return gameOver(state, won.winner, won.reason, events);
   }
-  state.status = { kind: "playing", toMove: otherSeat(seat) };
+  state.status = { kind: "playing", toMove: nextSeat(state, seat) };
   return finish(state, events);
 }
 
@@ -569,10 +707,11 @@ export function viewFor(state: GameState, viewer: Seat | "spectator"): GameState
   view.redacted = true;
   for (const m of activeModules(view)) m.redact?.(view, viewer);
   // Only cards someone can see keep their definitions, so the undealt cards stay unknown.
-  const visible = new Set<CardId>([...view.hands.red, ...view.hands.blue]);
+  const visible = new Set<CardId>(Object.values(view.hands).flat());
   if (view.spare) visible.add(view.spare);
   for (const c of view.modules.draft?.pool ?? []) visible.add(c);
-  for (const seat of SEATS) for (const c of view.modules.knowledge?.reserve[seat] ?? []) visible.add(c);
+  for (const reserve of Object.values(view.modules.knowledge?.reserve ?? {}))
+    for (const c of reserve) visible.add(c);
   for (const c of view.modules.wear?.worn ?? []) visible.add(c);
   view.cards = Object.fromEntries(Object.entries(view.cards).filter(([id]) => visible.has(id)));
   return view;

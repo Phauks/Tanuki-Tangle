@@ -5,16 +5,35 @@
   --ink: #2b2622;
   --line: #c9b99a;
   --muted: #7a6d5d;
-  --red: #b5402f;
-  --red-soft: #ecc9bd;
-  --blue: #2f5f8a;
-  --blue-soft: #c3d4e4;
+  /*
+   * Player colours. Each player picks one (no two the same); the seat colours
+   * --red and --blue are pointed at the picked ones while a game is shown.
+   */
+  --seat-red: #b5402f;
+  --seat-red-soft: #ecc9bd;
+  --seat-blue: #2f5f8a;
+  --seat-blue-soft: #c3d4e4;
+  --seat-green: #4a7a3a;
+  --seat-green-soft: #cfe0c2;
+  --seat-gold: #b9821f;
+  --seat-gold-soft: #f0dcb0;
+  --seat-purple: #6e3b6e;
+  --seat-purple-soft: #dccbdc;
+  --seat-teal: #2f7f7a;
+  --seat-teal-soft: #c2e0dd;
+  --seat-pink: #c0577a;
+  --seat-pink-soft: #f1cbd7;
+  --seat-black: #3a3532;
+  --seat-black-soft: #d2ccc6;
+  --red: var(--seat-red);
+  --red-soft: var(--seat-red-soft);
+  --blue: var(--seat-blue);
+  --blue-soft: var(--seat-blue-soft);
   --accent: #c98a1b;
   --accent-soft: #f2dfb3;
   --target: #dbe8c0;
   --last-move: #efe3c4;
   --move: #5d5348;
-  --master-only: #8a5a2b;
   --shuriken: #3d3d3d;
   --shuriken-soft: #cfcfcf;
   --spirit: #5f9f95;
@@ -24,7 +43,23 @@
   --terrain-wood: #e4c99e;
   --terrain-water: #bcd8ea;
   --terrain-sand: #f0e2b8;
+  --terrain-mire: #b7a888;
+  --terrain-sinkhole: #dccaa0;
+  /* A sinkhole that has caved in, and the mud that holds a piece in a mire. */
+  --sinkhole-open: #4a3b2c;
+  --mire-mud: #8a7656;
   --page: #efe5d0;
+  /* The widest the page grows, on every screen: menus and games alike. */
+  --page-width: 110rem;
+  /* Comfortable reading widths for running text. */
+  --measure: 72rem;
+  --measure-column: 26rem;
+  --measure-narrow: 18rem;
+  /* Switches, sliders and dropdowns (lib/ui). */
+  --switch-size: 1.5rem;
+  --slider-width: 11rem;
+  /* A player's picture beside their name. */
+  --avatar-size: 1.5rem;
 
   /*
    * Design tokens for the woodblock print look: ink key lines, flat blocks of
@@ -36,6 +71,8 @@
   --shadow-print: 3px 3px 0 var(--ink);
   --surface: var(--paper-light);
   --surface-sunken: var(--paper);
+  /* The garden's sand, shown behind the scene while it starts so the board never flashes another look. */
+  --garden-sand: #f1e7d3;
   --tab-active-bg: var(--blue);
   --tab-active-fg: var(--paper-light);
   --highlight: var(--accent-soft);
@@ -53,6 +90,37 @@
   --card-grid-size: 4.2rem;
   --card-grid-size-compact: 3.1rem;
   --card-grid-size-wide: 4.2rem;
+  /*
+   * Game review: one colour per move label, from the print palette, and the
+   * replay player's sizes.
+   */
+  --review-brilliant: var(--spirit);
+  --review-great: var(--blue);
+  --review-best: #5e7f3a;
+  --review-excellent: #7f9a4c;
+  --review-good: #8f9a7e;
+  --review-forced: var(--muted);
+  --review-inaccuracy: var(--accent);
+  --review-mistake: #c8662a;
+  --review-miss: #a3485f;
+  --review-blunder: var(--red);
+  --review-badge: 1.5rem;
+  --review-arrow: var(--review-best);
+  --player-wave-height: 3.4rem;
+  --player-play-size: 3.2rem;
+  --player-button-size: 2.4rem;
+  --eval-bar-width: 0.9rem;
+  --review-list-height: 16rem;
+  --review-list-min: 6rem;
+  /* Room the replay board may take: a share of the window, so the player and review fit beside or under it. */
+  --replay-board-w: 46vw;
+  --replay-board-h: 62vh;
+  --replay-rail-width: 15rem;
+  /* A card's seal character: vermilion ink in a Japanese serif. */
+  --seal: var(--red);
+  --font-glyph: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  --text-glyph: 1.5rem;
+  --text-glyph-compact: 1.1rem;
   /* The play screen's card rail and panel. */
   --rail-width: 10.5rem;
   --panel-min-width: 17rem;
@@ -125,4 +193,9 @@ input:focus-visible,
 select:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Anything marked hidden stays hidden, whatever display a component gives it (tab panels, for one). */
+[hidden] {
+  display: none !important;
 }

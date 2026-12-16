@@ -1,6 +1,6 @@
 <script lang="ts">
   import { cardName, t, tDynamic } from "./i18n/index.svelte";
-  import type { CardDefinition, CardMove } from "@game/rules";
+  import type { CardDefinition, CardMove, Seat } from "@game/rules";
 
   interface Props {
     card: CardDefinition;
@@ -11,7 +11,7 @@
     dimmed?: boolean;
     note?: string;
     /** Whose card it is, for the coloured name band: a seat, or the waiting card between them. */
-    seat?: "red" | "blue" | "waiting";
+    seat?: Seat | "waiting";
     /** Smaller drawing for long lists. */
     compact?: boolean;
     /** One of the cards to pick between: drawn with a pulsing ring. */
@@ -83,21 +83,24 @@
     if (mark.kind === "shuriken") return "var(--shuriken)";
     if (mark.kind !== "move") return "var(--paper-light)";
     if (spirit) return "var(--spirit-soft)";
-    if (mark.move?.piece === "master") return "var(--master-only)";
     return "var(--move)";
   }
 
   /** The colour of the name band: the seat it belongs to, or the other seat's while it is turned to look. */
   const band = $derived(looking && (seat === "red" || seat === "blue") ? (seat === "red" ? "blue" : "red") : seat);
 
-  /** The card's description in the current language, if it has one. */
-  const description = $derived(card.description ? tDynamic(`cardText.${card.id}`, {}, card.description) : "");
+  /** The card's flavor text in the current language, if it has one. It never says how the card plays. */
+  const flavor = $derived(card.flavorText ? tDynamic(`cardText.${card.id}`, {}, card.flavorText) : "");
+
+  /** The card's seal character, shown as typed. */
+  const glyph = $derived(card.glyph?.trim() ?? "");
 
   const grids = $derived.by(() => {
     const out: { label?: string; spirit: boolean; moves: CardMove[] }[] = [];
     const masterOnly = card.moves.filter((m) => m.piece === "master");
     const studentOnly = card.moves.filter((m) => m.piece === "student");
-    if (masterOnly.length && studentOnly.length) {
+    // One card, two move sets: any square limited to the Master or the Students splits the card in two.
+    if (masterOnly.length || studentOnly.length) {
       out.push({ label: t("card.students"), spirit: false, moves: card.moves.filter((m) => m.piece !== "master") });
       out.push({ label: t("card.master"), spirit: false, moves: card.moves.filter((m) => m.piece !== "student") });
     } else out.push({ spirit: false, moves: card.moves });
@@ -118,12 +121,13 @@
   type="button"
   {onclick}
   aria-pressed={selected}
-  title={description || undefined}
+  title={flavor || undefined}
   data-flip-id={copy ? undefined : card.id}
 >
   <span class="name"
     >{#if pointer}<svg class="pointer" viewBox="0 0 24 24" aria-hidden="true"><path d={pointer === "down" ? "M12 4v14M5 12l7 7 7-7" : "M12 20V6M5 12l7-7 7 7"} /></svg>{/if}{cardName(card)}{#if looking}<span class="visually-hidden"> {t("card.lookingOnly")}</span>{/if}</span>
   <span class="grids">
+    {#if glyph}<span class="glyph" lang="ja" aria-hidden="true">{#each Array.from(glyph) as ch, i (i)}<span>{ch}</span>{/each}</span>{/if}
     {#each grids as grid, gi (gi)}
       <span class="grid">
         {#if card.topology === "square"}
@@ -158,7 +162,7 @@
       </span>
     {/each}
   </span>
-  {#if description && !compact}<span class="description">{description}</span>{/if}
+  {#if flavor && !compact}<span class="flavor">{flavor}</span>{/if}
   {#if wear}
     <span class="wear" class:low={wear.left === 1} title={t("game.wearLeft", { count: wear.left })}>
       {#if wear.limit <= WEAR_MARKS}
@@ -259,14 +263,31 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  svg {
-    transition: transform 0.35s ease;
+  .wear {
+    font-size: var(--text-label);
+    color: var(--muted);
   }
-  @media (prefers-reduced-motion: reduce) {
-    svg {
-      transition: none;
-    }
+  .wear-marks {
+    display: flex;
+    gap: var(--space-1);
   }
+  /* One mark per play left: filled while fresh, hollow once spent. */
+  .wear-mark {
+    width: var(--space-2);
+    height: var(--space-2);
+    border: var(--keyline) solid var(--ink);
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .wear-mark.spent {
+    background: transparent;
+    border-color: var(--line);
+  }
+  .wear.low .wear-mark:not(.spent) {
+    background: var(--red);
+    border-color: var(--red);
+  }
+  /* Turning a card swaps its grid at once: no spin, which felt nauseating. */
   .card.flipped svg {
     transform: rotate(180deg);
   }
@@ -332,39 +353,24 @@
     font-size: 0.7rem;
     color: var(--muted);
   }
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .wear {
-    font-size: var(--text-label);
-    color: var(--muted);
-  }
-  .wear-marks {
+  /* The seal character: stamped in vermilion ink, one character under the next, read top to bottom. */
+  .glyph {
     display: flex;
-    gap: var(--space-1);
+    flex-direction: column;
+    align-items: center;
+    align-self: center;
+    padding: var(--space-1);
+    border: var(--keyline) solid var(--seal);
+    border-radius: var(--radius);
+    color: var(--seal);
+    font-family: var(--font-glyph);
+    font-size: var(--text-glyph);
+    line-height: 1.1;
   }
-  /* One mark per play left: filled while fresh, hollow once spent. */
-  .wear-mark {
-    width: var(--space-2);
-    height: var(--space-2);
-    border: var(--keyline) solid var(--ink);
-    border-radius: 50%;
-    background: var(--ink);
+  .card.compact .glyph {
+    font-size: var(--text-glyph-compact);
   }
-  .wear-mark.spent {
-    background: transparent;
-    border-color: var(--line);
-  }
-  .wear.low .wear-mark:not(.spent) {
-    background: var(--red);
-    border-color: var(--red);
-  }
-  .description {
+  .flavor {
     max-width: 12rem;
     font-size: 0.7rem;
     font-style: italic;

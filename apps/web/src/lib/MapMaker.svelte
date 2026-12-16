@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Toggle from "./ui/Toggle.svelte";
   import { TERRAINS, cellId, templesOf, validateBoard } from "@game/rules";
   import type { BoardCell, BoardDefinition, CellId, Terrain, Topology } from "@game/rules";
   import { t, tDynamic } from "./i18n/index.svelte";
@@ -192,8 +193,10 @@
       height = Math.max(...map.cells.map((c) => c.y)) + 1;
     } else radius = Math.max(...map.cells.map((c) => Math.max(Math.abs(c.x), Math.abs(c.y), Math.abs(c.x + c.y))));
     cells = Object.fromEntries(map.cells.map((c) => [c.id, { ...c }]));
-    master = map.start.red.master;
-    students = [...map.start.red.students];
+    // The map maker draws Red's side and mirrors it for Blue.
+    const redStart = map.start.red ?? { master: map.center, students: [] };
+    master = redStart.master;
+    students = [...redStart.students];
     temples = templesOf(map, "red");
     hills = [...(map.hills ?? [])];
     center = map.center;
@@ -282,7 +285,7 @@
         {/each}
       </div>
     </div>
-    <label><input type="checkbox" bind:checked={symmetric} /> {t("mapMaker.mirror")}</label>
+    <Toggle label={t("mapMaker.mirror")} bind:checked={symmetric} />
     <p class="hint">{t("mapMaker.hint")}</p>
     {#if problem}<p class="problem">{problem}</p>{/if}
     <div class="row">
@@ -340,16 +343,29 @@
 </section>
 
 <style>
+  /* Three columns on a laptop (tools, board, saved maps), so nothing scrolls; they stack on narrow screens. */
   .maker {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    align-items: flex-start;
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure-column)) minmax(0, 1fr) minmax(0, var(--measure-narrow));
+    gap: var(--space-5);
+    align-items: start;
+  }
+  @media (max-width: 60rem) {
+    .maker {
+      height: auto;
+      grid-template-columns: 1fr;
+    }
   }
   .controls {
     display: grid;
-    gap: 0.5rem;
-    max-width: 24rem;
+    gap: var(--space-2);
+    max-height: 100%;
+    overflow: auto;
+  }
+  .saved {
+    max-height: 100%;
+    overflow: auto;
   }
   h2 {
     margin: 0.2rem 0;
@@ -445,9 +461,18 @@
     color: var(--red);
     margin: 0;
   }
+  /* The board takes the middle column's full height, as large as fits. */
   .canvas {
-    width: min(92vw, 30rem);
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
     cursor: pointer;
+  }
+  @media (max-width: 60rem) {
+    .canvas {
+      width: min(92vw, var(--measure-column));
+      height: auto;
+    }
   }
   .slot rect,
   .slot polygon {
@@ -491,6 +516,18 @@
   .swatch[data-terrain="sand"] {
     fill: var(--terrain-sand);
     background: var(--terrain-sand);
+  }
+  .slot.present[data-terrain="mire"] rect,
+  .slot.present[data-terrain="mire"] polygon,
+  .swatch[data-terrain="mire"] {
+    fill: var(--terrain-mire);
+    background: var(--terrain-mire);
+  }
+  .slot.present[data-terrain="sinkhole"] rect,
+  .slot.present[data-terrain="sinkhole"] polygon,
+  .swatch[data-terrain="sinkhole"] {
+    fill: var(--terrain-sinkhole);
+    background: var(--terrain-sinkhole);
   }
   .red {
     fill: var(--red);

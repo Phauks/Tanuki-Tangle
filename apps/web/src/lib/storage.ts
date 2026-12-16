@@ -29,12 +29,18 @@ export interface Preferences {
   /** Worn-out cards: replace from every leftover card, or from a bonus pile of `wearPileSize` cards. */
   wearPileMode: "all" | "bonus";
   wearPileSize: number;
+  /** Terrain rules: turns a sinkhole stays closed after a piece leaves it. */
+  sinkholeTurns: number;
   opponent: "local" | "computer" | "online";
   computerSeat: Seat;
   /** How strong the computer opponent plays. */
   level: LevelId;
   /** Shown to the other player in online games. */
   playerName: string;
+  /** The computer's colour: one of the player colours, or picked at random (never the player's own). */
+  computerColor: string;
+  /** The second player's colour in a game on this device (never the first player's). */
+  guestColor: string;
   /** "random": deal from every card that is switched on. "chosen": deal exactly the chosen cards. */
   cardMode: CardMode;
   /** Cards switched off in random mode. */
@@ -51,10 +57,13 @@ export function defaultPreferences(): Preferences {
     wearLimit: DEFAULT_WEAR_LIMIT,
     wearPileMode: "all",
     wearPileSize: 5,
+    sinkholeTurns: 2,
     opponent: "computer",
     computerSeat: "blue",
     level: "medium",
     playerName: "",
+    computerColor: "random",
+    guestColor: "blue",
     cardMode: "random",
     // Only the base game (and the Hexitama cards for the hex board) start switched on.
     disabledCards: Object.values(CARD_SETS)
@@ -123,7 +132,11 @@ export function deleteGame(id: string): void {
 }
 
 export function loadCustomCards(): CardDefinition[] {
-  return read<CardDefinition[]>(CUSTOM_CARDS_KEY) ?? [];
+  const cards = read<(CardDefinition & { description?: string })[]>(CUSTOM_CARDS_KEY) ?? [];
+  // Cards saved before flavor text had its own name kept it under "description".
+  return cards.map(({ description, ...card }) =>
+    description && card.flavorText === undefined ? { ...card, flavorText: description } : card,
+  );
 }
 
 export function saveCustomCards(cards: CardDefinition[]): void {

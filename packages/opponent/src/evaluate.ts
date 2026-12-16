@@ -1,4 +1,13 @@
-import { MODULE_ORDER, RULE_MODULES, boardIndex, otherSeat, stepFrom, templesOf } from "@game/rules";
+import {
+  MODULE_ORDER,
+  RULE_MODULES,
+  boardIndex,
+  boardSeats,
+  handOf,
+  otherSeat,
+  stepFrom,
+  templesOf,
+} from "@game/rules";
 import type {
   BoardCell,
   BoardDefinition,
@@ -67,7 +76,7 @@ export interface BoardFacts {
   /** Rule modules in play that can forbid a move. */
   gates: RuleModule[];
   /** Steps from each cell to each seat's temple, walking one cell at a time. */
-  toTemple: Record<Seat, Map<CellId, number>>;
+  toTemple: Partial<Record<Seat, Map<CellId, number>>>;
   /** The longest such walk, so distances can be turned into "progress". */
   longest: number;
 }
@@ -114,19 +123,26 @@ export function boardFacts(state: GameState): BoardFacts {
   const gates = MODULE_ORDER.filter((id) => modules.includes(id))
     .map((id) => RULE_MODULES[id])
     .filter((m) => m.allowsMove);
+  // These distances are kept for the whole game, so they leave out what lasts only
+  // a few turns (a held piece, a closed sinkhole) and see the board as it always is.
+  const lasting: GameState = { ...state, modules: { ...state.modules, terrain: undefined } };
   const walker = (seat: Seat): Gate => {
     const mover: Piece = { id: "walker", owner: seat, role: "master", cell: "" };
     return (from, to) =>
-      gates.every((m) => m.allowsMove?.(state, { ...mover, cell: from }, from, to, undefined) ?? true);
+      gates.every((m) => m.allowsMove?.(lasting, { ...mover, cell: from }, from, to, undefined) ?? true);
   };
   // A seat's Master walks to the other seat's temple.
-  const toTemple = {
-    red: distancesFrom(board, index, templesOf(board, "red"), walker("blue")),
-    blue: distancesFrom(board, index, templesOf(board, "blue"), walker("red")),
-  };
+  const seats = boardSeats(board);
+  const toTemple: BoardFacts["toTemple"] = {};
+  for (const seat of seats) {
+    // Walked by the player across the table (any other seat with more players).
+    const walkerSeat = seats.includes(otherSeat(seat))
+      ? otherSeat(seat)
+      : (seats.find((s) => s !== seat) as Seat);
+    toTemple[seat] = distancesFrom(board, index, templesOf(board, seat), walker(walkerSeat));
+  }
   let longest = 1;
-  for (const map of [toTemple.red, toTemple.blue])
-    for (const d of map.values()) longest = Math.max(longest, d);
+  for (const map of Object.values(toTemple)) for (const d of map.values()) longest = Math.max(longest, d);
   const facts: BoardFacts = { index, gates, toTemple, longest };
   byModules.set(cacheKey, facts);
   return facts;
@@ -150,7 +166,7 @@ export function reach(state: GameState, seat: Seat, facts: BoardFacts, occupied:
   let moves = 0;
   let winsNow = false;
   const cards: CardDefinition[] = [];
-  for (const id of state.hands[seat]) {
+  for (const id of handOf(state, seat)) {
     const card = state.cards[id];
     if (card) cards.push(card);
   }
@@ -190,11 +206,11 @@ function sideScore(state: GameState, seat: Seat, facts: BoardFacts, own: Reach):
   let score = own.moves * MOBILITY;
   for (const p of state.pieces) {
     if (p.owner !== seat) continue;
-    const toGoal = facts.toTemple[enemy].get(p.cell) ?? facts.longest;
+    const toGoal = facts.toTemple[enemy]?.get(p.cell) ?? facts.longest;
     if (p.role === "student") score += STUDENT + (facts.longest - toGoal) * STUDENT_STEP;
     else if (p.role === "master") score += (facts.longest - toGoal) * MASTER_STEP;
   }
-  score += (state.modules.knowledge?.reserve[seat].length ?? 0) * RESERVE_CARD;
+  score += (state.modules.knowledge?.reserve[seat]?.length ?? 0) * RESERVE_CARD;
   const ninja = state.modules.onikage;
   if (ninja && !ninja.revealed[seat] && state.pieces.some((p) => p.id === ninja.ninja[seat]))
     score += HIDDEN_NINJA;

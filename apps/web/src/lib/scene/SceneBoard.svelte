@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/rules";
   import Board from "../Board.svelte";
+  import type { TerrainMarks } from "../terrain-marks";
   import { StoryScene } from "./scene";
   import { motionAllowed, sceneSettings } from "./settings.svelte";
 
@@ -30,11 +31,18 @@
     upsideDown?: boolean;
     /** Pieces to pick between. */
     choices?: Set<CellId>;
+    spotlight?: Set<CellId> | null;
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
     /** Hill cells to mark, when the Hold the hill rule is on. */
     hills?: CellId[];
+    /** Pieces stuck in a mire and caved-in sinkholes. */
+    marks?: TerrainMarks;
     oncell: (cell: CellId) => void;
+    /** Arrows over the board, such as a game review's better move. */
+    arrows?: { from: CellId; to: CellId }[];
+    /** A review label's mark on a cell's corner. */
+    badge?: { cell: CellId; mark: string; color: string; label: string } | null;
   }
 
   let {
@@ -51,15 +59,26 @@
     clickable,
     upsideDown = false,
     choices,
+    spotlight = null,
     ninja,
     lastMove,
     hills = [],
+    marks,
     oncell,
+    arrows = [],
+    badge = null,
   }: Props = $props();
 
   let host = $state<HTMLDivElement | null>(null);
   let svg = $state<SVGSVGElement | null>(null);
   let scene = $state<StoryScene | null>(null);
+  /** Set when the scene could not start (no WebGL), so the plain board shows instead. */
+  let failed = $state(false);
+  /**
+   * The scene is on: lay the board out for it from the first frame, as a see-through
+   * click layer over the sand, so the plain board never shows first and then swaps.
+   */
+  const live = $derived(sceneSettings.enabled && !failed);
   const motion = $derived(motionAllowed());
 
   // Start the scene when it is switched on, and tear it down when it is switched off.
@@ -73,6 +92,7 @@
         created?.destroy();
         return;
       }
+      if (!created) failed = true;
       made = created;
       scene = created;
     });
@@ -89,10 +109,6 @@
 
   $effect(() => {
     scene?.setStyle(sceneSettings.style);
-  });
-
-  $effect(() => {
-    scene?.setPaintedBoard(sceneSettings.paintedBoard);
   });
 
   // Keep the scene lined up with the SVG board as the page resizes.
@@ -122,6 +138,10 @@
   // A new game state: act out its events, then settle on its pieces.
   const boardKey = $derived(JSON.stringify(board) + (upsideDown ? ":upside-down" : ""));
   let shownKey = "";
+  // The state whose events were last acted out. The effect can run again for
+  // the same state (for example when the scene is rebuilt), and replaying its
+  // events then would queue them twice and rush every beat to catch up.
+  let shownStamp: unknown = undefined;
   $effect(() => {
     const s = scene;
     void stamp;
@@ -132,7 +152,9 @@
         s.setBoard($state.snapshot(board) as BoardDefinition, upsideDown);
         shownKey = boardKey;
       }
-      s.update($state.snapshot(pieces) as Piece[], animate ? ($state.snapshot(events) as GameEvent[]) : [], masked);
+      const replay = animate && stamp !== shownStamp;
+      shownStamp = stamp;
+      s.update($state.snapshot(pieces) as Piece[], replay ? ($state.snapshot(events) as GameEvent[]) : [], masked);
     });
   });
 
@@ -141,7 +163,7 @@
   });
 </script>
 
-<div class="stage" class:live={!!scene} bind:this={host}>
+<div class="stage" class:live bind:this={host}>
   <div class="board-slot">
     <Board
       {board}
@@ -153,11 +175,15 @@
       {clickable}
       {upsideDown}
       {choices}
+      {spotlight}
       {ninja}
       {lastMove}
       {hills}
+      {marks}
       {oncell}
-      overlay={!!scene}
+      {arrows}
+      {badge}
+      overlay={live}
       bind:element={svg}
     />
   </div>
@@ -178,6 +204,7 @@
     --scene-pad-x: calc(2 * var(--scene-pad-side));
     --scene-pad-y: calc(var(--scene-pad-top) + var(--scene-pad-bottom));
     padding: var(--scene-pad-top) var(--scene-pad-side) var(--scene-pad-bottom);
+    background: var(--garden-sand);
     box-shadow: 0 0.4rem 1.2rem rgb(43 38 34 / 0.18);
   }
   .board-slot {

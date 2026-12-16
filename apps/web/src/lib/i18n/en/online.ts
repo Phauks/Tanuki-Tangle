@@ -6,11 +6,13 @@ export default {
     create: "Make a room and start",
     creating: "Making a room…",
     createFailed: "Couldn't make a room. Check your connection and try again.",
+    nameInSettings: "Your name and picture are in Settings on the Main Menu.",
     yourName: "Your name",
     namePlaceholder: "Shown to the other player",
     join: {
       title: "Join a friend's game",
       code: "Room code",
+      codeLetter: "Room code, letter {n} of {total}",
       codePlaceholder: "Such as K7P2QX",
       play: "Join",
       watch: "Watch",

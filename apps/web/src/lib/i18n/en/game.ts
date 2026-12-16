@@ -1,18 +1,36 @@
 /** Words on the play screen: seats, turns, controls and the game log. */
 export default {
-  seats: { red: "Red", blue: "Blue" },
+  seats: { red: "Red", blue: "Blue", green: "Green", gold: "Gold" },
+  /** Player colours, also used as the players' names in a game ("Green to move"). */
+  colors: {
+    red: "Red",
+    blue: "Blue",
+    green: "Green",
+    gold: "Gold",
+    purple: "Purple",
+    teal: "Teal",
+    pink: "Pink",
+    black: "Black",
+  },
+  sides: { tanuki: "The tanuki", foxes: "The foxes" },
   pieces: {
     master: "{seat}'s Master",
     student: "{seat}'s Student",
     spirit: "the Wind Spirit",
     spiritTitle: "Wind Spirit",
     hiddenNinja: "{piece} (your hidden Ninja)",
+    stuck: "{piece}, stuck in the mire",
   },
   board: {
     label: "Game board",
     cell: "Cell {cell}",
     cellTemple: "Cell {cell}, {seat} temple",
     cellHill: "Cell {cell}, hill",
+    cellClosed: {
+      one: "Cell {cell}, caved-in sinkhole, closed for {count} more turn",
+      other: "Cell {cell}, caved-in sinkhole, closed for {count} more turns",
+    },
+    closedTitle: { one: "Closed for {count} more turn", other: "Closed for {count} more turns" },
   },
   card: {
     students: "Students",
@@ -50,19 +68,22 @@ export default {
     resign: "Resign",
     newGame: "New game",
     log: "Game log",
-    cardsLeft: "Cards left in the deck: {count}",
-    wearLeft: { one: "{count} play left", other: "{count} plays left" },
-    wornPile: "Worn out: {cards}.",
-    wearSummary: {
-      one: "Cards wear out after {count} play.",
-      other: "Cards wear out after {count} plays.",
-    },
     hillTitle: "Hold the hill",
     hillNone: "No turns yet ({needed} to win)",
     hillToGo: { one: "{count} more turn wins", other: "{count} more turns win" },
     hillWon: "Held!",
     choosePieceTitle: "Which piece?",
     choosePieceHint: "More than one piece can move there with this card. Click one of the glowing pieces.",
+    wearLeft: { one: "{count} play left", other: "{count} plays left" },
+    wornPile: "Worn out: {cards}.",
+    wearPileLeft: {
+      one: "{count} new card left in the draw pile.",
+      other: "{count} new cards left in the draw pile.",
+    },
+    wearSummary: {
+      one: "Cards wear out after {count} play.",
+      other: "Cards wear out after {count} plays.",
+    },
     lookingBack: "Looking back",
     lookingBackHint:
       "This is the board after the highlighted line. Click any line in the history to look at another moment.",
@@ -85,6 +106,14 @@ export default {
     resign: "They resign.",
     resignHint: "A player can give up at any time.",
   },
+  onBoard: {
+    title: "On the board",
+    hint: "Point at one to find it on the board.",
+    master: "{seat}'s Master",
+    students: "{seat}'s Students",
+    temples: { one: "{seat}'s temple", other: "{seat}'s temples" },
+    hills: { one: "Hill", other: "Hills" },
+  },
   key: {
     title: "What the marks on a card mean",
     piece: "Your piece",
@@ -95,8 +124,9 @@ export default {
     moveOnlyHint: "Move here only if the square is empty. No capture.",
     captureOnly: "Cross: capture only",
     captureOnlyHint: "Move here only to capture a piece of theirs.",
-    masterOnly: "Brown: Master only",
-    masterOnlyHint: "Only your Master can make this move.",
+    twoSets: "Two grids: Students and Master",
+    twoSetsHint:
+      "One card, two move sets. Your Students use the grid marked Students, your Master the one marked Master.",
     shuriken: "Star: shuriken",
     shurikenHint: "Your Ninja can reveal itself and strike this square.",
     spiritPiece: "Wind Spirit",
@@ -127,6 +157,12 @@ export default {
       one: "The draw pile is empty: {count} worn-out card is shuffled into a new one.",
       other: "The draw pile is empty: {count} worn-out cards are shuffled into a new one.",
     },
+    stuck: "{piece} is stuck in the mire and cannot move next turn.",
+    closed: "The sinkhole caves in behind it.",
+    /** Three and four player games: a player is out, and the others play on. */
+    outCapture: "{seat} is out: {by} captured its Master.",
+    outTemple: "{seat} is out: {by} reached its temple.",
+    outResign: "{seat} resigns and is out.",
     over: "The game is over.",
   },
 };

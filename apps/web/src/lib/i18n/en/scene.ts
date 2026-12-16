@@ -3,7 +3,10 @@ export default {
   scene: {
     label: "Animated scene",
     look: "Print look",
-    paintedBoard: "Garden board",
+    location: "Location",
+    locations: {
+      garden: "Garden with koi pond",
+    },
     looks: {
       clean: "Clean print",
       stepped: "Held frames",

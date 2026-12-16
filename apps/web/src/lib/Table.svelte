@@ -6,6 +6,8 @@
    * It doesn't decide what happens to a move. The driver around it does: Game
    * plays it on this device, OnlineGame sends it to the match server.
    */
+  import Toggle from "./ui/Toggle.svelte";
+  import { terrainMarks } from "./terrain-marks";
   import { hillsOf, legalActions, takeChoices, templesOf } from "@game/rules";
   import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
   import { Tabs } from "bits-ui";
@@ -15,12 +17,13 @@
   import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
   import CardKey from "./CardKey.svelte";
-  import { cardName, languageCode, t } from "./i18n/index.svelte";
+  import { cardName, languageCode, t, tDynamic } from "./i18n/index.svelte";
   import { session } from "./session.svelte";
   import { sound } from "./sound";
   import { captureCards, playCards } from "./scene/card-flip";
   import SceneBoard from "./scene/SceneBoard.svelte";
   import { motionAllowed, sceneSettings } from "./scene/settings.svelte";
+  import { showSeats, type PlayerColor } from "./seat-colors.svelte";
   import { seatName } from "./words";
 
   // Log lines arrive in order; newest at the bottom, scrolled into view.
@@ -55,16 +58,25 @@
     aside?: Snippet;
     /** The seat drawn at the bottom of the screen: the player's own side. */
     bottomSeat?: Seat;
+    /** The colour of the player across the table (never the player's own). */
+    opponentColor?: PlayerColor;
     /** A Chat tab's content (online games); no Chat tab without it. */
     chat?: Snippet;
     /** Chat lines not seen yet, counted on the Chat tab. */
     chatUnread?: number;
     /** Told whether the Chat tab is the one showing. */
     onchatshown?: (shown: boolean) => void;
+    /**
+     * Goes back to a position the player is looking back at (one of the `game`
+     * states this table was given). Leave out when going back isn't allowed now.
+     */
+    onrewind?: (game: GameState) => void;
   }
 
-  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside, bottomSeat = "red", chat, chatUnread = 0, onchatshown }: Props = $props();
+  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside, bottomSeat = "red", opponentColor, chat, chatUnread = 0, onchatshown, onrewind }: Props = $props();
   const topSeat = $derived<Seat>(bottomSeat === "red" ? "blue" : "red");
+  // Each player's picked colour: "mine" at the bottom, "theirs" across the table.
+  $effect.pre(() => showSeats(bottomSeat, opponentColor));
 
   /*
    * Looking back: every state the table has shown is kept with how many log
@@ -109,6 +121,11 @@
   }
   function backToGame() {
     reviewing = null;
+  }
+  function rewind() {
+    const target = shown?.game;
+    reviewing = null;
+    if (target) onrewind?.(target);
   }
   /** The log lines of the state being looked at, to mark them in the log. */
   const shownLogEnd = $derived(shown ? shown.logEnd : log.length);
@@ -180,6 +197,42 @@
     ),
   );
   const hills = $derived(view.modules.hill ? hillsOf(view.board) : []);
+
+  /**
+   * Everything on the board, for the Rules tab: each piece kind, temples, hills
+   * and every kind of ground. Hovering or focusing one spotlights its cells.
+   */
+  type BoardThing = {
+    id: string;
+    label: string;
+    cells: Set<CellId>;
+    icon: "master" | "student" | "spirit" | "temple" | "hill" | "terrain";
+    seat?: Seat;
+    terrain?: string;
+  };
+  const onBoard = $derived.by((): BoardThing[] => {
+    const things: BoardThing[] = [];
+    for (const seat of [bottomSeat, topSeat]) {
+      const name = seatName(seat);
+      const of = (role: string) => new Set(view.pieces.filter((p) => p.owner === seat && p.role === role).map((p) => p.cell));
+      things.push({ id: `master-${seat}`, label: t("onBoard.master", { seat: name }), cells: of("master"), icon: "master", seat });
+      things.push({ id: `students-${seat}`, label: t("onBoard.students", { seat: name }), cells: of("student"), icon: "student", seat });
+    }
+    const spirit = view.pieces.filter((p) => p.role === "spirit").map((p) => p.cell);
+    if (spirit.length > 0) things.push({ id: "spirit", label: t("pieces.spiritTitle"), cells: new Set(spirit), icon: "spirit" });
+    for (const seat of [bottomSeat, topSeat]) {
+      const cells = templesOf(view.board, seat);
+      things.push({ id: `temple-${seat}`, label: t("onBoard.temples", { seat: seatName(seat), count: cells.length }), cells: new Set(cells), icon: "temple", seat });
+    }
+    if (hills.length > 0) things.push({ id: "hills", label: t("onBoard.hills", { count: hills.length }), cells: new Set(hills), icon: "hill" });
+    const ground = new Map<string, CellId[]>();
+    for (const cell of view.board.cells) if (cell.terrain) ground.set(cell.terrain, [...(ground.get(cell.terrain) ?? []), cell.id]);
+    for (const [terrain, cells] of ground)
+      things.push({ id: `terrain-${terrain}`, label: tDynamic(`terrain.${terrain}`), cells: new Set(cells), icon: "terrain", terrain });
+    return things.filter((thing) => thing.cells.size > 0);
+  });
+  let spotlight = $state<Set<CellId> | null>(null);
+  const marks = $derived(terrainMarks(view));
   /*
    * Looking at a card: clicking any card in a hand shows every square its
    * owner could reach with it now. For the player to move this is the normal
@@ -309,6 +362,11 @@
     if (isSeat && !pendingCards && (owner !== actor || !canAct)) {
       // Not this player's move with this card: just show where it reaches.
       previewCard = previewCard?.card === card ? null : { card, seat: owner };
+      // One card at a time, whichever side it is on.
+      if (previewCard) {
+        selectedCard = null;
+        selectedFrom = null;
+      }
       return;
     }
     if (!actor || !canAct) return;
@@ -328,6 +386,7 @@
     }
     if (owner !== actor) return;
     selectedCard = selectedCard === card ? null : card;
+    previewCard = null;
     // Keep the picked piece only if the new card can move it.
     if (selectedCard && selectedFrom && !moves.some((m) => m.from === selectedFrom && m.card === selectedCard)) selectedFrom = null;
   }
@@ -396,7 +455,7 @@
     {#each view.hands[seat] as id (id)}
       {@const card = view.cards[id]}
       {#if card}
-        <div class="card-slot" class:band-bottom={(place === "top") !== turned.has(id)}>
+        <div class="card-slot" class:turn-low={place === "top"}>
           <Card {card} {seat} wear={wearOf(id)} looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, seat)} />
           <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
@@ -407,7 +466,7 @@
     {#each view.modules.knowledge?.reserve[seat] ?? [] as id (id)}
       {@const card = view.cards[id]}
       {#if card}
-        <div class="card-slot" class:band-bottom={(place === "top") !== turned.has(id)}>
+        <div class="card-slot" class:turn-low={place === "top"}>
           <Card {card} {seat} wear={wearOf(id)} compact looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
           <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
@@ -436,6 +495,8 @@
       {ninja}
       {lastMove}
       hills={hills}
+      {marks}
+      {spotlight}
       oncell={onCell}
     />
     {#if pendingPieces}
@@ -468,7 +529,7 @@
     {#if spare && view.spare}
       {@const spareId = view.spare}
       <div class="waiting" data-next={nextTaker} data-toward={nextTaker ? (nextTaker === bottomSeat ? "bottom" : "top") : undefined}>
-        <div class="card-slot" class:band-bottom={(actor === topSeat) !== turned.has(spareId)}>
+        <div class="card-slot" class:turn-low={actor === topSeat}>
           {#if nextTaker}<span class="visually-hidden">{t("game.takesNext", { seat: seatName(nextTaker) })}</span>{/if}
           <Card
             card={spare}
@@ -493,8 +554,11 @@
 
   <div class="panel" in:slideIn|global={160}>
     {#if shown}
-      <div class="status reviewing" aria-live="polite" title={t("game.lookingBackHint")}>
+      <div class="status reviewing" class:two={!!onrewind} aria-live="polite" title={t("game.lookingBackHint")}>
         <strong class="status-line">{t("game.lookingBack")}</strong>
+        {#if onrewind}
+          <button type="button" class="status-action" onclick={rewind}>{t("undo.rewind")}</button>
+        {/if}
         <button type="button" class="status-action" onclick={backToGame}>{t("game.backToGame")}</button>
       </div>
     {:else}
@@ -513,7 +577,7 @@
           {t("game.hillTitle")}
         </span>
         {#each [topSeat, bottomSeat] as seat (seat)}
-          {@const held = hill.held[seat]}
+          {@const held = hill.held[seat] ?? 0}
           <div class="hill-row {seat}">
             <span class="hill-seat">{seatName(seat)}</span>
             <span class="pips" aria-hidden="true">
@@ -541,7 +605,7 @@
 
     <div class="controls">
       {#if canReveal && canAct}
-        <label class="toggle"><input type="checkbox" bind:checked={revealMode} onchange={() => (selectedFrom = null)} /> {t("game.revealNinja")}</label>
+        <div class="toggle"><Toggle label={t("game.revealNinja")} bind:checked={revealMode} onchange={() => (selectedFrom = null)} /></div>
       {/if}
       {#each passes as p, i (i)}
         {#if p.type === "pass"}
@@ -608,6 +672,42 @@
             <span><strong>{t("win.resign")}</strong> {t("win.resignHint")}</span>
           </li>
         </ul>
+        <h3 class="rules-heading">{t("onBoard.title")}</h3>
+        <p class="small on-board-hint">{t("onBoard.hint")}</p>
+        <ul class="on-board">
+          {#each onBoard as thing (thing.id)}
+            <li>
+              <button
+                type="button"
+                class="thing"
+                aria-pressed={spotlight === thing.cells}
+                onpointerenter={() => (spotlight = thing.cells)}
+                onpointerleave={() => spotlight === thing.cells && (spotlight = null)}
+                onfocus={() => (spotlight = thing.cells)}
+                onblur={() => spotlight === thing.cells && (spotlight = null)}
+                onclick={() => (spotlight = spotlight === thing.cells ? null : thing.cells)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" class="thing-icon {thing.icon}" style:--thing-color={thing.seat ? `var(--${thing.seat})` : thing.terrain ? `var(--terrain-${thing.terrain})` : undefined}>
+                  {#if thing.icon === "master"}
+                    <circle cx="12" cy="12" r="10" class="fill" /><path d="M6 15V9l3 3 3-5 3 5 3-3v6Z" class="mark" />
+                  {:else if thing.icon === "student"}
+                    <circle cx="12" cy="12" r="7" class="fill" />
+                  {:else if thing.icon === "spirit"}
+                    <circle cx="12" cy="12" r="9" class="fill spirit" /><path d="M12 12m-1 0a2 2 0 1 1 3 2a4.5 4.5 0 1 1-7-4.5" class="mark" />
+                  {:else if thing.icon === "temple"}
+                    <path d="M3 8h18M5 5h14M7 8v12M17 8v12" class="line" />
+                  {:else if thing.icon === "hill"}
+                    <path d="M2 19 9 8l4 6 3-4 6 9Z" class="fill hill" />
+                  {:else}
+                    <rect x="3" y="3" width="18" height="18" rx="3" class="fill" />
+                  {/if}
+                </svg>
+                <span>{thing.label}</span>
+                <span class="count">{thing.cells.size}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
         <h3 class="rules-heading">{t("key.title")}</h3>
         <CardKey cards={Object.values(view.cards).filter((c) => c !== undefined)} />
       </Tabs.Content>
@@ -622,8 +722,8 @@
               })}
             </p>
           {/if}
+          <p class="small">{t("game.wearPileLeft", { count: view.deckSize })}</p>
         {/if}
-        <p class="small">{t("game.cardsLeft", { count: view.deckSize })}</p>
       </Tabs.Content>
     </Tabs.Root>
   </div>
@@ -775,6 +875,71 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  .on-board-hint {
+    margin: 0 0 var(--space-2);
+  }
+  .on-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(0.6 * var(--measure-narrow)), 1fr));
+    gap: var(--space-1);
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-small);
+  }
+  .thing {
+    width: 100%;
+    display: grid;
+    grid-template-columns: calc(0.7 * var(--tap-size)) 1fr auto;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border: var(--keyline) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    text-align: left;
+    font: inherit;
+    cursor: default;
+  }
+  .thing:hover,
+  .thing:focus-visible,
+  .thing[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--highlight);
+  }
+  .thing .count {
+    color: var(--muted);
+  }
+  .thing-icon {
+    width: 100%;
+  }
+  .thing-icon .fill {
+    fill: var(--thing-color, var(--muted));
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .thing-icon .fill.spirit {
+    fill: var(--terrain-water);
+  }
+  .thing-icon .fill.hill {
+    fill: var(--terrain-grass);
+    stroke-linejoin: round;
+  }
+  .thing-icon .mark {
+    fill: none;
+    stroke: var(--paper-light);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+  }
+  .thing-icon .spirit + .mark {
+    stroke: var(--ink);
+  }
+  .thing-icon .line {
+    fill: none;
+    stroke: var(--thing-color, var(--ink));
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
   .hill-meter {
     display: grid;
     gap: var(--space-1);
@@ -836,7 +1001,7 @@
     white-space: nowrap;
   }
   /* The small round button on a card's name band that turns the card around. */
-  /* The turn button sits at the end of the card's name band, top or bottom; the name keeps clear of it. */
+  /* The turn button sits at the end of the card's name band as dealt, top or bottom; the name keeps clear of it. */
   .card-slot :global(.card .name) {
     padding-left: var(--space-1);
     padding-right: calc(0.6 * var(--tap-size) + var(--space-1));
@@ -857,7 +1022,8 @@
     border: var(--keyline) solid var(--ink);
     background: var(--surface);
   }
-  .band-bottom .turn {
+  /* The button stays put when the card turns, so it is in the same place to turn it back. */
+  .turn-low .turn {
     top: auto;
     bottom: calc(0.5 * var(--space-1));
   }
@@ -951,7 +1117,7 @@
       width: 100%;
       height: 100%;
     }
-    .rail :global(.card .description) {
+    .rail :global(.card .flavor) {
       display: none;
     }
 
@@ -1094,7 +1260,12 @@
     outline: var(--keyline) solid var(--accent);
   }
   .status.reviewing {
+    flex-wrap: wrap;
     border-color: var(--accent);
+  }
+  /* With two buttons, the label takes its own line so it never gets squeezed out. */
+  .status.reviewing.two .status-line {
+    flex-basis: 100%;
   }
   .small {
     margin: 0 0 var(--space-2);

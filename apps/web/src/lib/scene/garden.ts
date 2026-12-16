@@ -1,8 +1,9 @@
 import { Container, Graphics } from "pixi.js";
 import { gsap } from "gsap";
-import type { BoardDefinition, CellId, Seat } from "@game/rules";
+import { boardSeats } from "@game/rules";
+import type { BoardDefinition, CellId, Seat, Terrain } from "@game/rules";
 import type { BoardLayout } from "./layout";
-import { print } from "./print";
+import { print, teamColors } from "./print";
 
 /**
  * The garden board: a temple garden seen from above, drawn in code.
@@ -13,8 +14,10 @@ import { print } from "./print";
  * edge. The images only set the look; everything here is drawn, so it stays
  * sharp at any size and every tile fits its cell exactly.
  *
- * Plain square boards get it. Terrain and hex boards keep the printed tiles,
- * which show what each cell is.
+ * It is the scene's location and does not depend on the board: square and hex
+ * boards, any size, with or without terrain, all sit in the same garden.
+ * Terrain cells are stones tinted in their terrain's color; the board view
+ * draws each terrain's detail on top.
  */
 
 /** Colors sampled from the reference image. */
@@ -39,10 +42,6 @@ const GARDEN = {
   koi: 0xfbf3e4,
   koiSpot: 0xc9452b,
 };
-
-export function gardenFits(board: BoardDefinition): boolean {
-  return board.topology === "square" && board.cells.every((c) => !c.terrain);
-}
 
 /** A small seeded random number generator, so each cell keeps its look between redraws. */
 function seeded(seed: number): () => number {
@@ -123,6 +122,37 @@ function wobblyRect(
   });
 }
 
+/**
+ * Points around a hexagon (flat top, like the SVG board's cells), squashed to
+ * `ry / rx` and nudged in and out like `wobblyRect`.
+ */
+function wobblyHex(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  wobble: number,
+  rand: () => number,
+): number[] {
+  const pts: number[] = [];
+  const phase = rand() * Math.PI * 2;
+  const phase2 = rand() * Math.PI * 2;
+  const per = 5;
+  for (let i = 0; i < 6 * per; i++) {
+    const side = Math.floor(i / per);
+    const t = (i % per) / per;
+    const a0 = (Math.PI / 3) * side,
+      a1 = (Math.PI / 3) * (side + 1);
+    const ux = Math.cos(a0) + (Math.cos(a1) - Math.cos(a0)) * t;
+    const uy = Math.sin(a0) + (Math.sin(a1) - Math.sin(a0)) * t;
+    const u = (i / (6 * per)) * Math.PI * 2;
+    const n = Math.sin(u * 3 + phase) * 0.6 + Math.sin(u * 7 + phase2) * 0.4;
+    const len = Math.hypot(ux, uy) || 1;
+    pts.push(cx + ux * rx + (ux / len) * n * wobble, cy + uy * ry + (uy / len) * n * wobble);
+  }
+  return pts;
+}
+
 /** One stone tile, filling its cell like the SVG board's cell (so focus and highlights match). */
 function drawTile(
   layer: Container,
@@ -130,29 +160,39 @@ function drawTile(
   x: number,
   y: number,
   cell: number,
+  hex: boolean,
+  terrain: Terrain | undefined,
   temple: Seat | null,
 ): void {
   const rand = seeded(hash(id));
-  const size = cell - 4;
+  // Square cells are `cell` wide less 4; hex cells have radius cell / sqrt(3) less 2, as in the SVG board.
+  const size = hex ? (cell / Math.sqrt(3) - 2) * 2 : cell - 4;
   const lip = size * 0.07;
-  const body = temple
-    ? GARDEN.templeStone
-    : (GARDEN.stones[Math.floor(rand() * GARDEN.stones.length)] ?? GARDEN.stones[0]!);
+  const pick = GARDEN.stones[Math.floor(rand() * GARDEN.stones.length)] ?? GARDEN.stones[0]!;
+  const body = temple ? GARDEN.templeStone : terrain ? (print.colors.terrain[terrain] ?? pick) : pick;
+  const outline = (cy: number, shrink: number, r: () => number) =>
+    hex
+      ? wobblyHex(
+          x,
+          cy,
+          size / 2 - shrink / 2,
+          ((size / 2) * Math.sqrt(3)) / 2 - lip / 2 - shrink / 2,
+          size * 0.01,
+          r,
+        )
+      : wobblyRect(x, cy, size - shrink, size - lip - shrink, size * 0.12, size * 0.012, r);
   const g = new Graphics();
   // The stone's front edge, seen just below its face.
-  g.poly(wobblyRect(x, y + lip / 2, size, size - lip, size * 0.12, size * 0.012, seeded(hash(id) + 1)))
+  g.poly(outline(y + lip / 2, 0, seeded(hash(id) + 1)))
     .fill(shade(body, 0.72))
     .stroke(ink(0.9));
   // The face.
-  const face = wobblyRect(x, y - lip / 2, size - 1, size - lip - 1, size * 0.12, size * 0.012, rand);
-  g.poly(face).fill(body).stroke(ink(0.9));
-  // A pale glint along the top and left edges.
-  const inset = size * 0.1;
-  const left = x - size / 2 + inset * 0.6,
-    top = y - size / 2 + inset * 0.5;
-  g.moveTo(left, y + size * 0.15)
-    .lineTo(left, top + inset * 0.6)
-    .quadraticCurveTo(left, top, left + inset * 0.6, top)
+  g.poly(outline(y - lip / 2, 1, rand))
+    .fill(body)
+    .stroke(ink(0.9));
+  // A pale glint along the top edge.
+  const top = y - (hex ? (size / 2) * (Math.sqrt(3) / 2) : size / 2) + size * 0.07;
+  g.moveTo(x - size * (hex ? 0.18 : 0.36), top + (hex ? 0 : size * 0.04))
     .lineTo(x + size * 0.2, top)
     .stroke({ width: size * 0.025, color: 0xffffff, alpha: 0.28, cap: "round" });
   layer.addChild(g);
@@ -161,14 +201,15 @@ function drawTile(
     drawShrineCrest(layer, x, y - lip / 2, size, temple);
     return;
   }
+  // Terrain cells carry their own detail from the board view, so they stay clean.
+  if (terrain) return;
   // Cracks: a line or two from an edge into the stone.
   const marks = new Graphics();
   const cracks = Math.floor(rand() * 2.4);
   for (let i = 0; i < cracks; i++) {
-    const side = Math.floor(rand() * 4);
-    const along = (rand() - 0.5) * size * 0.6;
-    let px = x + (side === 0 ? -size / 2 + 3 : side === 1 ? size / 2 - 3 : along);
-    let py = y + (side === 2 ? -size / 2 + 3 : side === 3 ? size / 2 - lip - 3 : along);
+    const from = rand() * Math.PI * 2;
+    let px = x + Math.cos(from) * size * 0.36;
+    let py = y - lip / 2 + Math.sin(from) * size * 0.3;
     marks.moveTo(px, py);
     const steps = 3 + Math.floor(rand() * 2);
     const ang = Math.atan2(y - py, x - px) + (rand() - 0.5) * 1.2;
@@ -213,7 +254,7 @@ function drawShrineCrest(layer: Container, x: number, y: number, size: number, s
   g.rect(-13, -1, 26, 3).fill(key);
   for (const px of [-11, -4, 3, 10]) g.rect(px, 2, 2.6, 12).fill(key);
   // Base step in the owner's color.
-  g.roundRect(-17, 15, 34, 5, 1.5).fill(print.colors[seat].main).stroke({ width: 1.4, color: key });
+  g.roundRect(-17, 15, 34, 5, 1.5).fill(teamColors(seat).main).stroke({ width: 1.4, color: key });
   layer.addChild(g);
 }
 
@@ -448,8 +489,9 @@ function drawPond(
 
 function templeSeats(board: BoardDefinition): Map<CellId, Seat> {
   const seats = new Map<CellId, Seat>();
-  for (const seat of ["red", "blue"] as const) {
-    seats.set(board.temples[seat], seat);
+  for (const seat of boardSeats(board)) {
+    const main = board.temples[seat];
+    if (main !== undefined) seats.set(main, seat);
     for (const id of board.extraTemples?.[seat] ?? []) seats.set(id, seat);
   }
   return seats;
@@ -468,7 +510,16 @@ export function buildGarden(
   const temples = templeSeats(board);
   for (const c of board.cells) {
     const { x, y } = layout.pos(c);
-    drawTile(tiles, c.id, x, y, layout.cellSize, temples.get(c.id) ?? null);
+    drawTile(
+      tiles,
+      c.id,
+      x,
+      y,
+      layout.cellSize,
+      board.topology === "hex",
+      c.terrain,
+      temples.get(c.id) ?? null,
+    );
   }
   node.addChild(tiles);
   return node;

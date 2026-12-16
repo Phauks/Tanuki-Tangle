@@ -66,6 +66,9 @@ export function buildConfig(
     ...(modules.includes("hill")
       ? { hillTurns: Math.max(1, Math.min(20, Math.round(prefs.hillTurns) || 3)) }
       : {}),
+    ...(modules.includes("terrain")
+      ? { sinkholeTurns: Math.max(1, Math.min(10, Math.round(prefs.sinkholeTurns ?? 2) || 2)) }
+      : {}),
     ...(modules.includes("wear")
       ? {
           wearLimit: clampWhole(prefs.wearLimit, 1, MAX_WEAR_LIMIT, DEFAULT_WEAR_LIMIT),

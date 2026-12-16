@@ -1,4 +1,4 @@
-import { SEATS } from "../types";
+import { activeSeats, handOf, sameSide, seatsOf } from "../seats";
 import type { Action } from "../types";
 import type { RuleModule } from "./module";
 
@@ -15,15 +15,16 @@ export const onikageModule: RuleModule = {
   description:
     "Each player hides a Ninja among their Students. It alone may use a card's shuriken square, once.",
   setup(state) {
+    const seats = seatsOf(state);
     state.modules.onikage = {
-      ninja: { red: null, blue: null },
-      chosen: { red: false, blue: false },
-      revealed: { red: false, blue: false },
+      ninja: Object.fromEntries(seats.map((s) => [s, null])),
+      chosen: Object.fromEntries(seats.map((s) => [s, false])),
+      revealed: Object.fromEntries(seats.map((s) => [s, false])),
     };
   },
   setupWaitingFor(state) {
     const o = state.modules.onikage;
-    return o ? SEATS.filter((s) => !o.chosen[s]) : [];
+    return o ? activeSeats(state).filter((s) => !o.chosen[s]) : [];
   },
   setupActions(state, seat) {
     const o = state.modules.onikage;
@@ -50,13 +51,17 @@ export const onikageModule: RuleModule = {
     const ninja = state.pieces.find((p) => p.id === o.ninja[seat]);
     if (!ninja) return [];
     const out: Action[] = [];
-    for (const cardId of state.hands[seat]) {
+    for (const cardId of handOf(state, seat)) {
       const shuriken = state.cards[cardId]?.shuriken;
       if (!shuriken) continue;
       const to = helpers.step(ninja.cell, shuriken);
       if (!to) continue;
       const occupant = helpers.pieceAt(to);
-      if (occupant && (occupant.owner === seat || occupant.role === "spirit")) continue;
+      if (
+        occupant &&
+        (occupant.role === "spirit" || (occupant.owner && sameSide(state, seat, occupant.owner)))
+      )
+        continue;
       out.push({ type: "move", card: cardId, from: ninja.cell, to, reveal: true });
     }
     return out;
@@ -71,7 +76,8 @@ export const onikageModule: RuleModule = {
   redact(state, viewer) {
     const o = state.modules.onikage;
     if (!o) return;
-    for (const seat of SEATS) {
+    // Partners keep their Ninjas secret from each other too: each chose alone.
+    for (const seat of seatsOf(state)) {
       if (seat !== viewer && !o.revealed[seat]) o.ninja[seat] = null;
     }
   },

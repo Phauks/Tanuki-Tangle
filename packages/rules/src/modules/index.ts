@@ -30,7 +30,7 @@ export const MODULE_ORDER: ModuleId[] = [
 ];
 
 export type { MoveHelpers, RuleModule } from "./module";
-export { TERRAIN_RULES } from "./terrain";
+export { DEFAULT_SINKHOLE_TURNS, TERRAIN_RULES, isClosed, isStuck } from "./terrain";
 export { DEFAULT_HILL_TURNS } from "./hill";
 export { DEFAULT_WEAR_LIMIT, MAX_WEAR_LIMIT, MAX_WEAR_PILE } from "./wear";
 export type { TerrainRule } from "./terrain";

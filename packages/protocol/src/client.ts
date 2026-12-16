@@ -91,12 +91,15 @@ export class MatchConnection<View = unknown, Status = unknown, Action = unknown>
     );
   }
 
-  /** Asks the other player to let this seat take back its last move (moveNumber from the latest state). */
-  requestUndo(moveNumber: number): boolean {
-    return this.send({ type: "undo-request", moveNumber });
+  /**
+   * Asks the other player to let the game go back to the position after `to`
+   * moves. Pass the moveNumber from the latest state.
+   */
+  requestUndo(moveNumber: number, to: number): boolean {
+    return this.send({ type: "undo-request", moveNumber, to });
   }
 
-  /** Answers the other player's request to take back their move. */
+  /** Answers the other player's request to go back. */
   answerUndo(accept: boolean, moveNumber: number): boolean {
     return this.send({ type: "undo-reply", accept, moveNumber });
   }

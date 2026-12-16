@@ -33,7 +33,7 @@ export default {
     terrain: {
       name: "Terrain rules",
       description:
-        "Terrain changes play: stone blocks everything, water blocks pieces but not the Wind Spirit, a piece on sand moves only one step, and a piece in wood can only be captured by a Master. Off: terrain is only for looks.",
+        "Terrain changes play: stone blocks everything, water blocks pieces but not the Wind Spirit, a piece on sand moves only one step, a piece in wood can only be captured by a Master, a piece that moves into a mire is stuck through its owner's next turn, and a sinkhole caves in for a few turns after a piece leaves it. Off: terrain is only for looks.",
     },
   },
   kinds: {
@@ -81,7 +81,16 @@ export default {
     hexitama: { name: "Hexitama", description: "A fan variant's 25 cards for the hex board." },
     custom: { name: "Your cards", description: "Cards you made in the card maker." },
   },
-  terrain: { plain: "Plain", grass: "Grass", stone: "Stone", wood: "Wood", water: "Water", sand: "Sand" },
+  terrain: {
+    plain: "Plain",
+    grass: "Grass",
+    stone: "Stone",
+    wood: "Wood",
+    water: "Water",
+    sand: "Sand",
+    mire: "Mire",
+    sinkhole: "Sinkhole",
+  },
   boards: { classic: "Classic 5 by 5", hexitama: "Hexitama hex board" },
   /** Card names, by card id. Empty in English: the printed names are used. */
   cards: {} as Record<string, string>,

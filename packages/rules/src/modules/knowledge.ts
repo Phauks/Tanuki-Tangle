@@ -1,3 +1,4 @@
+import { seatsOf } from "../seats";
 import type { RuleModule } from "./module";
 
 /**
@@ -12,7 +13,7 @@ export const knowledgeModule: RuleModule = {
   description:
     "Lose a Student, draw a reserve card. Later you may take a reserve card instead of the waiting card.",
   setup(state) {
-    state.modules.knowledge = { reserve: { red: [], blue: [] } };
+    state.modules.knowledge = { reserve: Object.fromEntries(seatsOf(state).map((s) => [s, []])) };
   },
   onCapture(state, piece, events) {
     const k = state.modules.knowledge;
@@ -20,7 +21,7 @@ export const knowledgeModule: RuleModule = {
     const card = state.deck.shift();
     state.deckSize = state.deck.length;
     if (!card) return;
-    k.reserve[piece.owner].push(card);
+    k.reserve[piece.owner] = [...(k.reserve[piece.owner] ?? []), card];
     events.push({ type: "reserve-drawn", seat: piece.owner, card });
   },
   takeChoices(state, seat) {
@@ -29,7 +30,13 @@ export const knowledgeModule: RuleModule = {
   onTakeFromReserve(state, seat, taken, waiting) {
     const k = state.modules.knowledge;
     if (!k) return;
-    k.reserve[seat] = k.reserve[seat].filter((c) => c !== taken);
-    if (waiting) k.reserve[seat].push(waiting);
+    const reserve = (k.reserve[seat] ?? []).filter((c) => c !== taken);
+    if (waiting) reserve.push(waiting);
+    k.reserve[seat] = reserve;
+  },
+  onSeatOut(state, seat) {
+    // A player who is out keeps no reserve: those cards leave play with their hand.
+    const k = state.modules.knowledge;
+    if (k) k.reserve[seat] = [];
   },
 };

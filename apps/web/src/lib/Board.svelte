@@ -4,6 +4,8 @@
   import { t } from "./i18n/index.svelte";
   import { seatName } from "./words";
   import { HEX, SQUARE, boardLayout, hexCorners } from "./scene/layout";
+  import { NO_TERRAIN_MARKS } from "./terrain-marks";
+  import type { TerrainMarks } from "./terrain-marks";
 
   interface Props {
     board: BoardDefinition;
@@ -21,11 +23,15 @@
     upsideDown?: boolean;
     /** Pieces to pick between, marked like a selected piece. */
     choices?: Set<CellId>;
+    /** Cells to bring forward while the rest of the board dims (the Rules tab's hover). */
+    spotlight?: Set<CellId> | null;
     /** A Ninja the viewer is allowed to see. */
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
     /** Hill cells to mark, when the Hold the hill rule is on. */
     hills?: CellId[];
+    /** Pieces stuck in a mire and caved-in sinkholes, when the Terrain rules are on. */
+    marks?: TerrainMarks;
     oncell: (cell: CellId) => void;
     /**
      * When the animated scene draws the board and pieces underneath, this SVG
@@ -35,9 +41,13 @@
     overlay?: boolean;
     /** Lets the animated scene measure where the board sits on screen. */
     element?: SVGSVGElement | null;
+    /** Arrows drawn over the board, such as the better move in a game review. */
+    arrows?: { from: CellId; to: CellId }[];
+    /** A small round mark on a cell's corner, such as a move's review label. */
+    badge?: { cell: CellId; mark: string; color: string; label: string } | null;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, ninja, lastMove, hills = [], oncell, overlay = false, element = $bindable(null) }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, spotlight = null, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, overlay = false, element = $bindable(null), arrows = [], badge = null }: Props = $props();
 
   const layout = $derived(boardLayout(board, upsideDown));
 
@@ -60,7 +70,29 @@
   function pieceLabel(p: Piece): string {
     if (p.role === "spirit" || !p.owner) return t("pieces.spiritTitle");
     const name = t(p.role === "master" ? "pieces.master" : "pieces.student", { seat: seatName(p.owner) });
-    return p.id === ninja ? t("pieces.hiddenNinja", { piece: name }) : name;
+    const shown = p.id === ninja ? t("pieces.hiddenNinja", { piece: name }) : name;
+    return marks.held.has(p.cell) ? t("pieces.stuck", { piece: shown }) : shown;
+  }
+
+  /** One outline per cell, used to cut the spotlit cells out of the dimming wash. */
+  function cellOutline(cell: BoardCell): string {
+    const p = layout.pos(cell);
+    if (board.topology === "square") {
+      const h = SQUARE / 2;
+      return `M${p.x - h} ${p.y - h}h${SQUARE}v${SQUARE}h${-SQUARE}Z`;
+    }
+    const corners = hexCorners(p.x, p.y, HEX);
+    return `M${corners.map((c) => `${c.x} ${c.y}`).join("L")}Z`;
+  }
+  const view = $derived({ x: layout.minX - 6, y: layout.minY - 6, w: layout.maxX - layout.minX + 12, h: layout.maxY - layout.minY + 12 });
+  const spotlit = $derived(spotlight && spotlight.size > 0 ? board.cells.filter((c) => spotlight.has(c.id)) : []);
+
+  function cellLabel(cell: CellId, temple: "red" | "blue" | null): string {
+    const closed = marks.closed.get(cell);
+    if (closed !== undefined) return t("board.cellClosed", { cell, count: closed });
+    if (temple) return t("board.cellTemple", { cell, seat: seatName(temple) });
+    if (hills.includes(cell)) return t("board.cellHill", { cell });
+    return t("board.cell", { cell });
   }
 </script>
 
@@ -80,11 +112,7 @@
       class:temple-blue={temple === "blue"}
       role="gridcell"
       tabindex="0"
-      aria-label={temple
-        ? t("board.cellTemple", { cell: cell.id, seat: seatName(temple) })
-        : hills.includes(cell.id)
-          ? t("board.cellHill", { cell: cell.id })
-          : t("board.cell", { cell: cell.id })}
+      aria-label={cellLabel(cell.id, temple)}
       onclick={() => oncell(cell.id)}
       onkeydown={(e) => (e.key === "Enter" || e.key === " ") && oncell(cell.id)}
     >
@@ -95,6 +123,15 @@
       {/if}
       {#if hills.includes(cell.id)}
         <path class="hill-mark" d="M{p.x - 26} {p.y + 24} L{p.x - 8} {p.y + 6} L{p.x} {p.y + 14} L{p.x + 12} {p.y} L{p.x + 26} {p.y + 24} Z" />
+      {/if}
+      {#if marks.closed.has(cell.id)}
+        {@const left = marks.closed.get(cell.id) ?? 0}
+        <g class="sinkhole-mark">
+          <title>{t("board.closedTitle", { count: left })}</title>
+          <ellipse cx={p.x} cy={p.y} rx="27" ry="22" class="hole" />
+          <path class="crack" d="M{p.x - 27} {p.y} l-8 -5 M{p.x + 27} {p.y} l9 4 M{p.x} {p.y - 22} l3 -9 M{p.x - 4} {p.y + 22} l-4 8" />
+          <text x={p.x} y={p.y} font-size="24" class="turns-left">{left}</text>
+        </g>
       {/if}
       {#if temple}
         <path class="temple-mark" d="M{p.x - 16} {p.y + 18} L{p.x - 16} {p.y - 8} M{p.x + 16} {p.y + 18} L{p.x + 16} {p.y - 8} M{p.x - 22} {p.y - 10} L{p.x + 22} {p.y - 10} M{p.x - 19} {p.y - 2} L{p.x + 19} {p.y - 2}" />
@@ -122,6 +159,55 @@
       </g>
     {/if}
   {/each}
+
+  <!-- Mud around pieces stuck in a mire. Drawn apart from the pieces so it also shows over the animated scene. -->
+  {#each [...marks.held] as cellId (cellId)}
+    {@const c = cellById.get(cellId)}
+    {#if c}
+      {@const p = layout.pos(c)}
+      <g class="mire-mark" pointer-events="none" aria-hidden="true">
+        <path d="M{p.x - 32} {p.y + 14} q8 -7 16 0 t16 0 t16 0 t16 0 l0 10 q-32 10 -64 0 Z" />
+        <circle cx={p.x - 20} cy={p.y + 22} r="2.5" class="bubble" />
+        <circle cx={p.x + 16} cy={p.y + 21} r="2" class="bubble" />
+      </g>
+    {/if}
+  {/each}
+
+  {#each arrows as arrow, i (i)}
+    {@const a = cellById.get(arrow.from)}
+    {@const b = cellById.get(arrow.to)}
+    {#if a && b}
+      {@const p = layout.pos(a)}
+      {@const q = layout.pos(b)}
+      {@const len = Math.hypot(q.x - p.x, q.y - p.y) || 1}
+      {@const ux = (q.x - p.x) / len}
+      {@const uy = (q.y - p.y) / len}
+      <g class="arrow" aria-hidden="true">
+        <line x1={p.x} y1={p.y} x2={q.x - ux * 26} y2={q.y - uy * 26} />
+        <polygon points="{q.x + ux * 4},{q.y + uy * 4} {q.x - ux * 30 - uy * 18},{q.y - uy * 30 + ux * 18} {q.x - ux * 30 + uy * 18},{q.y - uy * 30 - ux * 18}" />
+      </g>
+    {/if}
+  {/each}
+
+  {#if badge}
+    {@const c = cellById.get(badge.cell)}
+    {#if c}
+      {@const p = layout.pos(c)}
+      {@const corner = board.topology === "square" ? SQUARE / 2 - 12 : HEX * 0.62}
+      <g class="badge" style:--badge-color={badge.color} transform="translate({p.x + corner}, {p.y - corner})" role="img" aria-label={badge.label}>
+        <circle r="15" />
+        <text text-anchor="middle" dominant-baseline="central">{badge.mark}</text>
+      </g>
+    {/if}
+  {/if}
+
+  {#if spotlit.length > 0}
+    <!-- Everything but the spotlit cells sinks under a paper wash; the spotlit ones get a ring. -->
+    <g class="spotlight" pointer-events="none" aria-hidden="true">
+      <path class="wash" fill-rule="evenodd" d="M{view.x} {view.y}h{view.w}v{view.h}h{-view.w}Z {spotlit.map(cellOutline).join(' ')}" />
+      {#each spotlit as cell (cell.id)}<path class="ring" d={cellOutline(cell)} />{/each}
+    </g>
+  {/if}
 </svg>
 
 <style>
@@ -152,6 +238,26 @@
   .board.overlay .temple-mark {
     display: none;
   }
+  .spotlight .wash {
+    fill: var(--paper-light);
+    opacity: 0.72;
+  }
+  .spotlight .ring {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 5;
+    animation: spot-pulse 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes spot-pulse {
+    to {
+      stroke-width: 2;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spotlight .ring {
+      animation: none;
+    }
+  }
   .cell rect,
   .cell polygon {
     fill: var(--paper-light);
@@ -160,6 +266,8 @@
     cursor: pointer;
     transition: fill 0.12s ease;
   }
+  /* No browser focus ring: a clicked cell would get a second frame around the scene's own selection marks. Keyboard focus is shown by the stroke below. */
+  .cell:focus,
   .cell:focus-visible {
     outline: none;
   }
@@ -187,6 +295,45 @@
   .cell[data-terrain="sand"] rect,
   .cell[data-terrain="sand"] polygon {
     fill: var(--terrain-sand);
+  }
+  .cell[data-terrain="mire"] rect,
+  .cell[data-terrain="mire"] polygon {
+    fill: var(--terrain-mire);
+  }
+  .cell[data-terrain="sinkhole"] rect,
+  .cell[data-terrain="sinkhole"] polygon {
+    fill: var(--terrain-sinkhole);
+  }
+  .sinkhole-mark {
+    pointer-events: none;
+  }
+  .sinkhole-mark .hole {
+    fill: var(--sinkhole-open);
+    stroke: var(--ink);
+    stroke-width: 2;
+    opacity: 0.85;
+  }
+  .sinkhole-mark .crack {
+    stroke: var(--ink);
+    stroke-width: 2;
+    fill: none;
+    opacity: 0.7;
+  }
+  .sinkhole-mark .turns-left {
+    fill: var(--paper-light);
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .mire-mark path {
+    fill: var(--mire-mud);
+    stroke: var(--ink);
+    stroke-width: 2;
+  }
+  .mire-mark .bubble {
+    fill: var(--terrain-mire);
+    stroke: var(--ink);
+    stroke-width: 1;
   }
   .hill-mark {
     fill: var(--terrain-grass);
@@ -260,6 +407,34 @@
     stroke: var(--paper-light);
     stroke-width: 3;
     stroke-linecap: round;
+  }
+  .arrow {
+    pointer-events: none;
+    opacity: 0.85;
+  }
+  .arrow line {
+    stroke: var(--review-arrow);
+    stroke-width: 10;
+    stroke-linecap: round;
+  }
+  .arrow polygon {
+    fill: var(--review-arrow);
+    stroke: var(--paper-light);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .badge {
+    pointer-events: none;
+  }
+  .badge circle {
+    fill: var(--badge-color);
+    stroke: var(--paper-light);
+    stroke-width: 3;
+  }
+  .badge text {
+    fill: var(--paper-light);
+    font-size: 15px;
+    font-weight: 700;
   }
   .ninja {
     fill: var(--ink);

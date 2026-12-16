@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   applyAction,
+  handOf,
   createInitialState,
   legalActions,
   rectangleBoard,
@@ -41,7 +42,7 @@ function game(options: { limit?: number; pile?: number; count?: number } = {}): 
 function play(state: GameState): GameState {
   const seat = state.status.kind === "playing" ? state.status.toMove : "red";
   const home = seat === "red" ? "0,0" : "0,4";
-  const card = state.hands[seat][0];
+  const card = handOf(state, seat)[0];
   const options = legalActions(state, seat).filter(
     (a) => a.type === "move" && a.card === card && a.from.startsWith("0,"),
   );
@@ -67,7 +68,7 @@ describe("worn-out cards", () => {
 
   it("counts each play and replaces a card once it wears out", () => {
     let s = game({ limit: 1 });
-    const first = s.hands.red[0];
+    const first = handOf(s, "red")[0];
     s = play(s);
     expect(s.modules.wear?.worn).toEqual([first]);
     expect(s.spare).toBe("custom/rock-6");
@@ -79,7 +80,7 @@ describe("worn-out cards", () => {
       uses: 1,
     });
     // The worn card is gone from every hand and the waiting spot.
-    expect([...s.hands.red, ...s.hands.blue, s.spare]).not.toContain(first);
+    expect([...handOf(s, "red"), ...handOf(s, "blue"), s.spare]).not.toContain(first);
   });
 
   it("lets a card be played up to the limit before it wears out", () => {
@@ -88,7 +89,7 @@ describe("worn-out cards", () => {
     const plays = new Map<string, number>();
     for (let turn = 0; turn < 12 && s.status.kind === "playing"; turn++) {
       const seat = s.status.toMove;
-      const card = s.hands[seat][0] as string;
+      const card = handOf(s, seat)[0] as string;
       plays.set(card, (plays.get(card) ?? 0) + 1);
       s = play(s);
       const worn = s.lastEvents.find((e) => e.type === "card-worn");

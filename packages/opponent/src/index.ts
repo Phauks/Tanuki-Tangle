@@ -8,7 +8,7 @@
  * It is plain synchronous TypeScript with a time limit, so the browser runs it
  * in a Web Worker and the match server could run it in a Durable Object.
  */
-import { otherSeat } from "@game/rules";
+import { chooseBotAction, otherSeat, seatsOf } from "@game/rules";
 import type { Action, GameState, Seat } from "@game/rules";
 import { cardValue } from "./evaluate";
 import { LEVELS } from "./levels";
@@ -34,7 +34,7 @@ export interface ChooseOptions {
 export interface Choice {
   action: Action | null;
   /** How the choice was made, for logs and tests. */
-  reason: "only-move" | "search" | "slip" | "setup" | "none";
+  reason: "only-move" | "search" | "slip" | "setup" | "simple" | "none";
   depth: number;
   nodes: number;
   score: number;
@@ -140,6 +140,15 @@ export function chooseAction(view: GameState, seat: Seat, options: ChooseOptions
   if (actions.length === 1) return { ...none, action: actions[0] as Action, reason: "only-move" };
   if (level.slipChance > 0 && random() < level.slipChance)
     return { ...none, action: pick(actions, random), reason: "slip" };
+  // The search reads the game as two sides taking turns. Until it learns games
+  // of three or four players, those get the simple player from the rules
+  // package: take a win, dodge a loss on the next turn, prefer captures.
+  if (seatsOf(view).length > 2)
+    return {
+      ...none,
+      action: chooseBotAction(view, seat, random()) ?? pick(actions, random),
+      reason: "simple",
+    };
 
   const worlds = guesses(view, seat, level.samples, random);
   const budget = (level.thinkMs * (options.timeScale ?? 1)) / worlds.length;
@@ -185,3 +194,15 @@ export function chooseAction(view: GameState, seat: Seat, options: ChooseOptions
     score: chosen.score,
   };
 }
+export {
+  KEY_CLASSES,
+  MOVE_CLASSES,
+  classify,
+  moveAccuracy,
+  playerAccuracy,
+  reviewMove,
+  tally,
+  winChance,
+  winCurve,
+} from "./review";
+export type { MoveClass, MoveReview, ReviewOptions } from "./review";

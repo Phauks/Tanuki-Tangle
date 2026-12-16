@@ -70,7 +70,7 @@ function mustApply(state: GameState, seat: Seat, action: Action): GameState {
 function playGame(
   config: MatchConfig,
   seed: string,
-  levels: Record<Seat, Level>,
+  levels: Partial<Record<Seat, Level>>,
   timeScale: number,
   maxTurns = 160,
 ): Seat | null {
@@ -80,7 +80,11 @@ function playGame(
     const status = state.status;
     if (status.kind === "finished") return status.winner;
     const seat: Seat = status.kind === "setup" ? (status.waitingFor[0] as Seat) : status.toMove;
-    const choice = chooseAction(viewFor(state, seat), seat, { level: levels[seat], seed: roll++, timeScale });
+    const choice = chooseAction(viewFor(state, seat), seat, {
+      level: levels[seat] as Level,
+      seed: roll++,
+      timeScale,
+    });
     expect(choice.action).not.toBeNull();
     state = mustApply(state, seat, choice.action as Action);
   }
@@ -185,9 +189,8 @@ describe("strength", () => {
     let hardWins = 0;
     for (let game = 0; game < 4; game++) {
       const hardSeat: Seat = game % 2 === 0 ? "red" : "blue";
-      const levels = { [hardSeat]: LEVELS.hard, [otherSeat(hardSeat)]: LEVELS.beginner } as Record<
-        Seat,
-        Level
+      const levels = { [hardSeat]: LEVELS.hard, [otherSeat(hardSeat)]: LEVELS.beginner } as Partial<
+        Record<Seat, Level>
       >;
       if (playGame(CONFIGS.classic as MatchConfig, `strength-${game}`, levels, 0.03) === hardSeat) hardWins++;
     }
@@ -211,5 +214,21 @@ describe("strength", () => {
     const a = chooseAction(state, seat, { level: { ...LEVELS.easy, thinkMs: 60_000 }, seed: 9 });
     const b = chooseAction(state, seat, { level: { ...LEVELS.easy, thinkMs: 60_000 }, seed: 9 });
     expect(a.action).toEqual(b.action);
+  });
+});
+
+describe("three and four players", () => {
+  it("picks a legal move in a four player game", () => {
+    let state = createInitialState({ board: "four-sided", cardSets: ["base"], modules: [] }, "four-players");
+    for (let ply = 0; ply < 12 && state.status.kind === "playing"; ply++) {
+      const seat = state.status.toMove;
+      const choice = chooseAction(viewFor(state, seat), seat, {
+        level: "medium",
+        seed: ply,
+        timeScale: 0.05,
+      });
+      expect(choice.action).not.toBeNull();
+      state = mustApply(state, seat, choice.action as Action);
+    }
   });
 });

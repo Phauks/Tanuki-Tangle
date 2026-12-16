@@ -11,6 +11,8 @@
   import { cuesForEvents, moodFor, sound } from "./sound";
   import ShareGame from "./ShareGame.svelte";
   import { saveGame } from "./storage";
+  import type { SavedGame } from "./storage";
+  import type { PlayerColor } from "./seat-colors.svelte";
   import Table from "./Table.svelte";
   import { describe, seatName } from "./words";
 
@@ -20,9 +22,13 @@
     computerSeat: Seat;
     level: LevelId;
     onexit: () => void;
+    /** The opponent's colour, settled when the game started. */
+    opponentColor: PlayerColor;
+    /** Opens the finished game in the replay, with its review. */
+    onreview?: (game: SavedGame) => void;
   }
 
-  let { config, opponent, computerSeat, level, onexit }: Props = $props();
+  let { config, opponent, computerSeat, level, onexit, opponentColor, onreview }: Props = $props();
 
   // Each game is saved as its config, its seed and the actions taken, so it can be replayed exactly.
   const seed = crypto.getRandomValues(new Uint32Array(2)).join("-");
@@ -37,8 +43,12 @@
 
   sound.playAll(cuesForEvents(opening.lastEvents, opening, null));
 
+  function saved(): SavedGame {
+    return { id: gameId, record, opponent, computerSeat, ...(opponent === "computer" ? { level } : {}) };
+  }
+
   function persist() {
-    saveGame({ id: gameId, record, opponent, computerSeat, ...(opponent === "computer" ? { level } : {}) });
+    saveGame(saved());
   }
   persist();
 
@@ -60,31 +70,42 @@
   const humanTurn = $derived(!!actor && !isComputer(actor));
 
   /*
-   * Taking back a move against the computer needs no one's say-so: each move
-   * the player makes in turn notes the position before it, and taking back
-   * returns there, along with the computer's answer if it has played one.
+   * Going back: every position of the game is kept, and picking one in the
+   * history goes back to it. Against the computer that happens straight away;
+   * two players on this device both agree first.
    */
-  interface Before {
+  interface Position {
     game: GameState;
     record: GameRecord;
     logLength: number;
   }
-  let takeBacks = $state.raw<Before[]>([]);
+  // Positions hold `game` as read back from state, which is the object the table is given.
+  // svelte-ignore state_referenced_locally
+  let positions = $state.raw<Position[]>([{ game, record, logLength: log.length }]);
+  /** The position two players on this device are asked to agree to go back to. */
+  let pendingRewind = $state<number | null>(null);
 
-  function takeBack() {
-    const before = takeBacks[takeBacks.length - 1];
-    if (!before) return;
-    takeBacks = takeBacks.slice(0, -1);
-    record = before.record;
+  function rewind(target: GameState) {
+    const index = positions.findIndex((p) => p.game === target);
+    if (index < 0 || index >= positions.length - 1) return;
+    if (opponent === "computer") goBack(index);
+    else pendingRewind = index;
+  }
+
+  function goBack(index: number) {
+    const position = positions[index];
+    pendingRewind = null;
+    if (!position) return;
     // Jump to the position instead of acting out the move that led to it again.
-    game = { ...before.game, lastEvents: [] };
-    log = log.slice(0, before.logLength);
-    notice = t("undo.takenBack");
+    record = position.record;
+    game = { ...position.game, lastEvents: [] };
+    positions = [...positions.slice(0, index), { ...position, game }];
+    log = log.slice(0, position.logLength);
+    notice = t("undo.wentBack");
     persist();
   }
 
   function act(seat: Seat, action: Action): boolean {
-    const before: Before = { game, record, logLength: log.length };
     const result = applyAction(game, seat, action);
     if (!result.ok) {
       // The engine's reasons are for developers; show a translated message instead.
@@ -92,12 +113,12 @@
       notice = t("game.refused");
       return false;
     }
-    if (opponent === "computer" && !isComputer(seat) && game.status.kind === "playing" && action.type !== "resign") {
-      takeBacks = [...takeBacks, before];
-    }
     record = recordAction(record, seat, action, result.state);
     game = result.state;
     log = [...log, ...describe(result.events, result.state)];
+    positions = [...positions, { game, record, logLength: log.length }];
+    // Playing on answers a request to go back with a no.
+    pendingRewind = null;
     notice = "";
     persist();
     sound.playAll(cuesForEvents(result.events, result.state, opponent === "computer" ? viewer : null));
@@ -155,6 +176,17 @@
   });
 </script>
 
+{#if pendingRewind !== null}
+  {@const count = positions.length - 1 - pendingRewind}
+  <div class="ask" role="group" aria-labelledby="rewind-question">
+    <span id="rewind-question" role="alert">{t("undo.localQuestion", { count })}</span>
+    <span class="answers">
+      <button type="button" onclick={() => pendingRewind !== null && goBack(pendingRewind)}>{t("undo.allow")}</button>
+      <button type="button" onclick={() => (pendingRewind = null)}>{t("undo.refuse")}</button>
+    </span>
+  </div>
+{/if}
+
 <Table
   {game}
   {view}
@@ -166,13 +198,33 @@
   {notice}
   {log}
   bottomSeat={opponent === "computer" ? viewer : "red"}
+  {opponentColor}
   onact={act}
+  onrewind={rewind}
 >
   {#snippet controls()}
-    {#if game.status.kind === "finished"}<ShareGame variant="primary" load={() => ({ record })} />{/if}
-    {#if opponent === "computer" && takeBacks.length}
-      <button type="button" class="quiet" onclick={takeBack}>{t("undo.takeBack")}</button>
+    {#if game.status.kind === "finished" && onreview}
+      <button type="button" class="primary" onclick={() => onreview(saved())}>{t("review.open")}</button>
     {/if}
+    {#if game.status.kind === "finished"}<ShareGame variant="primary" load={() => ({ record })} />{/if}
     <button type="button" class="quiet" onclick={onexit}>{t("game.newGame")}</button>
   {/snippet}
 </Table>
+
+<style>
+  .ask {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    background: var(--accent-soft);
+  }
+  .answers {
+    display: flex;
+    gap: var(--space-2);
+  }
+</style>

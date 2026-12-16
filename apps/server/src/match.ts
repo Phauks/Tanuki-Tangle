@@ -494,35 +494,31 @@ export class Match extends DurableObject<Env> {
   }
 
   /*
-   * Taking back a move. A player may ask to take back the move they just
-   * played, once per move, until the other player moves. The other player
+   * Going back. Either seated player may ask to go back to any earlier
+   * position, during play or after the game has ended. The other player
    * allows or refuses it; moving instead refuses it. The request lives in the
-   * meta table (undo_move: the move asked about; undo_open: 1 while waiting).
+   * meta table: undo_move (the move number when asked), undo_to (the position
+   * asked for), undo_seat (0 red, 1 blue) and undo_open (1 while waiting).
    */
 
   private handleUndoRequest(ws: WebSocket, row: MatchRow, message: UndoRequestMessage): void {
     const { joined, seat } = getAttachment(ws);
-    if (!joined || !seat)
-      return reject(ws, "not-seated", "Only a seated player can ask to take back a move.");
-    if (this.phase(row) !== "playing") return reject(ws, "no-undo", "There is no move to take back.");
+    if (!joined || !seat) return reject(ws, "not-seated", "Only a seated player can ask to go back.");
+    if (this.phase(row) === "waiting") return reject(ws, "no-undo", "There is no move to take back.");
     const moveNumber = row.move_number;
     if (message.moveNumber !== moveNumber) {
       reject(ws, "stale", "The game moved on before your request arrived.");
       this.sendState(ws);
       return;
     }
-    if (this.moveSeat(moveNumber) !== seat)
-      return reject(ws, "no-undo", "You can only take back your own last move.");
-    if (this.meta("undo_move") === moveNumber)
-      return reject(ws, "no-undo", "You have already asked about this move.");
-    // Only a move played in turn can be taken back: not a setup pick.
-    const before = this.replay(moveNumber - 1);
-    const status = before === null ? null : rules.getStatus(before);
-    if (status?.kind !== "playing" || status.toMove !== seat) {
-      return reject(ws, "no-undo", "That move can't be taken back.");
-    }
+    if (message.to < 0 || message.to >= moveNumber)
+      return reject(ws, "no-undo", "There is no such move to go back to.");
+    if (this.pendingUndo(row)) return reject(ws, "no-undo", "A request is already waiting for an answer.");
+    if (this.replay(message.to) === null) return reject(ws, "no-undo", "The game can't go back there.");
     this.ctx.storage.transactionSync(() => {
       this.setMeta("undo_move", moveNumber);
+      this.setMeta("undo_to", message.to);
+      this.setMeta("undo_seat", SEATS.indexOf(seat));
       this.setMeta("undo_open", 1);
     });
     this.broadcastState();
@@ -540,22 +536,23 @@ export class Match extends DurableObject<Env> {
       this.broadcastState(undefined, { ...pending, answer: "declined" });
       return;
     }
-    const before = this.replay(pending.moveNumber - 1);
+    const before = this.replay(pending.to);
     if (before === null) {
       this.setMeta("undo_open", 0);
-      return reject(ws, "no-undo", "That move can't be taken back.");
+      return reject(ws, "no-undo", "The game can't go back there.");
     }
     const now = Date.now();
     this.ctx.storage.transactionSync(() => {
       this.sql.exec(
-        "UPDATE match SET state = ?, move_number = ?, finished = 0, updated_at = ? WHERE id = 1",
+        "UPDATE match SET state = ?, move_number = ?, finished = ?, updated_at = ? WHERE id = 1",
         JSON.stringify(before),
-        pending.moveNumber - 1,
+        pending.to,
+        rules.getStatus(before).kind === "finished" ? 1 : 0,
         now,
       );
-      this.sql.exec("DELETE FROM moves WHERE move_number >= ?", pending.moveNumber);
-      // The move number will be used again, so forget the request entirely.
-      this.sql.exec("DELETE FROM meta WHERE key IN ('undo_move', 'undo_open')");
+      this.sql.exec("DELETE FROM moves WHERE move_number > ?", pending.to);
+      // Move numbers will be used again, so forget the request entirely.
+      this.sql.exec("DELETE FROM meta WHERE key IN ('undo_move', 'undo_to', 'undo_seat', 'undo_open')");
     });
     this.broadcastState(undefined, { ...pending, answer: "accepted" });
   }
@@ -563,9 +560,10 @@ export class Match extends DurableObject<Env> {
   /** The request waiting for an answer, if any. It lapses once another move is played. */
   private pendingUndo(row: MatchRow): UndoInfo | null {
     const moveNumber = row.move_number;
-    if (row.finished || this.meta("undo_open") !== 1 || this.meta("undo_move") !== moveNumber) return null;
-    const seat = this.moveSeat(moveNumber);
-    return seat ? { seat, moveNumber, answer: "asked" } : null;
+    if (this.meta("undo_open") !== 1 || this.meta("undo_move") !== moveNumber) return null;
+    const seat = SEATS[this.meta("undo_seat") ?? -1];
+    const to = this.meta("undo_to");
+    return seat && to !== null ? { seat, moveNumber, to, answer: "asked" } : null;
   }
 
   /** The game after the first `moves` moves, played again from the start; null if the rules refuse one. */
@@ -590,13 +588,6 @@ export class Match extends DurableObject<Env> {
       console.error("could not replay the match", errorMessage(error));
       return null;
     }
-  }
-
-  private moveSeat(moveNumber: number): Seat | null {
-    const found = this.sql
-      .exec<{ seat: string }>("SELECT seat FROM moves WHERE move_number = ?", moveNumber)
-      .toArray()[0];
-    return (found?.seat as Seat | undefined) ?? null;
   }
 
   private meta(key: string): number | null {
