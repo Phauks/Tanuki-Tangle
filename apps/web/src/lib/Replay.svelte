@@ -163,6 +163,8 @@
     else if (e.key === "Home") goTo(0);
     else if (e.key === "End") goTo(total);
     else if (e.key === " " && !(target instanceof HTMLButtonElement)) togglePlay();
+    // Escape leaves the replay, unless it is closing an open popup first.
+    else if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role='dialog']")) onback();
     else return;
     e.preventDefault();
   }
@@ -172,7 +174,7 @@
 
 <section class="replay">
   <div class="top">
-    <button type="button" class="quiet" onclick={onback}>{backLabel ?? t("replay.back")}</button>
+    <button type="button" class="back" onclick={onback}><span aria-hidden="true">‹</span> {backLabel ?? t("replay.back")}</button>
     <h2>{game.shared ? t("share.heading") : t("replay.title")}</h2>
     {#if onkeep}
       {#if kept}<span class="note" role="status">{t("share.kept")}</span>
@@ -264,6 +266,18 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;
+  }
+  /* Leaving the replay is the first thing on the screen, drawn like the menu's own Back. */
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-print);
+    font-weight: 700;
+    min-height: var(--tap-size);
   }
   h2 {
     margin: 0;
