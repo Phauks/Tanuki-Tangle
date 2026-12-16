@@ -66,6 +66,7 @@
   --measure-setup: 40rem;
   /* The narrowest a choice tile gets before tiles wrap to fewer columns. */
   --tile-min: 15rem;
+  --hint-lines: 2;
   --measure-narrow: 18rem;
   /* The narrowest a column of settings gets before Settings goes to one column. */
   --settings-column: 15rem;

@@ -169,7 +169,7 @@
   .tiles {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-2);
   }
   .sub-option {
     grid-column: 1 / -1;
