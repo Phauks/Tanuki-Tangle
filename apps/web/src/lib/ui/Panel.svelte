@@ -46,7 +46,8 @@
     padding: var(--space-4);
     border: var(--keyline) solid var(--ink);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--panel-glass);
+    backdrop-filter: blur(var(--panel-blur));
     box-shadow: var(--shadow-print);
   }
   .panel-head {

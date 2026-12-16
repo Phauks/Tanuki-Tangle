@@ -218,6 +218,7 @@
           oncell={() => {}}
           {arrows}
           {badge}
+          inBackdrop
         />
       </div>
 

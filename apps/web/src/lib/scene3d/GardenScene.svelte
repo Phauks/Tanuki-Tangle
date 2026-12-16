@@ -4,6 +4,7 @@
   import type { BoardDefinition } from "@game/rules";
   import { boardLayout } from "../scene/layout";
   import type { Frame, StoryScene } from "../scene/scene";
+  import { webglAvailable } from "./backdrop.svelte";
   import { Garden3D } from "./garden3d";
   import GardenWorld from "./GardenWorld.svelte";
 
@@ -29,16 +30,6 @@
 
   let { board, upsideDown = false, frame, motion, tilt, story, onfail }: Props = $props();
 
-  /** Whether this browser can draw WebGL 2; without it the stage keeps its plain sand. */
-  function webglAvailable(): boolean {
-    try {
-      const gl = document.createElement("canvas").getContext("webgl2");
-      gl?.getExtension("WEBGL_lose_context")?.loseContext();
-      return !!gl;
-    } catch {
-      return false;
-    }
-  }
   const supported = webglAvailable();
   $effect(() => {
     if (!supported) onfail();
@@ -63,7 +54,7 @@
     return () => query.removeEventListener("change", changed);
   });
 
-  /** A tap on the stage at (x, y) CSS pixels from its corner: on the pond, the koi come to look. */
+  /** A tap at (x, y) CSS pixels from the canvas's corner: on the pond, the koi come to look. */
   export function tap(x: number, y: number): void {
     if (!garden || !frame) return;
     const s = frame.width / frame.viewBox.width;

@@ -3,6 +3,7 @@
   import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/rules";
   import Board from "../Board.svelte";
   import type { TerrainMarks } from "../terrain-marks";
+  import { BackdropClaim, backdrop } from "../scene3d/backdrop.svelte";
   import GardenScene from "../scene3d/GardenScene.svelte";
   import { STONE_TOP } from "../scene3d/garden3d";
   import { boardLayout } from "./layout";
@@ -49,6 +50,11 @@
     badge?: { cell: CellId; mark: string; color: string; label: string } | null;
     /** Assist marks on target squares; see Board. */
     warnings?: Map<CellId, { kind: "wins" | "loses"; label: string }>;
+    /**
+     * This is the screen's main board: draw it in the garden behind the whole
+     * app (see scene3d/backdrop.svelte.ts) instead of a garden of its own.
+     */
+    inBackdrop?: boolean;
   }
 
   let {
@@ -75,6 +81,7 @@
     arrows = [],
     badge = null,
     warnings,
+    inBackdrop = false,
   }: Props = $props();
 
   let host = $state<HTMLDivElement | null>(null);
@@ -86,7 +93,7 @@
    * The scene is on: lay the board out for it from the first frame, as a see-through
    * click layer over the sand, so the plain board never shows first and then swaps.
    */
-  const live = $derived(sceneSettings.enabled && !failed);
+  const live = $derived(inBackdrop ? backdrop.live : sceneSettings.enabled && !failed);
   const motion = $derived(motionAllowed());
 
   // Start the scene when it is switched on, and tear it down when it is switched off.
@@ -120,22 +127,59 @@
     if (!live || !host || !svg) return;
     const element = host;
     const board = svg;
+    let last = "";
     const measure = () => {
       // The board's place before the tilt squashes it (layout boxes ignore transforms).
       const slot = board.parentElement as HTMLElement;
       const box = board.viewBox.baseVal;
-      frame = {
-        left: slot.offsetLeft,
-        top: slot.offsetTop,
+      let left = slot.offsetLeft;
+      let top = slot.offsetTop;
+      if (inBackdrop) {
+        // The garden fills the window, so the board's place is counted from the window's corner.
+        const stage = element.getBoundingClientRect();
+        left += stage.left;
+        top += stage.top;
+      }
+      const next: Frame = {
+        left,
+        top,
         width: board.clientWidth || slot.offsetWidth,
         viewBox: { x: box.x, y: box.y, width: box.width, height: box.height },
       };
+      const key = JSON.stringify(next);
+      if (key === last) return;
+      last = key;
+      frame = next;
     };
+    if (inBackdrop) {
+      // The board can move without changing size (a drawer opens, the page scrolls), so follow it every frame.
+      let request = 0;
+      const follow = () => {
+        measure();
+        request = requestAnimationFrame(follow);
+      };
+      follow();
+      return () => cancelAnimationFrame(request);
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     observer.observe(board);
     measure();
     return () => observer.disconnect();
+  });
+
+  // As the screen's main board, show this board in the app's garden while it is on screen.
+  const claim = new BackdropClaim();
+  $effect(() => {
+    if (!inBackdrop || !live) return;
+    return backdrop.hold(claim);
+  });
+  $effect(() => {
+    claim.board = board;
+    claim.upsideDown = upsideDown;
+    claim.frame = frame;
+    claim.tilt = tilt;
+    claim.story = scene;
   });
 
   $effect(() => {
@@ -151,6 +195,10 @@
   /** A tap on the stage outside the board (on the pond, the koi come to look). */
   function tapStage(event: PointerEvent): void {
     if (!host || (svg && event.target instanceof Node && svg.contains(event.target))) return;
+    if (inBackdrop) {
+      backdrop.tap(event.clientX, event.clientY);
+      return;
+    }
     const box = host.getBoundingClientRect();
     garden?.tap(event.clientX - box.left, event.clientY - box.top);
   }
@@ -185,8 +233,8 @@
 
 <!-- The pond tap is a small extra for pointers; the board itself takes all the game's input. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="stage" class:live bind:this={host} onpointerdown={tapStage} style:--tilt-squash={Math.cos(tilt)} style:--tilt-lift={tiltLift}>
-  {#if live}
+<div class="stage" class:live class:open={inBackdrop} bind:this={host} onpointerdown={tapStage} style:--tilt-squash={Math.cos(tilt)} style:--tilt-lift={tiltLift}>
+  {#if live && !inBackdrop}
     <GardenScene
       bind:this={garden}
       {board}
@@ -243,6 +291,13 @@
     padding: var(--scene-pad-top) var(--scene-pad-side) var(--scene-pad-bottom);
     background: var(--garden-sand);
     box-shadow: 0 0.4rem 1.2rem rgb(43 38 34 / 0.18);
+  }
+  /* The app's garden is already behind the page: the board sits straight on it. */
+  .stage.live.open {
+    overflow: visible;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
   .board-slot {
     position: relative;

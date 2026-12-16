@@ -689,6 +689,7 @@
       {warnings}
       oncell={onCell}
       onhover={(cell) => (hoverCell = cell)}
+      inBackdrop
     />
   </div>
 
