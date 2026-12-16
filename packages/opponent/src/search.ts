@@ -233,6 +233,44 @@ export class Searcher {
   }
 
   /**
+   * The line of play the last search expects from `state`: each side's best
+   * move in turn, read back from the transposition table. Stops where the
+   * table has no best move, the game ends, or after `plies` moves.
+   */
+  line(state: GameState, seat: Seat, plies: number): { seat: Seat; action: Action }[] {
+    const out: { seat: Seat; action: Action }[] = [];
+    let current = state;
+    let toMove = seat;
+    const seen = new Set<string>();
+    for (let i = 0; i < plies && current.status.kind === "playing"; i++) {
+      const key = positionKey(current, toMove);
+      if (seen.has(key)) break;
+      seen.add(key);
+      const best = this.table.get(key)?.best;
+      if (!best) break;
+      const action = playableActions(current, toMove).find((a) => actionKey(a) === best);
+      if (!action) break;
+      const result = applyAction(current, toMove, action);
+      if (!result.ok) break;
+      out.push({ seat: toMove, action });
+      current = result.state;
+      toMove = current.status.kind === "playing" ? current.status.toMove : otherSeat(toMove);
+    }
+    // The search's last step only checks for a win on the spot without storing it: add that winning move.
+    if (out.length < plies && current.status.kind === "playing") {
+      const seat = current.status.toMove;
+      for (const action of playableActions(current, seat)) {
+        const result = applyAction(current, seat, action);
+        if (result.ok && result.state.status.kind === "finished" && result.state.status.winner === seat) {
+          out.push({ seat, action });
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  /**
    * Searches deeper and deeper until the time or depth limit, and returns the
    * root moves scored by the deepest search that finished.
    */

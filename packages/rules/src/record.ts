@@ -20,6 +20,8 @@ export interface GameRecord {
 export interface RecordedAction {
   seat: Seat;
   action: Action;
+  /** When the action was played (ISO time). Missing in records made before moves were timed. */
+  at?: string;
 }
 
 export function newRecord(config: MatchConfig, seed: string, now = new Date().toISOString()): GameRecord {
@@ -43,7 +45,12 @@ export function recordAction(
   after: GameState,
   now = new Date().toISOString(),
 ): GameRecord {
-  return { ...record, actions: [...record.actions, { seat, action }], status: after.status, updatedAt: now };
+  return {
+    ...record,
+    actions: [...record.actions, { seat, action, at: now }],
+    status: after.status,
+    updatedAt: now,
+  };
 }
 
 export type ReplayResult =

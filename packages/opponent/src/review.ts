@@ -92,7 +92,20 @@ export interface MoveReview {
   bestFinish: number | null;
   /** How many single moves ahead the search looked. */
   depth: number;
+  /**
+   * The play the search expects after the move that was played: each side's
+   * best reply in turn, a few moves long. The coach notes read it to say what
+   * the move leads to.
+   */
+  line: { seat: Seat; action: Action }[];
+  /** The better move followed by the play expected after it. Empty when the played move was as good. */
+  bestLine: { seat: Seat; action: Action }[];
+  /** The mover's win chance with the next best move, when this one was the best. */
+  winSecond: number | null;
 }
+
+/** How many moves of expected play a review keeps. */
+const LINE_PLIES = 6;
 
 export interface ReviewOptions {
   /** Most thinking time per move, in milliseconds (default 1500). */
@@ -145,20 +158,26 @@ function finishTurns(score: number): number | null {
 interface Scored {
   moves: RootScore[];
   depth: number;
+  searcher: Searcher | null;
 }
 
 function scoreRoot(state: GameState, seat: Seat, options: Required<ReviewOptions>): Scored {
   const now = options.now;
-  const result = new Searcher().search(state, seat, {
+  const searcher = new Searcher();
+  const result = searcher.search(state, seat, {
     maxDepth: options.maxDepth,
     deadline: now() + options.thinkMs,
     now,
     scoreAll: true,
   });
-  if (result.moves.length > 1 || result.moves.length === 0) return result;
+  if (result.moves.length > 1 || result.moves.length === 0) return { ...result, searcher };
   // One move only: the search does not score it, so score it through the reply.
   const only = result.moves[0] as RootScore;
-  return { moves: [{ ...only, score: scoreAfter(state, seat, only.action, options) }], depth: 1 };
+  return {
+    moves: [{ ...only, score: scoreAfter(state, seat, only.action, options) }],
+    depth: 1,
+    searcher: null,
+  };
 }
 
 /** The score, for `seat`, of playing `action`: search the position after it from the other side. */
@@ -302,10 +321,13 @@ export function reviewMove(
       finish: null,
       bestFinish: null,
       depth: 0,
+      line: [],
+      bestLine: [],
+      winSecond: null,
     };
   }
 
-  const { moves, depth } = scoreRoot(before, seat, opts);
+  const { moves, depth, searcher } = scoreRoot(before, seat, opts);
   const key = actionKey(played);
   const top = moves[0];
   const found = moves.find((m) => m.key === key);
@@ -345,11 +367,21 @@ export function reviewMove(
     punishable,
     missedWin,
   });
+  const best = isBest || lost <= 0.5 || !top ? null : top.action;
+  /** The expected play after `action`, read from this search. */
+  const lineAfter = (action: Action): { seat: Seat; action: Action }[] => {
+    const result = applyAction(before, seat, action);
+    if (!result.ok || !searcher || result.state.status.kind !== "playing") return [];
+    return searcher.line(result.state, result.state.status.toMove, LINE_PLIES);
+  };
   return {
     index,
     seat,
     kind,
-    best: isBest || lost <= 0.5 || !top ? null : top.action,
+    best,
+    line: lineAfter(played),
+    bestLine: best ? [{ seat, action: best }, ...lineAfter(best).slice(0, LINE_PLIES - 1)] : [],
+    winSecond: isBest && second ? winChance(second.score) : null,
     bestScore,
     playedScore,
     winBest,

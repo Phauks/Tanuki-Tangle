@@ -104,6 +104,9 @@
   --player-wave-height: 3.4rem;
   --player-play-size: 3.2rem;
   --player-button-size: 2.4rem;
+  --player-wave-height-compact: 1.2rem;
+  --player-play-size-compact: 2.4rem;
+  --player-button-size-compact: 1.9rem;
   --eval-bar-width: 0.9rem;
   --review-list-height: 16rem;
   --review-list-min: 6rem;

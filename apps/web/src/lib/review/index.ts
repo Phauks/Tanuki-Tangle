@@ -23,7 +23,7 @@ export type ReviewReply =
 const MAX_DEPTH = 5;
 const THINK_MS = 1500;
 /** Bump when the review's method changes, so old saved reviews are worked out again. */
-const METHOD = 1;
+const METHOD = 3;
 const CACHE_KEY = "game:reviews:v1";
 const CACHE_LIMIT = 20;
 
