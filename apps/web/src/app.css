@@ -71,6 +71,8 @@
   --shadow-print: 3px 3px 0 var(--ink);
   --surface: var(--paper-light);
   --surface-sunken: var(--paper);
+  /* The garden's sand, shown behind the scene while it starts so the board never flashes another look. */
+  --garden-sand: #f1e7d3;
   --tab-active-bg: var(--blue);
   --tab-active-fg: var(--paper-light);
   --highlight: var(--accent-soft);

@@ -9,7 +9,7 @@
   import { PAUSE_MAX, PAUSE_MIN, computerPace, setComputerPause } from "./opponent/pace.svelte";
   import { clearPicture, profile, setPictureFromFile } from "./profile.svelte";
   import { PRINT_STYLE_IDS, type PrintStyleId } from "./scene/print";
-  import { setPaintedBoard, setSceneEnabled, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
+  import { LOCATION_IDS, type LocationId, setSceneEnabled, setSceneLocation, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
   import type { SoundSettings } from "./storage";
   import Dropdown from "./ui/Dropdown.svelte";
   import Range from "./ui/Range.svelte";
@@ -73,7 +73,13 @@
       disabled={!sceneSettings.enabled}
       onchange={(id) => setSceneStyle(id as PrintStyleId)}
     />
-    <Toggle label={t("scene.paintedBoard")} checked={sceneSettings.paintedBoard} disabled={!sceneSettings.enabled} onchange={setPaintedBoard} />
+    <Dropdown
+      label={t("scene.location")}
+      value={sceneSettings.location}
+      items={LOCATION_IDS.map((id) => ({ value: id, label: t(`scene.locations.${id}`) }))}
+      disabled={!sceneSettings.enabled}
+      onchange={(id) => setSceneLocation(id as LocationId)}
+    />
   </div>
   <div class="section">
     <span class="heading">{t("settings.computer")}</span>
