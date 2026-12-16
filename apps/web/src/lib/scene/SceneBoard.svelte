@@ -4,6 +4,8 @@
   import Board from "../Board.svelte";
   import type { TerrainMarks } from "../terrain-marks";
   import GardenScene from "../scene3d/GardenScene.svelte";
+  import { STONE_TOP } from "../scene3d/garden3d";
+  import { boardLayout } from "./layout";
   import { type Frame, StoryScene } from "./scene";
   import { motionAllowed, sceneSettings } from "./settings.svelte";
 
@@ -102,6 +104,12 @@
     scene?.setMotion(motion);
   });
 
+  /** The camera's tilt from straight down, in radians. */
+  const tilt = $derived(live ? (sceneSettings.tilt * Math.PI) / 180 : 0);
+  $effect(() => {
+    scene?.setTilt(tilt);
+  });
+
   $effect(() => {
     scene?.setStyle(sceneSettings.style);
   });
@@ -113,13 +121,13 @@
     const element = host;
     const board = svg;
     const measure = () => {
-      const outer = element.getBoundingClientRect();
-      const inner = board.getBoundingClientRect();
+      // The board's place before the tilt squashes it (layout boxes ignore transforms).
+      const slot = board.parentElement as HTMLElement;
       const box = board.viewBox.baseVal;
       frame = {
-        left: inner.left - outer.left,
-        top: inner.top - outer.top,
-        width: inner.width,
+        left: slot.offsetLeft,
+        top: slot.offsetTop,
+        width: board.clientWidth || slot.offsetWidth,
         viewBox: { x: box.x, y: box.y, width: box.width, height: box.height },
       };
     };
@@ -133,6 +141,11 @@
   $effect(() => {
     if (scene && frame) scene.setFrame(frame);
   });
+
+  /** How far the stones' faces rise on screen at this tilt, in CSS pixels (they stand this many cells tall). */
+  const tiltLift = $derived(
+    frame ? Math.sin(tilt) * STONE_TOP * (frame.width / frame.viewBox.width) * boardLayout(board, upsideDown).cellSize : 0,
+  );
 
   let garden = $state<GardenScene | null>(null);
   /** A tap on the stage outside the board (on the pond, the koi come to look). */
@@ -172,7 +185,7 @@
 
 <!-- The pond tap is a small extra for pointers; the board itself takes all the game's input. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="stage" class:live bind:this={host} onpointerdown={tapStage}>
+<div class="stage" class:live bind:this={host} onpointerdown={tapStage} style:--tilt-squash={Math.cos(tilt)} style:--tilt-lift={tiltLift}>
   {#if live}
     <GardenScene
       bind:this={garden}
@@ -180,6 +193,7 @@
       {upsideDown}
       {frame}
       {motion}
+      {tilt}
       story={scene}
       onfail={() => (failed = true)}
     />
@@ -232,6 +246,14 @@
   }
   .board-slot {
     position: relative;
+    /*
+     * With the camera tilted, the ground (and so the board) is seen
+     * foreshortened. The camera has no perspective, so the click layer only
+     * needs squashing about its middle, and lifting to the stones' faces, to
+     * stay over the cells.
+     */
+    transform: translateY(calc(-1px * var(--tilt-lift, 0))) scaleY(var(--tilt-squash, 1));
+    transform-origin: 50% 50%;
     z-index: 1;
     line-height: 0;
   }

@@ -79,6 +79,8 @@ export interface View {
 /** How tall a stone is, in cells. */
 const STONE_HEIGHT = 0.1;
 const BEVEL = 0.02;
+/** Where the stones' faces are, and the flat layers (board marks, pieces) lie, in cells above the ground. */
+export const STONE_TOP = STONE_HEIGHT + BEVEL * 2 + 0.01;
 /** The gravel bed reaches this far past the board, then rake lines in rings. */
 const BED = 0.28;
 const RINGS = 7;
@@ -292,7 +294,7 @@ export class Garden3D {
     layer.scale.setScalar(1 / cell);
     layer.position.set(
       -(this.layout.minX + this.layout.maxX) / 2 / cell,
-      STONE_HEIGHT + BEVEL * 2 + 0.01,
+      STONE_TOP,
       -(this.layout.minY + this.layout.maxY) / 2 / cell,
     );
   }

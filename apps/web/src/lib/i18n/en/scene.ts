@@ -4,6 +4,9 @@ export default {
     label: "Animated scene",
     look: "Print look",
     location: "Location",
+    tilt: "Camera tilt",
+    tiltValue: "{degrees}°",
+    tiltStraight: "Straight down",
     locations: {
       garden: "Garden with koi pond",
     },

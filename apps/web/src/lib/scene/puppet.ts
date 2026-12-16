@@ -207,6 +207,15 @@ export class Puppet {
     this.body.addChildAt(this.tail, 0);
   }
 
+  /**
+   * Stands the puppet up to face a camera tilted this far (radians) from
+   * straight down. The ground disc stays flat on the board; everything above
+   * it turns up about the feet, so hops still rise towards the top of the screen.
+   */
+  stand(radians: number): void {
+    this.body.object.rotation.x = radians;
+  }
+
   /** Shows or hides the Ninja mask band. */
   set masked(on: boolean) {
     this.mask.visible = on;
