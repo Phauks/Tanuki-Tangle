@@ -7,6 +7,8 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      assist:
+        "Assist (in Settings): marks moves that win at once, and moves that would let the other side win on their next move.",
       review:
         "Replays play like a music player, with a game review that labels every move, says why it was good or bad and shows the better move. The in-game history has the same player, every move shows the time it was made, and the review works several moves at once.",
       garden3d:

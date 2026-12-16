@@ -44,6 +44,8 @@
     arrows?: { from: CellId; to: CellId }[];
     /** A review label's mark on a cell's corner. */
     badge?: { cell: CellId; mark: string; color: string; label: string } | null;
+    /** Assist marks on target squares; see Board. */
+    warnings?: Map<CellId, { kind: "wins" | "loses"; label: string }>;
   }
 
   let {
@@ -68,6 +70,7 @@
     oncell,
     arrows = [],
     badge = null,
+    warnings,
   }: Props = $props();
 
   let host = $state<HTMLDivElement | null>(null);
@@ -201,6 +204,7 @@
       {oncell}
       {arrows}
       {badge}
+      {warnings}
       overlay={live}
       bind:element={svg}
     />

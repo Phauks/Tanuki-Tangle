@@ -3,6 +3,7 @@
  * Another language copies this folder (say `ja/`), translates the strings,
  * and adds one line to LANGUAGES in ../index.svelte.ts.
  */
+import assist from "./assist";
 import changelog from "./changelog";
 import data from "./data";
 import game from "./game";
@@ -20,6 +21,7 @@ import undo from "./undo";
 
 export default {
   ...setup,
+  ...assist,
   ...changelog,
   ...data,
   ...game,
