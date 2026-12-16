@@ -60,6 +60,10 @@ export const playerColors = $state<Picks>(load());
 export const seatColors = $state<Record<Seat, PlayerColor>>({
   red: playerColors.mine,
   blue: playerColors.theirs,
+  // The screen shows two players for now; the engine's extra seats for three
+  // and four player games keep their own colours until it shows more.
+  green: "green",
+  gold: "gold",
 });
 
 /** The seat at the bottom of the screen, whose colour is "mine". */

@@ -1,4 +1,5 @@
-import type { CellId, GameEvent, GameState, Piece, Terrain, TerrainState } from "../types";
+import { turnsUntil } from "../seats";
+import type { CellId, GameEvent, GameState, Piece, Seat, Terrain, TerrainState } from "../types";
 import type { RuleModule } from "./module";
 
 /**
@@ -114,7 +115,7 @@ export const terrainModule: RuleModule = {
  * After a move: pieces that came into a mire are held, and sinkholes left empty
  * cave in. Turn numbers are state.moveNumber, which counts every player's turn.
  */
-function afterMove(state: GameState, seat: string, events: GameEvent[]): void {
+function afterMove(state: GameState, seat: Seat, events: GameEvent[]): void {
   const turn = state.moveNumber;
   const arrived: { piece: string; at: CellId }[] = [];
   const left = new Set<CellId>();
@@ -135,8 +136,9 @@ function afterMove(state: GameState, seat: string, events: GameEvent[]): void {
     const p = pieces.get(piece);
     // Only a piece still standing where it arrived is held (a later step may have moved it on).
     if (!p || p.role === "spirit" || p.cell !== at || !ruleAt(state, at).holdsPiece) continue;
-    // Held through its owner's next turn: two turns away for the mover, one for the other player.
-    const until = turn + (p.owner === seat ? 2 : 1);
+    // Held through its owner's next turn: a full round away for the mover (two
+    // turns with two players), fewer for the others, by their place in turn order.
+    const until = turn + (p.owner ? turnsUntil(state, seat, p.owner) : 1);
     terrain.stuck[piece] = until;
     events.push({ type: "piece-stuck", piece, at, until });
   }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { cardName, t, tDynamic } from "./i18n/index.svelte";
-  import type { CardDefinition, CardMove } from "@game/rules";
+  import type { CardDefinition, CardMove, Seat } from "@game/rules";
 
   interface Props {
     card: CardDefinition;
@@ -11,7 +11,7 @@
     dimmed?: boolean;
     note?: string;
     /** Whose card it is, for the coloured name band: a seat, or the waiting card between them. */
-    seat?: "red" | "blue" | "waiting";
+    seat?: Seat | "waiting";
     /** Smaller drawing for long lists. */
     compact?: boolean;
     /** One of the cards to pick between: drawn with a pulsing ring. */

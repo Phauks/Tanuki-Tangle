@@ -1,4 +1,4 @@
-import { applyAction, legalActions, otherSeat, takeChoices, templesOf } from "@game/rules";
+import { applyAction, handOf, legalActions, otherSeat, takeChoices, templesOf } from "@game/rules";
 import type { Action, GameState, Seat } from "@game/rules";
 import { WIN, evaluate, occupancy } from "./evaluate";
 
@@ -78,17 +78,18 @@ export function positionKey(state: GameState, toMove: Seat): string {
   const parts = [
     toMove,
     pieces.join(";"),
-    [...state.hands.red].sort().join(","),
-    [...state.hands.blue].sort().join(","),
+    [...handOf(state, "red")].sort().join(","),
+    [...handOf(state, "blue")].sort().join(","),
     state.spare ?? "",
   ];
   const k = state.modules.knowledge;
-  if (k) parts.push([...k.reserve.red].sort().join(","), [...k.reserve.blue].sort().join(","));
+  if (k)
+    parts.push([...(k.reserve.red ?? [])].sort().join(","), [...(k.reserve.blue ?? [])].sort().join(","));
   const o = state.modules.onikage;
   if (o) {
     const cellOf = (id: string | null) => state.pieces.find((p) => p.id === id)?.cell ?? "-";
     parts.push(
-      `${o.revealed.red ? 1 : 0}${o.revealed.blue ? 1 : 0}${cellOf(o.ninja.red)}/${cellOf(o.ninja.blue)}`,
+      `${o.revealed.red ? 1 : 0}${o.revealed.blue ? 1 : 0}${cellOf(o.ninja.red ?? null)}/${cellOf(o.ninja.blue ?? null)}`,
     );
   }
   const terrain = state.modules.terrain;

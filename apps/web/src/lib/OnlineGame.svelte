@@ -5,7 +5,7 @@
    * move; moves picked on the table are sent to the server, which checks them
    * with the same rules engine.
    */
-  import { paths, type ChatLine, type ChatPhrase, type PlayersInfo, type ServerMessage } from "@game/protocol";
+  import { paths, type ChatLine, type ChatPhrase, type PlayersInfo, type Seat as OnlineSeat, type ServerMessage } from "@game/protocol";
   import { profile } from "./profile.svelte";
   import { opponentColor, playerColors } from "./seat-colors.svelte";
   import { MatchConnection, getMatch, getMatchRecord, type ConnectionStatus } from "@game/protocol/client";
@@ -189,7 +189,7 @@
 
   const game = $derived(latest?.view ?? null);
   const viewer = $derived<Seat>(seat ?? "red");
-  const opponentSeat = $derived<Seat | null>(seat ? (seat === "red" ? "blue" : "red") : null);
+  const opponentSeat = $derived<OnlineSeat | null>(seat ? (seat === "red" ? "blue" : "red") : null);
   /**
    * The colour the player across the table picked on their own screen. If it
    * clashes with mine, they show in the next free colour here; the server
@@ -198,7 +198,8 @@
   const theirColor = $derived(opponentColor(players?.[opponentSeat ?? "blue"].color ?? null));
 
   function playerName(of: Seat): string {
-    return players?.[of].name || t("online.anonymous", { seat: seatName(of) });
+    // Online games are for two players, so every seat here is Red or Blue.
+    return players?.[of as OnlineSeat].name || t("online.anonymous", { seat: seatName(of) });
   }
 
   /** Who acts now: the player to move, or this screen's seat when a setup step waits on it. */

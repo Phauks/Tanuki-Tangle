@@ -1,5 +1,5 @@
 import { hillsOf } from "../boards";
-import { SEATS } from "../types";
+import { seatsOf } from "../seats";
 import type { RuleModule } from "./module";
 
 export const DEFAULT_HILL_TURNS = 3;
@@ -20,7 +20,7 @@ export const hillModule: RuleModule = {
     if (!Number.isInteger(turns) || turns < 1 || turns > 20)
       throw new Error("Hill turns must be a whole number from 1 to 20.");
     state.modules.hill = {
-      held: Object.fromEntries(SEATS.map((s) => [s, 0])) as Record<"red" | "blue", number>,
+      held: Object.fromEntries(seatsOf(state).map((s) => [s, 0])),
       needed: turns,
     };
   },
@@ -29,9 +29,10 @@ export const hillModule: RuleModule = {
     if (!hill) return null;
     const hills = hillsOf(state.board);
     const onHill = state.pieces.some((p) => p.owner === seat && hills.includes(p.cell));
-    hill.held[seat] = onHill ? hill.held[seat] + 1 : 0;
+    const held = onHill ? (hill.held[seat] ?? 0) + 1 : 0;
+    hill.held[seat] = held;
     if (!onHill) return null;
-    events.push({ type: "hill-held", seat, count: hill.held[seat], needed: hill.needed });
-    return hill.held[seat] >= hill.needed ? { winner: seat, reason: "held-hill" } : null;
+    events.push({ type: "hill-held", seat, count: held, needed: hill.needed });
+    return held >= hill.needed ? { winner: seat, reason: "held-hill" } : null;
   },
 };

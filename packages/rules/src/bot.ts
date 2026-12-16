@@ -1,11 +1,12 @@
 import { applyAction, legalActions } from "./engine";
+import { winnersOf } from "./seats";
 import type { Action, GameState, Seat } from "./types";
-import { otherSeat } from "./types";
 
 /**
  * A very simple computer opponent for testing and solo play. It takes a winning
- * move when it has one, avoids moves that let the other side win next turn,
- * prefers captures, and otherwise picks at random. `roll` is a number in [0, 1).
+ * move when it has one, avoids moves that let the next player win (or put it
+ * out) on their turn, prefers captures, and otherwise picks at random. Works
+ * for any number of players. `roll` is a number in [0, 1).
  */
 export function chooseBotAction(state: GameState, seat: Seat, roll: number): Action | null {
   const options = legalActions(state, seat);
@@ -15,14 +16,18 @@ export function chooseBotAction(state: GameState, seat: Seat, roll: number): Act
     if (!result.ok) return { action, score: -1000 };
     const after = result.state;
     if (after.status.kind === "finished")
-      return { action, score: after.status.winner === seat ? 1000 : -1000 };
+      return { action, score: winnersOf(after.status).includes(seat) ? 1000 : -1000 };
     let score = 0;
     if (result.events.some((e) => e.type === "piece-captured")) score += 10;
+    if (result.events.some((e) => e.type === "seat-out")) score += 50;
     if (after.status.kind === "playing") {
-      const replies = legalActions(after, otherSeat(seat));
+      const next = after.status.toMove;
+      const replies = legalActions(after, next);
       const loses = replies.some((r) => {
-        const reply = applyAction(after, otherSeat(seat), r);
-        return reply.ok && reply.state.status.kind === "finished" && reply.state.status.winner !== seat;
+        const reply = applyAction(after, next, r);
+        if (!reply.ok) return false;
+        if (reply.state.status.kind === "finished") return !winnersOf(reply.state.status).includes(seat);
+        return reply.events.some((e) => e.type === "seat-out" && e.seat === seat);
       });
       if (loses) score -= 100;
     }

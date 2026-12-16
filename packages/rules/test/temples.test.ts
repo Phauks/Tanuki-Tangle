@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { applyAction, cellId, createInitialState, rectangleBoard, templesOf, validateConfig } from "../src";
+import {
+  applyAction,
+  cellId,
+  createInitialState,
+  handOf,
+  rectangleBoard,
+  templesOf,
+  validateConfig,
+} from "../src";
 import type { CardDefinition, GameState, MatchConfig } from "../src";
 
 const cards: CardDefinition[] = ["a", "b", "c", "d", "e"].map((k) => ({
@@ -42,7 +50,7 @@ describe("several temples", () => {
     const master = s.pieces.find((p) => p.owner === "red" && p.role === "master");
     if (!master) throw new Error("no master");
     master.cell = cellId(0, 2);
-    const card = s.hands.red[0] as string;
+    const card = handOf(s, "red")[0] as string;
     const result = applyAction(s, "red", { type: "move", card, from: "0,2", to: "0,3" });
     expect(result.ok && result.state.status).toEqual({
       kind: "finished",

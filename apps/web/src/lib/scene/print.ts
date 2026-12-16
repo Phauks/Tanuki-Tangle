@@ -1,3 +1,4 @@
+import type { Seat } from "@game/rules";
 import { seatHex } from "../seat-colors.svelte";
 /**
  * Print styles: the woodblock techniques the scene can imitate, as settings.
@@ -128,10 +129,15 @@ export function setPrintStyle(id: PrintStyleId): void {
   print.colors = print.style.bold ? BOLD : CLASSIC;
 }
 
-/** A seat's colours in the scene: the colour its player picked, or the print's own red and blue. */
-export function teamColors(seat: "red" | "blue"): { main: number; soft: number } {
+/**
+ * A seat's colours in the scene: the colour its player picked, or the print's
+ * own red and blue (the print has no own colours for the seats of three and
+ * four player games; they fall back to its red).
+ */
+export function teamColors(seat: Seat): { main: number; soft: number } {
+  const printed = print.colors[seat === "blue" ? "blue" : "red"];
   return {
-    main: seatHex(seat) ?? print.colors[seat].main,
-    soft: seatHex(seat, true) ?? print.colors[seat].soft,
+    main: seatHex(seat) ?? printed.main,
+    soft: seatHex(seat, true) ?? printed.soft,
   };
 }
