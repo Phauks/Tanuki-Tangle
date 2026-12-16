@@ -7,6 +7,15 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      setupLeft:
+        "Setting up a game happens on the left (players, board, rules and cards, each choice a box you press), and the right shows the game as it will be played, with each board's size.",
+      animals:
+        "Pick your animal (tanuki or fox) and see every color, with the one in use crossed out. The preview follows your picks.",
+      menuSides:
+        "History, Changelog and Settings open beside the menu; a Back button replaces the path; Design holds the card and map makers.",
+      lists:
+        "Every list, switch, slider and dropdown shares one look: settings read left to right, toggles sit on the right edge, and icons mark edit, delete, refresh and share.",
+      missingStyles: "Fixed a page that could load without its styles while a new version rolled out.",
       menu: "A new main menu: New Game, Join Game, Design (cards and maps), History, Changelog and Settings, with the game's board, rules and cards always on the right. Room codes go in six boxes, rooms can be listed publicly, and Find a player pairs you with someone.",
       noScroll: "Every screen fits a laptop without scrolling.",
       cardSeal:

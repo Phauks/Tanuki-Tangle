@@ -62,6 +62,37 @@ export const seatColors = $state<Record<Seat, PlayerColor>>({
   blue: playerColors.theirs,
 });
 
+/**
+ * Animals. Each player picks which animal their pieces are; with two drawn so
+ * far, the opponent is the other one. Saved with my colour.
+ */
+export const ANIMALS = ["tanuki", "fox"] as const;
+export type Animal = (typeof ANIMALS)[number];
+const ANIMAL_KEY = "game:animal:v1";
+function loadAnimal(): Animal {
+  try {
+    const raw = localStorage.getItem(ANIMAL_KEY);
+    if (raw && (ANIMALS as readonly string[]).includes(raw)) return raw as Animal;
+  } catch {
+    // Unreadable: the default.
+  }
+  return "tanuki";
+}
+export const playerAnimal = $state<{ mine: Animal }>({ mine: loadAnimal() });
+/** The animal each seat is drawn as right now. */
+export const seatAnimals = $state<Record<Seat, Animal>>({ red: "tanuki", blue: "fox" });
+
+/** Pick my animal. */
+export function pickMyAnimal(animal: Animal): void {
+  playerAnimal.mine = animal;
+  try {
+    localStorage.setItem(ANIMAL_KEY, animal);
+  } catch {
+    // Storage blocked: the pick lasts until the page closes.
+  }
+  apply();
+}
+
 /** The seat at the bottom of the screen, whose colour is "mine". */
 let bottom: Seat = "red";
 
@@ -77,6 +108,8 @@ function apply(): void {
   const top: Seat = bottom === "red" ? "blue" : "red";
   seatColors[bottom] = playerColors.mine;
   seatColors[top] = playerColors.theirs;
+  seatAnimals[bottom] = playerAnimal.mine;
+  seatAnimals[top] = ANIMALS.find((animal) => animal !== playerAnimal.mine) ?? playerAnimal.mine;
   if (typeof document === "undefined") return;
   const style = document.documentElement.style;
   for (const seat of ["red", "blue"] as const) {

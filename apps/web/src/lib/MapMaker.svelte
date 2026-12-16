@@ -1,4 +1,7 @@
 <script lang="ts">
+  import IconButton from "./ui/IconButton.svelte";
+  import ListTable from "./ui/ListTable.svelte";
+  import { boardSize } from "./board-size";
   import Toggle from "./ui/Toggle.svelte";
   import { TERRAINS, cellId, templesOf, validateBoard } from "@game/rules";
   import type { BoardCell, BoardDefinition, CellId, Terrain, Topology } from "@game/rules";
@@ -327,16 +330,16 @@
 
   <div class="saved">
     <h2>{t("mapMaker.yours")}</h2>
-    {#if maps.length === 0}<p class="hint">{t("mapMaker.none")}</p>{/if}
-    <ul>
-      {#each maps as map (map.id)}
-        <li>
-          <button type="button" onclick={() => edit(map)}>{map.name}</button>
-          <span class="hint">{t("mapMaker.cellCount", { count: map.cells.length })}</span>
-          <button type="button" class="quiet" onclick={() => remove(map)}>{t("mapMaker.delete")}</button>
-        </li>
-      {/each}
-    </ul>
+    <ListTable label={t("mapMaker.yours")} headings={[t("mapMaker.name"), t("mapMaker.cells")]} rows={maps} key={(map) => map.id} empty={t("mapMaker.none")}>
+      {#snippet cells(map)}
+        <td><strong>{map.name}</strong></td>
+        <td>{t("boardSize", boardSize(map))}</td>
+      {/snippet}
+      {#snippet actions(map)}
+        <IconButton icon="edit" label={t("mapMaker.editNamed", { name: map.name })} onclick={() => edit(map)} />
+        <IconButton icon="delete" danger label={t("mapMaker.deleteNamed", { name: map.name })} onclick={() => remove(map)} />
+      {/snippet}
+    </ListTable>
   </div>
 </section>
 
@@ -365,9 +368,10 @@
     max-height: 100%;
     overflow: auto;
   }
+  /* Same title size as every panel (ui/Panel.svelte). */
   h2 {
-    margin: 0.2rem 0;
-    font-size: 1.15rem;
+    margin: 0;
+    font-size: var(--text-title-small);
   }
   .row {
     display: flex;
@@ -539,12 +543,6 @@
   }
   .spirit {
     fill: var(--spirit);
-  }
-  .saved ul {
-    list-style: none;
-    padding: 0;
-    display: grid;
-    gap: 0.3rem;
   }
   input[type="text"],
   input[type="number"] {

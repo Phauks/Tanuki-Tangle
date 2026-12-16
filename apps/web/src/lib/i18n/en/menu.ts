@@ -32,6 +32,7 @@ export default {
     openRooms: "Open rooms",
     noRooms: "No open rooms right now.",
     refresh: "Refresh",
+    rowActions: "Actions",
     roomsFailed: "Couldn't load the open rooms.",
     hostedBy: "Hosted by {name}",
     someone: "someone",

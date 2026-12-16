@@ -1,7 +1,7 @@
 /** Words on the history list and the replay viewer. */
 export default {
   history: {
-    title: "Past games",
+    title: "History",
     none: "No games yet. Every game you play is saved here on this device.",
     moves: { one: "{count} move", other: "{count} moves" },
     inProgress: "Unfinished",
@@ -9,8 +9,11 @@ export default {
     vsComputer: "Against the computer",
     local: "Two players",
     shared: "Shared with you",
-    watch: "Watch",
-    delete: "Delete",
+    view: "View",
+    delete: "Delete this game",
+    when: "When",
+    game: "Game",
+    result: "Result",
     clearAll: "Delete all",
     confirmClearAll: "Delete every saved game? Press again to confirm.",
   },

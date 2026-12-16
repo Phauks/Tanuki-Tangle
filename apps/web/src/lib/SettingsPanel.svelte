@@ -117,7 +117,7 @@
   }
   .section + .section {
     border-top: var(--keyline) solid var(--line);
-    padding-top: var(--space-3);
+    padding-top: var(--space-2);
   }
   .heading {
     font-size: var(--text-label);
