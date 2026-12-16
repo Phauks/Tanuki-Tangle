@@ -136,6 +136,10 @@
   --font-glyph: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
   --text-glyph: 1.5rem;
   --text-glyph-compact: 1.1rem;
+  /* The Rules guide: its words column, and the example board and card rail beside them. */
+  --guide-words-min: 16rem;
+  --guide-board-share: 44cqi;
+  --guide-rail-width: 12rem;
   /* The play screen's card rail and panel. */
   --rail-width: 10.5rem;
   --panel-min-width: 17rem;

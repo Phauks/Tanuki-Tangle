@@ -65,6 +65,8 @@ export class StoryScene {
   private masked: readonly PieceId[] = [];
   private destroyed = false;
   private ratioQuery: MediaQueryList | null = null;
+  /** Timelines still acting something out, stopped when the scene or its board goes away. */
+  private running = new Map<gsap.core.Timeline, () => void>();
   /** Animations queued or playing, so the game can wait until the board is quiet (see activity.ts). */
   private readonly inFlight = new Set<() => void>();
 
@@ -148,6 +150,7 @@ export class StoryScene {
     if (this.boardDef === board && this.upsideDown === upsideDown) return;
     this.boardDef = board;
     this.upsideDown = upsideDown;
+    this.stopRunning();
     this.board?.destroy();
     this.layout = boardLayout(board, upsideDown);
     this.board = new BoardView(board, this.layout, this.motion);
@@ -247,9 +250,23 @@ export class StoryScene {
     for (const beat of beats) at = this.addBeat(tl, beat, at);
     tl.timeScale(catchUpSpeed(this.secondsQueued - tl.duration()));
     return new Promise((resolve) => {
-      tl.eventCallback("onComplete", () => resolve());
+      this.running.set(tl, resolve);
+      tl.eventCallback("onComplete", () => {
+        this.running.delete(tl);
+        resolve();
+      });
       tl.play();
     });
+  }
+
+  /** Stops every timeline still playing, so none of them touches a piece that is about to be destroyed. */
+  private stopRunning(): void {
+    const stopped = [...this.running];
+    this.running.clear();
+    for (const [tl, finished] of stopped) {
+      tl.kill();
+      finished();
+    }
   }
 
   /** Adds one beat to the timeline at a time, and returns when the next beat may start. */
@@ -447,6 +464,7 @@ export class StoryScene {
   destroy(): void {
     this.destroyed = true;
     this.ratioQuery?.removeEventListener("change", this.watchPixelRatio);
+    this.stopRunning();
     for (const finished of this.inFlight) finished();
     this.inFlight.clear();
     for (const puppet of this.puppets.values()) puppet.destroy();

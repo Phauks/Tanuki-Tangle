@@ -7,7 +7,7 @@
    *
    *   Main Menu → New Game → Local Game / Online Game / CPU
    *             → Design → Design Card / Design Map
-   *             → Join Game · History · Changelog · Settings
+   *             → Join Game · Rules · History · Changelog · Settings
    */
   import { listPublicRooms } from "@game/protocol/client";
   import { normalizeRoomCode, type PublicRoom } from "@game/protocol";
@@ -26,6 +26,7 @@
   import SettingsPanel from "../SettingsPanel.svelte";
   import type { Preferences, SoundSettings } from "../storage";
   import Changelog from "../Changelog.svelte";
+  import RulesGuide from "../rules/RulesGuide.svelte";
   import History from "../History.svelte";
   import type { SavedGame } from "../storage";
   import IconButton from "../ui/IconButton.svelte";
@@ -147,7 +148,7 @@
     }
   }
 
-  /** Show History, Changelog or Settings on the right, or back to the game's settings. */
+  /** Show the Rules, History, Changelog or Settings on the right, or back to the game's settings. */
   function show(side: MenuSide) {
     menuState.side = menuState.side === side ? "game" : side;
   }
@@ -155,6 +156,7 @@
     { label: "menu.newGame", go: () => open("new") },
     { label: "menu.joinGame", go: () => open("join") },
     { label: "menu.design", go: () => open("design") },
+    { label: "menu.rules", go: () => show("rules"), side: "rules" },
     { label: "menu.history", go: () => show("history"), side: "history" },
     { label: "menu.changelog", go: () => show("changelog"), side: "changelog" },
     { label: "menu.settings", go: () => show("settings"), side: "settings" },
@@ -322,7 +324,9 @@
   </Panel>
   </div>
 
-  {#if menuState.side === "history"}
+  {#if menuState.side === "rules"}
+    <div class="side"><RulesGuide /></div>
+  {:else if menuState.side === "history"}
     <div class="side"><History {onwatch} /></div>
   {:else if menuState.side === "changelog"}
     <div class="side"><Changelog /></div>

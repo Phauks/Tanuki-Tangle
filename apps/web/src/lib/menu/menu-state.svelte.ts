@@ -5,6 +5,6 @@
  */
 export type MenuPage = "main" | "new" | "local" | "cpu" | "online" | "join" | "design";
 /** What the right side of the menu shows: the next game's settings, or one of these. */
-export type MenuSide = "game" | "history" | "changelog" | "settings";
+export type MenuSide = "game" | "rules" | "history" | "changelog" | "settings";
 
 export const menuState = $state<{ stack: MenuPage[]; side: MenuSide }>({ stack: ["main"], side: "game" });

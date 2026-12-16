@@ -9,6 +9,7 @@ export default {
     design: "Design",
     designCard: "Design Card",
     designMap: "Design Map",
+    rules: "Rules",
     history: "History",
     changelog: "Changelog",
     settings: "Settings",

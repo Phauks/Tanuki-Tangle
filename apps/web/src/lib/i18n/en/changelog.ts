@@ -7,6 +7,8 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      rulesGuide:
+        "Rules in the main menu walks through every rule, chapter by chapter, from moving and capturing to each extra rule. Every chapter has a live example on the real board: watch it step by step, or try it yourself.",
       review:
         "Replays play like a music player, with a game review that labels every move, says why it was good or bad and shows the better move. The in-game history has the same player, every move shows the time it was made, and the review works several moves at once.",
       slowCoin: "The opening coin toss is slower, so you can follow it and see who goes first.",

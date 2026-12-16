@@ -6,6 +6,7 @@
 import changelog from "./changelog";
 import data from "./data";
 import game from "./game";
+import guide from "./guide";
 import history from "./history";
 import install from "./install";
 import makers from "./makers";
@@ -23,6 +24,7 @@ export default {
   ...changelog,
   ...data,
   ...game,
+  ...guide,
   ...makers,
   ...menu,
   ...history,
