@@ -69,7 +69,7 @@ export function planBeats(events: readonly GameEvent[]): Beat[] {
 
 /** Seconds each beat takes at normal speed. Used to speed up when beats pile up. */
 export const BEAT_SECONDS: Record<Beat["kind"], number> = {
-  "coin-flip": 1.6,
+  "coin-flip": 3.9,
   hop: 0.75,
   swap: 0.8,
   caught: 0.6,

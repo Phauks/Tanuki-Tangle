@@ -138,6 +138,10 @@
   // A new game state: act out its events, then settle on its pieces.
   const boardKey = $derived(JSON.stringify(board) + (upsideDown ? ":upside-down" : ""));
   let shownKey = "";
+  // The state whose events were last acted out. The effect can run again for
+  // the same state (for example when the scene is rebuilt), and replaying its
+  // events then would queue them twice and rush every beat to catch up.
+  let shownStamp: unknown = undefined;
   $effect(() => {
     const s = scene;
     void stamp;
@@ -148,7 +152,9 @@
         s.setBoard($state.snapshot(board) as BoardDefinition, upsideDown);
         shownKey = boardKey;
       }
-      s.update($state.snapshot(pieces) as Piece[], animate ? ($state.snapshot(events) as GameEvent[]) : [], masked);
+      const replay = animate && stamp !== shownStamp;
+      shownStamp = stamp;
+      s.update($state.snapshot(pieces) as Piece[], replay ? ($state.snapshot(events) as GameEvent[]) : [], masked);
     });
   });
 
