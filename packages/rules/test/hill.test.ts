@@ -7,6 +7,7 @@ import {
   rectangleBoard,
   validateConfig,
   validateCustomCard,
+  handOf,
 } from "../src";
 import type { CardDefinition, GameState, MatchConfig } from "../src";
 
@@ -37,7 +38,7 @@ function game(hillTurns?: number, hills?: string[]): GameState {
 
 function move(state: GameState, from: string, to: string): GameState {
   const seat = state.status.kind === "playing" ? state.status.toMove : "red";
-  const card = state.hands[seat][0] as string;
+  const card = handOf(state, seat)[0] as string;
   const result = applyAction(state, seat, { type: "move", card, from, to });
   if (!result.ok) throw new Error(result.reason);
   return result.state;

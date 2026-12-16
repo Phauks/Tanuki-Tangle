@@ -570,7 +570,7 @@
           {t("game.hillTitle")}
         </span>
         {#each [topSeat, bottomSeat] as seat (seat)}
-          {@const held = hill.held[seat]}
+          {@const held = hill.held[seat] ?? 0}
           <div class="hill-row {seat}">
             <span class="hill-seat">{seatName(seat)}</span>
             <span class="pips" aria-hidden="true">

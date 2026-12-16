@@ -3,11 +3,36 @@
  * game state can be stored, sent over a socket and replayed without classes.
  */
 
-/** The two players. Red starts at the bottom of the board, Blue at the top. */
-export type Seat = "red" | "blue";
+/**
+ * The seats around the table. A two player game uses Red (bottom of the board)
+ * and Blue (top). Three and four player games add Green and Gold; a board says
+ * which seats it has, where each sits and which way each faces. Seat ids are
+ * only names: the screen shows each player's picked colour.
+ */
+export type Seat = "red" | "blue" | "green" | "gold";
 
-export const SEATS: readonly Seat[] = ["red", "blue"];
+/** Every seat the engine knows, in no particular turn order. */
+export const ALL_SEATS: readonly Seat[] = ["red", "blue", "green", "gold"];
 
+/** The seats of a two player game, in turn order. */
+export const TWO_PLAYER_SEATS: readonly Seat[] = ["red", "blue"];
+
+/**
+ * The seats of a two player game. Kept for code that only handles two players;
+ * use `seatsOf(state)` for the seats of a particular game.
+ */
+export const SEATS: readonly Seat[] = TWO_PLAYER_SEATS;
+
+/** Most players a game can have. */
+export const MAX_PLAYERS = 4;
+
+/** A value for some of the seats, such as the hands of the seats in one game. */
+export type SeatMap<T> = Partial<Record<Seat, T>>;
+
+/**
+ * The player across the table in a two player game. For games with more
+ * players use `nextSeat`, `opponentsOf` or `seatsOf`.
+ */
 export function otherSeat(seat: Seat): Seat {
   return seat === "red" ? "blue" : "red";
 }
@@ -51,14 +76,27 @@ export interface BoardDefinition {
   name: string;
   topology: Topology;
   cells: BoardCell[];
-  start: Record<Seat, StartPosition>;
-  /** The temple a seat defends. Reaching the other seat's temple with your Master wins. */
-  temples: Record<Seat, CellId>;
+  /**
+   * The seats this board has room for, in turn order (clockwise around the
+   * table). Missing means Red and Blue. Every seat listed needs a start and a temple.
+   */
+  seats?: Seat[];
+  start: SeatMap<StartPosition>;
+  /** The temple a seat defends. Reaching another seat's temple with your Master wins. */
+  temples: SeatMap<CellId>;
   /**
    * More temples a seat defends, for boards with several winning cells. Use
    * `templesOf(board, seat)` to get all of a seat's temples.
    */
-  extraTemples?: Partial<Record<Seat, CellId[]>>;
+  extraTemples?: SeatMap<CellId[]>;
+  /**
+   * Which way each seat faces, as turns of the board from Red's view: quarter
+   * turns clockwise on square boards (0 to 3), sixth turns on hex boards (0 to 5).
+   * A card is read turned the same way. Missing means Red faces 0 and Blue the
+   * half turn (2 on square boards, 3 on hex boards); other seats need a value.
+   * Use `facingOf(board, seat)` to read it.
+   */
+  facing?: SeatMap<number>;
   /** Hill cells for the Hold the hill rule. Without any, the center cell is the hill. */
   hills?: CellId[];
   /** Where a neutral piece such as the Wind Spirit starts. */
@@ -149,7 +187,29 @@ export interface MatchConfig {
   sinkholeTurns?: number;
   /** Skip the coin flip and give the first turn to this seat. */
   firstPlayer?: Seat;
+  /**
+   * Which of the board's seats play, at least two. Missing means every seat the
+   * board has. Turn order follows the board's order.
+   */
+  seats?: Seat[];
+  /**
+   * Partners, for games of three or more players, such as two teams of two.
+   * Partners never capture each other's pieces and win together. Seats not in
+   * any team play alone. Missing means everyone plays alone.
+   */
+  teams?: Seat[][];
+  /**
+   * How a game of three or more players ends. "last-standing" (the default):
+   * a player whose Master is captured, or whose temple an opposing Master
+   * reaches, is out; their pieces and cards leave the game, and the last side
+   * left wins. "first-win": the first capture of any Master, or the first
+   * Master on another player's temple, wins at once. Two player games end the
+   * same way under both.
+   */
+  ending?: GameEnding;
 }
+
+export type GameEnding = "last-standing" | "first-win";
 
 export type Action =
   | {
@@ -173,7 +233,17 @@ export type Action =
 export type Status =
   | { kind: "setup"; waitingFor: Seat[] }
   | { kind: "playing"; toMove: Seat }
-  | { kind: "finished"; winner: Seat | null; reason: WinReason };
+  | {
+      kind: "finished";
+      /** The seat that won (in a team game, the one whose move won it), or null for no winner. */
+      winner: Seat | null;
+      reason: WinReason;
+      /**
+       * Games of three or more players: every winning seat, the winner and its
+       * partners. Missing in two player games. Read with `winnersOf(status)`.
+       */
+      winners?: Seat[];
+    };
 
 export type WinReason = "captured-master" | "reached-temple" | "held-hill" | "resigned";
 
@@ -197,18 +267,24 @@ export type GameEvent =
   /** Terrain rules: a piece moved into a mire and is held there; it cannot move until after turn `until`. */
   | { type: "piece-stuck"; piece: PieceId; at: CellId; until: number }
   /** Terrain rules: a piece left a sinkhole, which caves in; nothing may enter it until after turn `until`. */
-  | { type: "cell-closed"; at: CellId; until: number };
+  | { type: "cell-closed"; at: CellId; until: number }
+  /**
+   * Three or more players: a seat is out of the game. Its remaining pieces
+   * (listed) leave the board and its cards leave play. `by` is the seat whose
+   * move put it out, missing when it resigned.
+   */
+  | { type: "seat-out"; seat: Seat; reason: WinReason; by?: Seat; pieces: PieceId[] };
 
 export interface KnowledgeState {
   /** Face-up cards each player may take instead of the waiting card. */
-  reserve: Record<Seat, CardId[]>;
+  reserve: SeatMap<CardId[]>;
 }
 
 export interface OniKageState {
   /** Secret: which Student is each player's disguised Ninja. Hidden from the other seat. */
-  ninja: Record<Seat, PieceId | null>;
-  chosen: Record<Seat, boolean>;
-  revealed: Record<Seat, boolean>;
+  ninja: SeatMap<PieceId | null>;
+  chosen: SeatMap<boolean>;
+  revealed: SeatMap<boolean>;
 }
 
 export interface DraftState {
@@ -220,7 +296,7 @@ export interface DraftState {
 
 export interface HillState {
   /** Turns in a row each seat has ended with a piece on a hill. */
-  held: Record<Seat, number>;
+  held: SeatMap<number>;
   /** Turns needed to win. */
   needed: number;
 }
@@ -249,8 +325,17 @@ export interface GameState {
   pieces: Piece[];
   /** Captured pieces, kept for display. */
   captured: Piece[];
-  hands: Record<Seat, CardId[]>;
-  /** The card waiting beside the board for the next player to take. */
+  /**
+   * Every seat in this game, in turn order, including seats that are out.
+   * Missing in states saved before three and four player games: read it with
+   * `seatsOf(state)`, which gives Red and Blue then.
+   */
+  seats?: Seat[];
+  /** Seats that are out of the game, in the order they went out. Missing means none. */
+  out?: Seat[];
+  /** Each seat's hand. A seat that is out has an empty hand. Read with `handOf(state, seat)`. */
+  hands: SeatMap<CardId[]>;
+  /** The card waiting beside the board for the next player to take: the card the last player used. */
   spare: CardId | null;
   /** Undealt cards, top first. Hidden in player views. */
   deck: CardId[];

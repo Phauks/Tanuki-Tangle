@@ -1,5 +1,6 @@
 import { Container, Graphics } from "pixi.js";
 import { gsap } from "gsap";
+import { boardSeats } from "@game/rules";
 import type { BoardDefinition, CellId, Seat, Terrain } from "@game/rules";
 import type { BoardLayout } from "./layout";
 import { print, teamColors } from "./print";
@@ -488,8 +489,9 @@ function drawPond(
 
 function templeSeats(board: BoardDefinition): Map<CellId, Seat> {
   const seats = new Map<CellId, Seat>();
-  for (const seat of ["red", "blue"] as const) {
-    seats.set(board.temples[seat], seat);
+  for (const seat of boardSeats(board)) {
+    const main = board.temples[seat];
+    if (main !== undefined) seats.set(main, seat);
     for (const id of board.extraTemples?.[seat] ?? []) seats.set(id, seat);
   }
   return seats;

@@ -31,12 +31,10 @@ const CONFIGS: Record<string, MatchConfig> = {
 
 function cardCount(s: GameState): number {
   return (
-    s.hands.red.length +
-    s.hands.blue.length +
+    Object.values(s.hands).reduce((n, hand) => n + hand.length, 0) +
     (s.spare ? 1 : 0) +
     s.deck.length +
-    (s.modules.knowledge?.reserve.red.length ?? 0) +
-    (s.modules.knowledge?.reserve.blue.length ?? 0) +
+    Object.values(s.modules.knowledge?.reserve ?? {}).reduce((n, cards) => n + cards.length, 0) +
     (s.modules.draft?.pool.length ?? 0)
   );
 }
