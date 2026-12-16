@@ -55,9 +55,10 @@ describe("parseClientMessage", () => {
   });
 
   it("reads undo requests and answers", () => {
-    expect(parseClientMessage('{"type":"undo-request","moveNumber":4}')).toEqual({
+    expect(parseClientMessage('{"type":"undo-request","moveNumber":4,"to":1}')).toEqual({
       type: "undo-request",
       moveNumber: 4,
+      to: 1,
     });
     expect(parseClientMessage('{"type":"undo-reply","accept":false,"moveNumber":4}')).toEqual({
       type: "undo-reply",
@@ -66,7 +67,9 @@ describe("parseClientMessage", () => {
     });
     for (const raw of [
       '{"type":"undo-request"}',
-      '{"type":"undo-request","moveNumber":-1}',
+      '{"type":"undo-request","moveNumber":4}',
+      '{"type":"undo-request","moveNumber":4,"to":4}',
+      '{"type":"undo-request","moveNumber":4,"to":-1}',
       '{"type":"undo-reply","moveNumber":4}',
       '{"type":"undo-reply","accept":"yes","moveNumber":4}',
     ]) {

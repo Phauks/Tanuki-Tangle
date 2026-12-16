@@ -50,10 +50,8 @@
   let copyNote = $state("");
   /** How long the log was after each move number, so a move taken back can take its lines with it. */
   let logAt = new Map<number, number>();
-  /** The move this player may ask to take back: their own, just played in turn. */
-  let undoableMove = $state<number | null>(null);
-  /** The move this player has already asked about; one request per move. */
-  let undoAskedFor = $state<number | null>(null);
+  /** The move number of each view shown, so a position picked in the history can be asked for. */
+  const moveOfView = new WeakMap<GameState, number>();
   /** An answer to the other player's request is on its way. */
   let answeringUndo = $state(false);
 
@@ -121,26 +119,19 @@
         const previous = latest;
         const undo = message.undo;
         answeringUndo = false;
-        if (undo && undo.answer !== "asked") notice = undoNotice(undo.seat, undo.answer);
+        if (undo && undo.answer !== "asked") notice = undoNotice(undo.seat, undo.answer, undo.moveNumber - undo.to);
         if (undo?.answer === "accepted" && previous) {
-          // A move was taken back: drop its lines from the log, and jump to the
-          // position before it instead of acting out the move before that again.
+          // The game went back: drop the lines of the moves taken back from the log,
+          // and jump to the position instead of acting out the move before it again.
           const keep = logAt.get(message.moveNumber);
           log = keep === undefined ? describe(view.lastEvents, view) : log.slice(0, keep);
           for (const at of logAt.keys()) if (at > message.moveNumber) logAt.delete(at);
           logAt.set(message.moveNumber, log.length);
           sending = false;
-          undoableMove = null;
-          // The move number will be played again, and that move may be asked about too.
-          undoAskedFor = null;
           latest = { ...message, view: { ...view, lastEvents: [] } };
+          moveOfView.set(latest.view, message.moveNumber);
           players = message.players;
           break;
-        }
-        if (message.moveNumber !== previous?.moveNumber) {
-          // Only a move this player just played in turn (not a setup pick) can be taken back.
-          const mine = !!seat && message.lastMove?.seat === seat && previous?.view.status.kind === "playing";
-          undoableMove = mine ? message.moveNumber : null;
         }
         if (!previous || message.moveNumber < previous.moveNumber) {
           logAt = new Map();
@@ -153,6 +144,7 @@
           notice = "";
         }
         logAt.set(message.moveNumber, log.length);
+        moveOfView.set(view, message.moveNumber);
         sending = false;
         latest = message;
         players = message.players;
@@ -222,29 +214,24 @@
   const canAct = $derived(!!seat && actor === seat && latest?.phase === "playing" && status === "open" && !sending);
   const canResign = $derived(!!seat && latest?.phase === "playing" && status === "open");
 
-  /** The other player's request to take back their move, waiting for this player's answer. */
+  /** The other player's request to go back, waiting for this player's answer. */
   const undoToAnswer = $derived(
     latest?.undo?.answer === "asked" && !!seat && latest.undo.seat !== seat ? latest.undo : null,
   );
   /** This player's own request, waiting for the other player. */
   const undoWaiting = $derived(latest?.undo?.answer === "asked" && !!seat && latest.undo.seat === seat);
+  /** Either player may ask to go back to a position picked in the history, one request at a time. */
   const canAskUndo = $derived(
-    !!seat &&
-      !!latest &&
-      latest.phase === "playing" &&
-      status === "open" &&
-      !latest.undo &&
-      undoableMove === latest.moveNumber &&
-      undoAskedFor !== latest.moveNumber,
+    !!seat && !!latest && latest.phase !== "waiting" && status === "open" && latest.undo?.answer !== "asked",
   );
 
-  function askUndo() {
-    if (!connection || !latest) return;
-    if (!connection.requestUndo(latest.moveNumber)) {
+  function askUndo(target: GameState) {
+    const to = moveOfView.get(target);
+    if (!connection || !latest || to === undefined || to >= latest.moveNumber) return;
+    if (!connection.requestUndo(latest.moveNumber, to)) {
       notice = t("online.reconnecting");
       return;
     }
-    undoAskedFor = latest.moveNumber;
     notice = "";
   }
 
@@ -257,12 +244,12 @@
     answeringUndo = true;
   }
 
-  /** What each person is told when a request to take back a move is answered. */
-  function undoNotice(asker: Seat, answer: "accepted" | "declined"): string {
+  /** What each person is told when a request to go back is answered. */
+  function undoNotice(asker: Seat, answer: "accepted" | "declined", count: number): string {
     const other = asker === "red" ? "blue" : "red";
     if (seat === asker) return t(answer === "accepted" ? "undo.allowed" : "undo.refused", { name: playerName(other) });
     if (seat) return answer === "accepted" ? t("undo.youAllowed", { name: playerName(asker) }) : "";
-    return answer === "accepted" ? t("undo.tookBack", { seat: seatName(asker) }) : "";
+    return answer === "accepted" ? t("undo.tookBack", { seat: seatName(asker), count }) : "";
   }
 
   // The table names the acting seat; the server already knows which seat this connection holds.
@@ -385,7 +372,9 @@
 
     {#if undoToAnswer}
       <div class="banner ask" role="group" aria-labelledby="undo-question">
-        <span id="undo-question" role="alert">{t("undo.question", { name: playerName(undoToAnswer.seat) })}</span>
+        <span id="undo-question" role="alert"
+          >{t("undo.question", { name: playerName(undoToAnswer.seat), count: undoToAnswer.moveNumber - undoToAnswer.to })}</span
+        >
         <span class="answers">
           <button type="button" disabled={answeringUndo} onclick={() => answerUndo(true)}>{t("undo.allow")}</button>
           <button type="button" disabled={answeringUndo} onclick={() => answerUndo(false)}>{t("undo.refuse")}</button>
@@ -410,12 +399,10 @@
         chat={seat ? chatPanel : undefined}
         {chatUnread}
         onchatshown={showChat}
+        onrewind={canAskUndo ? askUndo : undefined}
       >
         {#snippet controls()}
           {#if game?.status.kind === "finished"}<ShareGame variant="primary" load={loadFinished} />{/if}
-          {#if canAskUndo}
-            <button type="button" class="quiet" onclick={askUndo}>{t("undo.ask")}</button>
-          {/if}
         {/snippet}
         {#snippet aside()}
           {#if players}

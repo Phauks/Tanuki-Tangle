@@ -65,9 +65,14 @@
     chatUnread?: number;
     /** Told whether the Chat tab is the one showing. */
     onchatshown?: (shown: boolean) => void;
+    /**
+     * Goes back to a position the player is looking back at (one of the `game`
+     * states this table was given). Leave out when going back isn't allowed now.
+     */
+    onrewind?: (game: GameState) => void;
   }
 
-  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside, bottomSeat = "red", opponentColor, chat, chatUnread = 0, onchatshown }: Props = $props();
+  let { game: liveGame, view: liveView, viewer, actor, canAct: liveCanAct, resignAs, statusLine, notice = "", log, onact, controls, aside, bottomSeat = "red", opponentColor, chat, chatUnread = 0, onchatshown, onrewind }: Props = $props();
   const topSeat = $derived<Seat>(bottomSeat === "red" ? "blue" : "red");
   // Each player's picked colour: "mine" at the bottom, "theirs" across the table.
   $effect.pre(() => showSeats(bottomSeat, opponentColor));
@@ -115,6 +120,11 @@
   }
   function backToGame() {
     reviewing = null;
+  }
+  function rewind() {
+    const target = shown?.game;
+    reviewing = null;
+    if (target) onrewind?.(target);
   }
   /** The log lines of the state being looked at, to mark them in the log. */
   const shownLogEnd = $derived(shown ? shown.logEnd : log.length);
@@ -536,8 +546,11 @@
 
   <div class="panel" in:slideIn|global={160}>
     {#if shown}
-      <div class="status reviewing" aria-live="polite" title={t("game.lookingBackHint")}>
+      <div class="status reviewing" class:two={!!onrewind} aria-live="polite" title={t("game.lookingBackHint")}>
         <strong class="status-line">{t("game.lookingBack")}</strong>
+        {#if onrewind}
+          <button type="button" class="status-action" onclick={rewind}>{t("undo.rewind")}</button>
+        {/if}
         <button type="button" class="status-action" onclick={backToGame}>{t("game.backToGame")}</button>
       </div>
     {:else}
@@ -1228,7 +1241,12 @@
     outline: var(--keyline) solid var(--accent);
   }
   .status.reviewing {
+    flex-wrap: wrap;
     border-color: var(--accent);
+  }
+  /* With two buttons, the label takes its own line so it never gets squeezed out. */
+  .status.reviewing.two .status-line {
+    flex-basis: 100%;
   }
   .small {
     margin: 0 0 var(--space-2);
