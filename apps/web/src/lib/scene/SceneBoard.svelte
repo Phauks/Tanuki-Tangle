@@ -202,6 +202,7 @@
       {hills}
       {marks}
       {oncell}
+      ondrag={(from, at, dropped) => scene?.dragPiece(from, at, dropped)}
       {arrows}
       {badge}
       {warnings}
