@@ -1,4 +1,3 @@
-import { Application, Container } from "pixi.js";
 import { gsap } from "gsap";
 import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/rules";
 import { animationStarted } from "./activity";
@@ -7,8 +6,8 @@ import { BoardView } from "./board";
 import { COIN_FLIP_SECONDS, coinFlip, gust, inkSplash, leafFlutter, leafShower, smokePuff } from "./effects";
 import { type BoardLayout, boardLayout } from "./layout";
 import { type PrintStyleId, print, setPrintStyle } from "./print";
-import { PrintFilter } from "./print-filter";
 import { Puppet } from "./puppet";
+import { Container, flushFlat, setFlatResolution } from "../scene3d/flat";
 
 export interface Highlights {
   selected: CellId | null;
@@ -29,14 +28,10 @@ export interface Frame {
   viewBox: { x: number; y: number; width: number; height: number };
 }
 
-/** The screen's pixel ratio, up to 4 (past that, extra pixels cost more than they show). */
-function pixelRatio(): number {
-  return Math.min(4, window.devicePixelRatio || 1);
-}
-
 /**
- * The animated scene: a PixiJS stage with the printed landscape, the board
- * and the piece puppets, acting out what the rules engine reports. Everything
+ * The animated scene: the board's marks, the piece puppets and the effects,
+ * as flat printed layers over the 3D garden (see scene3d/), acting out what
+ * the rules engine reports. Everything
  * is drawn as a clean flat woodblock print; the print style's look (held
  * frames, block drift, wood grain, paper) is post-processing on top.
  *
@@ -47,12 +42,11 @@ function pixelRatio(): number {
  * computer opponent, a replay at speed), the scene plays faster to catch up.
  */
 export class StoryScene {
-  private readonly app = new Application();
-  private readonly world = new Container();
+  /** Everything the scene draws, in board units with y down; the 3D scene lays it over the garden. */
+  readonly world = new Container();
   private readonly boardLayer = new Container();
   private readonly pieceLayer = new Container();
   private readonly effectLayer = new Container();
-  private readonly printFilter = new PrintFilter();
   private board: BoardView | null = null;
   private layout: BoardLayout | null = null;
   private boardDef: BoardDefinition | null = null;
@@ -60,95 +54,36 @@ export class StoryScene {
   private readonly puppets = new Map<PieceId, Puppet>();
   private queue: Promise<void> = Promise.resolve();
   private secondsQueued = 0;
-  private host: HTMLElement | null = null;
   private highlights: Highlights | null = null;
   private masked: readonly PieceId[] = [];
   private dragged: Puppet | null = null;
   private dropTimer = 0;
   private destroyed = false;
-  private ratioQuery: MediaQueryList | null = null;
   /** Timelines still acting something out, stopped when the scene or its board goes away. */
   private running = new Map<gsap.core.Timeline, () => void>();
   /** Animations queued or playing, so the game can wait until the board is quiet (see activity.ts). */
   private readonly inFlight = new Set<() => void>();
 
-  private constructor(private motion: boolean) {}
-
-  /** Starts a scene inside the host element, or returns null if this browser can't draw it (no WebGL). */
-  static async create(host: HTMLElement, motion: boolean): Promise<StoryScene | null> {
-    const scene = new StoryScene(motion);
-    try {
-      await scene.app.init({
-        // WebGL, because the print filter is written in GLSL. A WebGPU version would need the filter in WGSL too.
-        preference: "webgl",
-        resizeTo: host,
-        backgroundAlpha: 0,
-        antialias: true,
-        resolution: pixelRatio(),
-        autoDensity: true,
-      });
-    } catch (error) {
-      console.warn("The animated scene could not start; showing the plain board.", error);
-      return null;
-    }
-    scene.mount(host);
-    return scene;
-  }
-
-  private mount(host: HTMLElement): void {
-    this.host = host;
-    const canvas = this.app.canvas;
-    canvas.setAttribute("aria-hidden", "true");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    // Over the Three.js garden, under the SVG click layer.
-    canvas.style.zIndex = "1";
-    host.prepend(canvas);
-
+  constructor(private motion: boolean) {
     this.pieceLayer.sortableChildren = true;
     this.world.addChild(this.boardLayer, this.pieceLayer, this.effectLayer);
-    this.app.stage.addChild(this.world);
-    this.printFilter.density = this.app.renderer.resolution;
-    this.app.stage.filters = [this.printFilter];
-    this.applyStyle();
-
-    this.app.ticker.add(this.tick);
-    this.watchPixelRatio();
   }
 
   /**
-   * Browser zoom, or moving the window to another screen, changes the pixel
-   * ratio after the scene started. Follow it, or the scene is drawn for the old
-   * ratio and stretched, which looks soft.
+   * Before each frame of the 3D scene: nearer pieces (lower on screen) draw in
+   * front, and changed shapes are redrawn. Returns true when anything moved or
+   * changed, so a still scene need not be drawn again.
    */
-  private watchPixelRatio = (): void => {
-    if (this.destroyed) return;
-    const ratio = pixelRatio();
-    if (this.app.renderer.resolution !== ratio) {
-      this.app.renderer.resolution = ratio;
-      this.printFilter.density = ratio;
-      this.app.resize();
-    }
-    this.ratioQuery?.removeEventListener("change", this.watchPixelRatio);
-    this.ratioQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
-    this.ratioQuery.addEventListener("change", this.watchPixelRatio, { once: true });
-  };
-
-  private tick = (): void => {
-    this.printFilter.time = performance.now() / 1000;
-    // No parallax: the scene stays still under the pointer, lined up with the click layer.
-    // Nearer pieces (lower on screen) draw in front.
+  frame(): boolean {
     for (const puppet of this.puppets.values())
       puppet.root.zIndex = puppet === this.dragged ? Number.MAX_SAFE_INTEGER : puppet.root.y;
-  };
+    return flushFlat(this.world);
+  }
 
-  /** Lines the scene up with the SVG board on top of it, so clicks land on the right cell. */
+  /** The board's size on screen sets how finely shapes are drawn, so they stay sharp. */
   setFrame(frame: Frame): void {
-    // The host may have changed size without the window resizing (for example when the stage gains its padding).
-    this.app.resize();
     const scale = frame.width / frame.viewBox.width;
-    this.world.scale.set(scale);
-    this.world.position.set(frame.left - frame.viewBox.x * scale, frame.top - frame.viewBox.y * scale);
+    setFlatResolution(scale * (window.devicePixelRatio || 1) * 1.25);
   }
 
   setBoard(board: BoardDefinition, upsideDown = false): void {
@@ -456,13 +391,6 @@ export class StoryScene {
     tl.call(() => puppet.destroy(), [], time + 0.25);
   }
 
-  /** Post-processing and frame rate for the current print style. */
-  private applyStyle(): void {
-    this.printFilter.useStyle(print.style, this.motion);
-    // Held frames: the whole scene updates only a few times a second, like animation shot on threes.
-    this.app.ticker.maxFPS = this.motion ? print.style.fps : 0;
-  }
-
   /**
    * Switches the print style. The art is redrawn in the new colors and line
    * weight; the post-processing pass changes at once.
@@ -470,7 +398,6 @@ export class StoryScene {
   setStyle(id: PrintStyleId): void {
     if (print.id === id) return;
     setPrintStyle(id);
-    this.applyStyle();
     this.redraw();
   }
 
@@ -489,7 +416,6 @@ export class StoryScene {
   setMotion(on: boolean): void {
     if (this.motion === on) return;
     this.motion = on;
-    this.applyStyle();
     for (const puppet of this.puppets.values()) {
       if (on) puppet.startIdle();
       else puppet.stopIdle();
@@ -499,13 +425,12 @@ export class StoryScene {
 
   destroy(): void {
     this.destroyed = true;
-    this.ratioQuery?.removeEventListener("change", this.watchPixelRatio);
     this.stopRunning();
     for (const finished of this.inFlight) finished();
     this.inFlight.clear();
     for (const puppet of this.puppets.values()) puppet.destroy();
     this.puppets.clear();
     this.board?.destroy();
-    this.app.destroy({ removeView: true }, { children: true });
+    this.world.destroy();
   }
 }

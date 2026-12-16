@@ -1,4 +1,4 @@
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics } from "../scene3d/flat";
 import { gsap } from "gsap";
 import type { Seat } from "@game/rules";
 import { print, teamColors } from "./print";

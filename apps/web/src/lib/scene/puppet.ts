@@ -1,5 +1,5 @@
 import { seatAnimals } from "../seat-colors.svelte";
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics } from "../scene3d/flat";
 import { gsap } from "gsap";
 import type { Piece } from "@game/rules";
 import { print, teamColors } from "./print";
