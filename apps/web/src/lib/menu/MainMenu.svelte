@@ -8,6 +8,7 @@
    *   Main Menu → New Game → Local Game / Online Game / CPU
    *             → Design → Design Card / Design Map
    *             → Join Game · Rules · History · Changelog · Settings
+   *   (Your games comes first once the player is in an online game.)
    */
   import { listPublicRooms } from "@game/protocol/client";
   import { normalizeRoomCode, type PublicRoom } from "@game/protocol";
@@ -28,6 +29,8 @@
   import Changelog from "../Changelog.svelte";
   import RulesGuide from "../rules/RulesGuide.svelte";
   import History from "../History.svelte";
+  import { myGames } from "../my-games.svelte";
+  import YourGames from "../YourGames.svelte";
   import type { SavedGame } from "../storage";
   import IconButton from "../ui/IconButton.svelte";
   import Panel from "../ui/Panel.svelte";
@@ -152,7 +155,9 @@
   function show(side: MenuSide) {
     menuState.side = menuState.side === side ? "game" : side;
   }
-  const items: { label: Parameters<typeof t>[0]; go: () => void; side?: MenuSide }[] = [
+  const items: { label: Parameters<typeof t>[0]; go: () => void; side?: MenuSide }[] = $derived([
+    // Only once the player has an online game to go back to.
+    ...(myGames.list.length > 0 ? [{ label: "myGames.title" as const, go: () => show("games"), side: "games" as const }] : []),
     { label: "menu.newGame", go: () => open("new") },
     { label: "menu.joinGame", go: () => open("join") },
     { label: "menu.design", go: () => open("design") },
@@ -160,7 +165,7 @@
     { label: "menu.history", go: () => show("history"), side: "history" },
     { label: "menu.changelog", go: () => show("changelog"), side: "changelog" },
     { label: "menu.settings", go: () => show("settings"), side: "settings" },
-  ];
+  ]);
   const designs: { label: Parameters<typeof t>[0]; go: () => void }[] = [
     { label: "menu.designCard", go: () => onopen("cards") },
     { label: "menu.designMap", go: () => onopen("maps") },
@@ -324,7 +329,9 @@
   </Panel>
   </div>
 
-  {#if menuState.side === "rules"}
+  {#if menuState.side === "games" && myGames.list.length > 0}
+    <div class="side"><YourGames onopen={(code) => onjoin(code, false)} /></div>
+  {:else if menuState.side === "rules"}
     <div class="side"><RulesGuide /></div>
   {:else if menuState.side === "history"}
     <div class="side"><History {onwatch} /></div>

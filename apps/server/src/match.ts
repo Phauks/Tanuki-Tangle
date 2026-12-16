@@ -222,6 +222,8 @@ export class Match extends DurableObject<Env> {
       public: row.listing === "public",
       phase: this.phase(row),
       players: this.players(),
+      status: rules.getStatus(JSON.parse(row.state)),
+      moveNumber: row.move_number,
     };
   }
 

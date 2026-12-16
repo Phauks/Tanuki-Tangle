@@ -20,6 +20,13 @@
   type MoveAction = Extract<Action, { type: "move" }>;
 
   /** Cards drawn with two grids (Students and Master, or a piece then the Wind Spirit) need the rail's full width. */
+  /** Worn-out cards: plays left on a card, for the marks drawn on it. */
+  function wearOf(id: CardId): { left: number; limit: number } | undefined {
+    const wear = view?.modules.wear;
+    if (!wear) return undefined;
+    return { left: Math.max(0, wear.limit - (wear.uses[id] ?? 0)), limit: wear.limit };
+  }
+
   function isWide(card: CardDefinition): boolean {
     return !!card.spiritMoves?.length || card.moves.some((m) => m.piece !== undefined);
   }
@@ -305,6 +312,7 @@
               {card}
               {seat}
               compact
+              wear={wearOf(id)}
               flipped={seat === "blue"}
               selected={mode === "try" && selectedCard === id}
               dimmed={mode === "try" && actor !== seat && actor !== null}
@@ -449,7 +457,7 @@
               <div class="hand waiting" class:wide={isWide(view.cards[view.spare]!)}>
                 <span class="label">{t("guide.waiting")}</span>
                 <div class="cards">
-                  <div class="slot" class:wide={isWide(view.cards[view.spare]!)}><Card card={view.cards[view.spare]!} seat="waiting" compact /></div>
+                  <div class="slot" class:wide={isWide(view.cards[view.spare]!)}><Card card={view.cards[view.spare]!} seat="waiting" compact wear={wearOf(view.spare)} /></div>
                 </div>
               </div>
             {/if}

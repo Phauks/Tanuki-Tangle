@@ -63,6 +63,8 @@ export class StoryScene {
   private host: HTMLElement | null = null;
   private highlights: Highlights | null = null;
   private masked: readonly PieceId[] = [];
+  private dragged: Puppet | null = null;
+  private dropTimer = 0;
   private destroyed = false;
   private ratioQuery: MediaQueryList | null = null;
   /** Timelines still acting something out, stopped when the scene or its board goes away. */
@@ -99,6 +101,8 @@ export class StoryScene {
     canvas.setAttribute("aria-hidden", "true");
     canvas.style.position = "absolute";
     canvas.style.inset = "0";
+    // Over the Three.js garden, under the SVG click layer.
+    canvas.style.zIndex = "1";
     host.prepend(canvas);
 
     this.pieceLayer.sortableChildren = true;
@@ -134,7 +138,8 @@ export class StoryScene {
     this.printFilter.time = performance.now() / 1000;
     // No parallax: the scene stays still under the pointer, lined up with the click layer.
     // Nearer pieces (lower on screen) draw in front.
-    for (const puppet of this.puppets.values()) puppet.root.zIndex = puppet.root.y;
+    for (const puppet of this.puppets.values())
+      puppet.root.zIndex = puppet === this.dragged ? Number.MAX_SAFE_INTEGER : puppet.root.y;
   };
 
   /** Lines the scene up with the SVG board on top of it, so clicks land on the right cell. */
@@ -174,6 +179,7 @@ export class StoryScene {
    * Pass no events to jump straight to a position (a new game, a replay jump).
    */
   update(pieces: Piece[], events: readonly GameEvent[], masked: readonly PieceId[]): void {
+    window.clearTimeout(this.dropTimer);
     const beats = this.motion ? planBeats(events) : [];
     const seconds = beats.reduce((sum, b) => sum + BEAT_SECONDS[b.kind], 0);
     this.secondsQueued += seconds;
@@ -194,6 +200,36 @@ export class StoryScene {
           finished();
         }
       });
+  }
+
+  /**
+   * A piece being dragged follows the pointer (`at`, in board units). When it
+   * is let go off a square it can reach, it slides home. When it is let go on
+   * one, it stays where it landed: the move that follows hops it the last bit
+   * of the way.
+   */
+  dragPiece(cell: CellId, at: { x: number; y: number } | null, dropped = false): void {
+    const puppet = [...this.puppets.values()].find((p) => p.piece.cell === cell);
+    if (!puppet) return;
+    if (at) {
+      if (this.dragged !== puppet) {
+        this.dragged = puppet;
+        puppet.stopIdle();
+        gsap.killTweensOf(puppet.root);
+      }
+      puppet.root.position.set(at.x, at.y);
+      return;
+    }
+    this.dragged = null;
+    const goHome = () => {
+      const home = this.cellPos(puppet.piece.cell);
+      if (home) gsap.to(puppet.root, { x: home.x, y: home.y, duration: 0.25, ease: "power2.out" });
+      if (this.motion) puppet.startIdle();
+    };
+    window.clearTimeout(this.dropTimer);
+    if (!dropped) goHome();
+    // If no move follows (for example a card still has to be picked), it goes home after a moment.
+    else this.dropTimer = window.setTimeout(goHome, 1500);
   }
 
   private cellPos(id: CellId): { x: number; y: number } | null {

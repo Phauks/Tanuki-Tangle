@@ -8,8 +8,9 @@
    */
   import Toggle from "./ui/Toggle.svelte";
   import { terrainMarks } from "./terrain-marks";
-  import { hillsOf, legalActions, takeChoices, templesOf } from "@game/rules";
-  import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
+  import { assistMoves, hillsOf, legalActions, takeChoices, templesOf, viewFor } from "@game/rules";
+  import type { Action, AssistOutcome, CardId, CellId, GameState, Seat } from "@game/rules";
+  import { assist } from "./assist.svelte";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
   import { fly } from "svelte/transition";
@@ -17,7 +18,7 @@
   import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
   import CardKey from "./CardKey.svelte";
-  import { cardName, formatClock, t, tDynamic } from "./i18n/index.svelte";
+  import { cardName, formatClock, languageCode, t, tDynamic } from "./i18n/index.svelte";
   import PlayerBar from "./review/PlayerBar.svelte";
   import { session } from "./session.svelte";
   import { sound } from "./sound";
@@ -299,6 +300,65 @@
           : previewTargets,
     ),
   );
+  /*
+   * Assist: with it on, every move the player could make now is tried, with
+   * every reply, on what the player may see. Target squares are marked where
+   * the move wins at once, or where every way of getting there lets the other
+   * side win next turn; with nothing picked, pieces that can win are marked.
+   */
+  const assistMarks = $derived(
+    assist.on && actor && canAct && game.status.kind === "playing" ? assistMoves(viewFor(game, actor), actor) : [],
+  );
+  function moveKey(m: Action): string {
+    return m.type === "move" ? `${m.card}|${m.from}|${m.to}|${m.spiritTo ?? ""}|${m.take ?? ""}|${m.reveal ? 1 : 0}` : "";
+  }
+  const outcomeOf = $derived(new Map(assistMarks.map((mark) => [moveKey(mark.action), mark.outcome])));
+  function warningWords(outcome: AssistOutcome): string {
+    if (outcome.kind === "wins") {
+      const seat = seatName(actor === bottomSeat ? topSeat : bottomSeat);
+      switch (outcome.reason) {
+        case "captured-master":
+          return t("assist.wins.captured-master", { seat });
+        case "reached-temple":
+          return t("assist.wins.reached-temple", { seat });
+        case "held-hill":
+          return t("assist.wins.held-hill");
+        default:
+          return t("assist.wins.any");
+      }
+    }
+    const seat = seatName(outcome.by);
+    switch (outcome.reason) {
+      case "captured-master":
+        return t("assist.loses.captured-master", { seat });
+      case "reached-temple":
+        return t("assist.loses.reached-temple", { seat });
+      case "held-hill":
+        return t("assist.loses.held-hill", { seat });
+      default:
+        return t("assist.loses.any", { seat });
+    }
+  }
+  const warnings = $derived.by(() => {
+    const map = new Map<CellId, { kind: "wins" | "loses"; label: string }>();
+    if (outcomeOf.size === 0) return map;
+    const picked = pendingPieces ?? (selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom) : selectedCard ? movesForSelection : null);
+    if (!picked) {
+      // Nothing picked yet: mark each piece that has a winning move.
+      for (const m of movesForSelection)
+        if (outcomeOf.get(moveKey(m))?.kind === "wins") map.set(m.from, { kind: "wins", label: t("assist.pieceWins") });
+      return map;
+    }
+    const byCell = new Map<CellId, MoveAction[]>();
+    for (const m of picked) byCell.set(m.to, [...(byCell.get(m.to) ?? []), m]);
+    for (const [cell, ways] of byCell) {
+      const outcomes = ways.map((m) => outcomeOf.get(moveKey(m)));
+      const win = outcomes.find((o) => o?.kind === "wins");
+      if (win) map.set(cell, { kind: "wins", label: warningWords(win) });
+      else if (outcomes.every((o) => o?.kind === "loses")) map.set(cell, { kind: "loses", label: warningWords(outcomes[0]!) });
+    }
+    return map;
+  });
   const revealTargets = $derived(
     new Set(revealMode && selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom && m.reveal).map((m) => m.to) : []),
   );
@@ -448,6 +508,12 @@
   });
 
   const spare = $derived(view.spare ? view.cards[view.spare] : undefined);
+  /** Worn-out cards: plays left on a card in play, for the marks drawn on it. */
+  function wearOf(id: CardId): { left: number; limit: number } | undefined {
+    const wear = view.modules.wear;
+    if (!wear) return undefined;
+    return { left: Math.max(0, wear.limit - (wear.uses[id] ?? 0)), limit: wear.limit };
+  }
   /** The waiting card goes to whoever moves now, once they have played. */
   const spareNote = $derived(choices.length > 1 ? t("game.takeReserveHint") : undefined);
   /** Who takes the waiting card next: shown by an arrow in their colour pointing at their hand. */
@@ -490,7 +556,7 @@
       {@const card = view.cards[id]}
       {#if card}
         <div class="card-slot" class:turn-low={place === "top"}>
-          <Card {card} {seat} looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, seat)} />
+          <Card {card} {seat} wear={wearOf(id)} looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, seat)} />
           <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -501,7 +567,7 @@
       {@const card = view.cards[id]}
       {#if card}
         <div class="card-slot" class:turn-low={place === "top"}>
-          <Card {card} {seat} compact looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
+          <Card {card} {seat} wear={wearOf(id)} compact looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
           <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -531,6 +597,7 @@
       hills={hills}
       {marks}
       {spotlight}
+      {warnings}
       oncell={onCell}
     />
     {#if pendingPieces}
@@ -568,6 +635,7 @@
           <Card
             card={spare}
             seat={nextTaker ?? "waiting"}
+            wear={wearOf(spareId)}
             pointer={nextTaker ? (nextTaker === bottomSeat ? "down" : "up") : undefined}
             looking={turned.has(spareId)}
             flipped={(actor === topSeat) !== turned.has(spareId)}
@@ -762,6 +830,17 @@
       </Tabs.Content>
       <Tabs.Content value="game" class="tab-content">
         {@render aside?.()}
+        {#if view.modules.wear}
+          <p class="small">{t("game.wearSummary", { count: view.modules.wear.limit })}</p>
+          {#if view.modules.wear.worn.length}
+            <p class="small">
+              {t("game.wornPile", {
+                cards: new Intl.ListFormat(languageCode()).format(view.modules.wear.worn.map((id) => cardName(view.cards[id]))),
+              })}
+            </p>
+          {/if}
+          <p class="small">{t("game.wearPileLeft", { count: view.deckSize })}</p>
+        {/if}
       </Tabs.Content>
     </Tabs.Root>
   </div>

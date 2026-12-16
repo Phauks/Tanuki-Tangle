@@ -239,7 +239,16 @@
       </p>
     </div>
     {#if inGame}
-      <GameMenu bind:levels bind:name={prefs.playerName} onleave={toMainMenu} />
+      <GameMenu
+        bind:levels
+        bind:name={prefs.playerName}
+        onleave={toMainMenu}
+        room={room?.code ?? null}
+        onswitch={(code) => {
+          match = null;
+          openRoom(code, false);
+        }}
+      />
     {/if}
   </header>
 

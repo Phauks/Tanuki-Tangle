@@ -154,7 +154,7 @@ export type CardSetId =
   | "onikage"
   | "custom";
 
-export type ModuleId = "knowledge" | "onikage" | "draft" | "wind-spirit" | "terrain" | "hill";
+export type ModuleId = "knowledge" | "onikage" | "draft" | "wind-spirit" | "terrain" | "hill" | "wear";
 
 export type PieceRole = "master" | "student" | "spirit";
 
@@ -183,6 +183,13 @@ export interface MatchConfig {
   modules: ModuleId[];
   /** Hold the hill: how many of your turns in a row you must end on a hill to win (1 to 20, default 3). */
   hillTurns?: number;
+  /** Worn-out cards: how many times a card may be played before it wears out (1 to 20, default 3). */
+  wearLimit?: number;
+  /**
+   * Worn-out cards: how many leftover cards form the bonus pile that replaces
+   * worn-out cards (1 to 100). Leave out to use every leftover card.
+   */
+  wearPile?: number;
   /** Terrain rules: how many turns a sinkhole stays closed after a piece leaves it (1 to 10, default 2). Each player's turn counts. */
   sinkholeTurns?: number;
   /** Skip the coin flip and give the first turn to this seat. */
@@ -264,6 +271,10 @@ export type GameEvent =
   | { type: "game-over"; winner: Seat | null; reason: WinReason }
   /** Hold the hill: a seat ended its turn on a hill cell, `count` turns in a row of `needed`. */
   | { type: "hill-held"; seat: Seat; count: number; needed: number }
+  /** Worn-out cards: `card` was played `uses` times and left the game; `replacement` is the new waiting card. */
+  | { type: "card-worn"; seat: Seat; card: CardId; replacement: CardId; uses: number }
+  /** Worn-out cards: the replacement pile ran out, so `count` worn-out cards were shuffled into a new one. */
+  | { type: "worn-reshuffled"; count: number }
   /** Terrain rules: a piece moved into a mire and is held there; it cannot move until after turn `until`. */
   | { type: "piece-stuck"; piece: PieceId; at: CellId; until: number }
   /** Terrain rules: a piece left a sinkhole, which caves in; nothing may enter it until after turn `until`. */
@@ -308,8 +319,18 @@ export interface TerrainState {
   closed: Record<CellId, number>;
 }
 
+export interface WearState {
+  /** Plays before a card wears out. */
+  limit: number;
+  /** Times each card in play has been played since it came into the game. */
+  uses: Record<CardId, number>;
+  /** Worn-out cards, face up, oldest first. */
+  worn: CardId[];
+}
+
 export interface ModuleStates {
   hill?: HillState;
+  wear?: WearState;
   terrain?: TerrainState;
   knowledge?: KnowledgeState;
   onikage?: OniKageState;

@@ -52,11 +52,16 @@ export {
   turnsUntil,
   winnersOf,
 } from "./seats";
+export { assistMoves } from "./assist";
+export type { AssistMark, AssistOutcome } from "./assist";
 export { ALL_CARDS, CARD_KINDS, CARD_SETS, cardKinds } from "./cards";
 export type { CardKind, CardSetInfo } from "./cards";
 export {
   DEFAULT_HILL_TURNS,
   DEFAULT_SINKHOLE_TURNS,
+  DEFAULT_WEAR_LIMIT,
+  MAX_WEAR_LIMIT,
+  MAX_WEAR_PILE,
   MODULE_ORDER,
   RULE_MODULES,
   TERRAIN_RULES,

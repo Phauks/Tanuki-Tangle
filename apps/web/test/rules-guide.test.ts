@@ -55,3 +55,15 @@ describe("Rules guide examples show what their words say", () => {
     expect(wolf.some((a) => a.type === "move" && a.to === "3,3")).toBe(true);
   });
 });
+
+describe("Rules guide: worn-out cards", () => {
+  it("Tiger wears out on its second play and Ox takes its place", () => {
+    const last = playExample(LESSONS.find((l) => l.id === "wear")!).states.at(-1)!;
+    expect(
+      last.lastEvents.some(
+        (e) => e.type === "card-worn" && e.card === "base/tiger" && e.replacement === "base/ox",
+      ),
+    ).toBe(true);
+    expect(last.spare).toBe("base/ox");
+  });
+});

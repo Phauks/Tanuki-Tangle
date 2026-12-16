@@ -2,8 +2,11 @@
   /**
    * The menu during a game: give up the game, go back to the main menu, and
    * the settings that matter mid-game (sound, the scene, the computer's pace).
+   * In an online game it also lists the player's other online games, to switch to.
    */
   import { t } from "../i18n/index.svelte";
+  import { myGames } from "../my-games.svelte";
+  import MyGamesList from "../MyGamesList.svelte";
   import { session } from "../session.svelte";
   import SettingsPanel from "../SettingsPanel.svelte";
   import type { SoundSettings } from "../storage";
@@ -13,9 +16,20 @@
     name: string;
     /** Leave the game for the main menu. */
     onleave: () => void;
+    /** The online room on screen, if any. */
+    room?: string | null;
+    /** Go to another of the player's online games. */
+    onswitch?: (code: string) => void;
   }
 
-  let { levels = $bindable(), name = $bindable(), onleave }: Props = $props();
+  let { levels = $bindable(), name = $bindable(), onleave, room = null, onswitch }: Props = $props();
+
+  const otherGames = $derived(myGames.list.some((g) => g.code !== room));
+
+  function switchTo(code: string) {
+    open = false;
+    onswitch?.(code);
+  }
 
   let open = $state(false);
   let confirmConcede = $state(false);
@@ -63,6 +77,12 @@
           </button>
         {/if}
       </div>
+      {#if onswitch && otherGames}
+        <section class="games" aria-label={t("myGames.others")}>
+          <h3>{t("myGames.others")}</h3>
+          <MyGamesList current={room} showEmpty={false} onopen={switchTo} />
+        </section>
+      {/if}
       <SettingsPanel bind:levels bind:name player={false} />
     </div>
   {/if}
@@ -116,6 +136,14 @@
     gap: var(--space-2);
     padding-bottom: var(--space-3);
     border-bottom: var(--keyline) solid var(--line);
+  }
+  .games {
+    padding-bottom: var(--space-3);
+    border-bottom: var(--keyline) solid var(--line);
+  }
+  .games h3 {
+    margin: 0;
+    font-size: var(--text-small);
   }
   .danger {
     color: var(--red);

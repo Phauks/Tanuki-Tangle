@@ -3,7 +3,6 @@ import { gsap } from "gsap";
 import type { BoardDefinition, CellId, Terrain } from "@game/rules";
 import { type BoardLayout, hexCorners } from "./layout";
 import { print } from "./print";
-import { buildGarden } from "./garden";
 
 const ink = (scale = 1) => ({
   width: print.style.line * scale,
@@ -13,8 +12,8 @@ const ink = (scale = 1) => ({
 });
 
 /**
- * The board, set in the garden (see garden.ts, which draws the ground and one
- * stone per cell), with a small printed detail per terrain on top (grass
+ * What the 2D scene draws over the board's stones (the garden itself is drawn
+ * in Three.js underneath, see scene3d/garden3d.ts): a small printed detail per terrain (grass
  * tufts that sway, waves that roll, pebbles, planks, sand), the last move and
  * the selection marks.
  *
@@ -35,7 +34,6 @@ export class BoardView {
     private readonly layout: BoardLayout,
     motion: boolean,
   ) {
-    this.node.addChild(buildGarden(board, layout, motion, this.loops));
     this.node.addChild(this.lastMove, this.details, this.markers);
     for (const cell of board.cells) this.drawTile(cell.id, cell.terrain ?? "plain", motion);
     this.markers.addChild(this.highlights);

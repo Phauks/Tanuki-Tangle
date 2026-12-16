@@ -9,8 +9,16 @@ export default {
     items: {
       rulesGuide:
         "Rules in the main menu walks through every rule, chapter by chapter, from moving and capturing to each extra rule. Every chapter has a live example on the real board: watch it step by step, or try it yourself.",
+      yourGames:
+        "Keep several online games going at once. Your games on the main menu lists each one with whose turn it is, and the in-game Menu switches between them. A refresh keeps your seat.",
+      assist:
+        "Assist (in Settings): marks moves that win at once, and moves that would let the other side win on their next move.",
       review:
         "Replays play like a music player, with a game review that labels every move, says why it was good or bad and shows the better move. The in-game history has the same player, every move shows the time it was made, and the review works several moves at once.",
+      dragDrop:
+        "Drag a piece onto a square to move it. Clicking the piece and then the square still works, and so does the keyboard.",
+      garden3d:
+        "The garden under the board is drawn in 3D: stones cast soft shadows, the pond has depth, and koi swim with bodies that bend. Tap the water above the board and they come to look.",
       slowCoin: "The opening coin toss is slower, so you can follow it and see who goes first.",
       setupLeft:
         "Setting up a game happens on the left (players, board, rules and cards, each choice a box you press), and the right shows the game as it will be played, with each board's size.",

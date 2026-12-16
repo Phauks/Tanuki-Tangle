@@ -24,6 +24,23 @@ export default {
       one: "Hold the hill {count} turn to win",
       other: "Hold the hill {count} turns in a row to win",
     },
+    wearLimitCount: {
+      one: "A card wears out after {count} play",
+      other: "A card wears out after {count} plays",
+    },
+    wearPile: "Where new cards come from",
+    wearPileAll: "Every card left after the deal",
+    wearPileBonus: "A smaller bonus pile",
+    wearPileSizeCount: {
+      one: "Bonus pile of {count} card",
+      other: "Bonus pile of {count} cards",
+    },
+    wearPileCount: {
+      one: "{count} card can replace worn-out cards. Worn-out cards are shuffled back in when it runs out.",
+      other:
+        "{count} cards can replace worn-out cards. Worn-out cards are shuffled back in when they run out.",
+    },
+    wearPileEmpty: "No cards are left over after the deal, so no card can wear out. Switch on more cards.",
     sinkholeTurns: "Turns a sinkhole stays closed (each player's turn counts)",
     players: "Players",
     againstComputer: "Against the computer",

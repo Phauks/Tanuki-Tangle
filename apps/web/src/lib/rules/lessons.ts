@@ -43,7 +43,8 @@ export type LessonId =
   | "draft"
   | "hill"
   | "terrain"
-  | "mire";
+  | "mire"
+  | "wear";
 
 export type LessonGroup = "basics" | "cards" | "variants";
 
@@ -573,6 +574,34 @@ export const LESSONS: Lesson[] = [
         spotlight: ["3,1"],
       },
       { seat: "blue", action: move("base/horse", "4,4", "4,3"), caption: "guide.lessons.mire.s4" },
+    ],
+  },
+  {
+    id: "wear",
+    group: "variants",
+    title: "guide.lessons.wear.title",
+    text: ["guide.lessons.wear.p1", "guide.lessons.wear.p2"],
+    intro: "guide.lessons.wear.intro",
+    config: {
+      board: "classic",
+      cardSets: ["base"],
+      modules: ["wear"],
+      wearLimit: 2,
+      firstPlayer: "red",
+      cards: deal(
+        ["base/tiger", "base/crab"],
+        ["base/monkey", "base/frog"],
+        "base/rabbit",
+        "base/ox",
+        "base/eel",
+      ),
+    },
+    cards: { tiger: "base/tiger", ox: "base/ox" },
+    steps: [
+      { seat: "red", action: move("base/tiger", "1,0", "1,2"), caption: "guide.lessons.wear.s1" },
+      { seat: "blue", action: move("base/monkey", "3,4", "4,3"), caption: "guide.lessons.wear.s2" },
+      { seat: "red", action: move("base/crab", "3,0", "3,1"), caption: "guide.lessons.wear.s3" },
+      { seat: "blue", action: move("base/tiger", "0,4", "0,2"), caption: "guide.lessons.wear.s4" },
     ],
   },
 ];

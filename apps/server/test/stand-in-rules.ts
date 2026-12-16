@@ -43,11 +43,14 @@ export function createInitialState(config: MatchConfig, seed: string): GameState
     throw new Error("stepsToWin must be a whole number from 1 to 20");
   }
   const hash = hashString(seed);
+  // The two secrets always differ, so a test can tell the two players' views apart.
+  const redSecret = hash % 100;
+  const blueSecret = (redSecret + 1 + ((hash >>> 8) % 99)) % 100;
   return {
     rulesVersion: 1,
     stepsToWin: config.stepsToWin,
     steps: { red: 0, blue: 0 },
-    secrets: { red: hash % 100, blue: (hash >>> 8) % 100 },
+    secrets: { red: redSecret, blue: blueSecret },
     toMove: hash % 2 === 0 ? "red" : "blue",
     picked: config.setupPicks ? { red: false, blue: false } : null,
     winner: null,
