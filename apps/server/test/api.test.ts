@@ -10,6 +10,12 @@ describe("HTTP API", () => {
     expect(await response.json()).toEqual({ displayName: appConfig.displayName });
   });
 
+  it("answers a missing build file with a 404, never the page", async () => {
+    const response = await api("/assets/index-missing.css");
+    expect(response.status).toBe(404);
+    expect(response.headers.get("content-type") ?? "").not.toMatch(/^text\/html/);
+  });
+
   it("creates a match and describes it", async () => {
     const code = await createMatch();
     expect(code).toHaveLength(ROOM_CODE_LENGTH);

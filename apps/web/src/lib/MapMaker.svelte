@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Toggle from "./ui/Toggle.svelte";
   import { TERRAINS, cellId, templesOf, validateBoard } from "@game/rules";
   import type { BoardCell, BoardDefinition, CellId, Terrain, Topology } from "@game/rules";
   import { t, tDynamic } from "./i18n/index.svelte";
@@ -282,7 +283,7 @@
         {/each}
       </div>
     </div>
-    <label><input type="checkbox" bind:checked={symmetric} /> {t("mapMaker.mirror")}</label>
+    <Toggle label={t("mapMaker.mirror")} bind:checked={symmetric} />
     <p class="hint">{t("mapMaker.hint")}</p>
     {#if problem}<p class="problem">{problem}</p>{/if}
     <div class="row">

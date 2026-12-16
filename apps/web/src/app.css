@@ -55,6 +55,9 @@
   --measure: 72rem;
   --measure-column: 26rem;
   --measure-narrow: 18rem;
+  /* Switches, sliders and dropdowns (lib/ui). */
+  --switch-size: 1.5rem;
+  --slider-width: 11rem;
   /* A player's picture beside their name. */
   --avatar-size: 1.5rem;
 
@@ -190,4 +193,9 @@ input:focus-visible,
 select:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Anything marked hidden stays hidden, whatever display a component gives it (tab panels, for one). */
+[hidden] {
+  display: none !important;
 }

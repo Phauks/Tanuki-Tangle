@@ -31,12 +31,14 @@ const config = {
     watch_dir: ["apps/web/src", "packages"],
   },
   // The browser client, built by apps/web. Requests under /api reach the
-  // Worker first; any other path that is not a file gets index.html.
+  // Worker first, and so do the build's hashed files under /assets, so a file
+  // that is missing gets a 404 instead of index.html (see apps/server/src/index.ts).
+  // Any other path that is not a file gets index.html.
   assets: {
     directory: "apps/web/dist",
     binding: "ASSETS",
     not_found_handling: "single-page-application",
-    run_worker_first: ["/api/*"],
+    run_worker_first: ["/api/*", "/assets/*"],
   },
   durable_objects: {
     bindings: [

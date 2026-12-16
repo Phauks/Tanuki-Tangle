@@ -6,6 +6,7 @@
    * It doesn't decide what happens to a move. The driver around it does: Game
    * plays it on this device, OnlineGame sends it to the match server.
    */
+  import Toggle from "./ui/Toggle.svelte";
   import { terrainMarks } from "./terrain-marks";
   import { hillsOf, legalActions, takeChoices, templesOf } from "@game/rules";
   import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
@@ -597,7 +598,7 @@
 
     <div class="controls">
       {#if canReveal && canAct}
-        <label class="toggle"><input type="checkbox" bind:checked={revealMode} onchange={() => (selectedFrom = null)} /> {t("game.revealNinja")}</label>
+        <div class="toggle"><Toggle label={t("game.revealNinja")} bind:checked={revealMode} onchange={() => (selectedFrom = null)} /></div>
       {/if}
       {#each passes as p, i (i)}
         {#if p.type === "pass"}
