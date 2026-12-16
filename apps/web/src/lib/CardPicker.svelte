@@ -2,6 +2,8 @@
   import { CARD_KINDS, CARD_SETS, cardKinds } from "@game/rules";
   import type { CardDefinition, CardId, CardKind, ModuleId, Topology } from "@game/rules";
   import Card from "./Card.svelte";
+  import IconButton from "./ui/IconButton.svelte";
+  import Tile from "./ui/Tile.svelte";
   import { t, tDynamic } from "./i18n/index.svelte";
   import type { CardMode } from "./storage";
 
@@ -17,7 +19,8 @@
   let { topology, modules, customCards, mode = $bindable(), disabled = $bindable(), chosen = $bindable() }: Props = $props();
 
   let kindFilter = $state<CardKind | "all">("all");
-  let open = $state<Record<string, boolean>>({});
+  /** The card set whose cards are shown under the list, if any. */
+  let open = $state<string | null>(null);
 
   interface Category {
     id: string;
@@ -86,14 +89,8 @@
 
 <section class="picker" aria-label={t("picker.label")}>
   <div class="mode" role="radiogroup" aria-label={t("picker.modeLabel")}>
-    <label>
-      <input type="radio" name="card-mode" value="random" bind:group={mode} />
-      {t("picker.modeRandom")}
-    </label>
-    <label>
-      <input type="radio" name="card-mode" value="chosen" bind:group={mode} />
-      {t("picker.modeChosen")}
-    </label>
+    <Tile label={t("picker.modeRandom")} selected={mode === "random"} onclick={() => (mode = "random")} />
+    <Tile label={t("picker.modeChosen")} selected={mode === "chosen"} onclick={() => (mode = "chosen")} />
   </div>
 
   <p class="summary" class:problem={totalUsable < 5}>
@@ -105,44 +102,61 @@
     {/if}
   </p>
 
-  <div class="filters" role="group" aria-label={t("picker.showOnly")}>
-    <button type="button" class:active={kindFilter === "all"} onclick={() => (kindFilter = "all")}>{t("picker.allKinds")}</button>
+  <div class="filters" role="radiogroup" aria-label={t("picker.showOnly")}>
+    <button type="button" role="radio" aria-checked={kindFilter === "all"} onclick={() => (kindFilter = "all")}>{t("picker.allKinds")}</button>
     {#each kindsPresent as kind (kind)}
-      <button type="button" class:active={kindFilter === kind} title={tDynamic(`kinds.${kind}.description`, {}, CARD_KINDS[kind].description)} onclick={() => (kindFilter = kind)}>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={kindFilter === kind}
+        title={tDynamic(`kinds.${kind}.description`, {}, CARD_KINDS[kind].description)}
+        onclick={() => (kindFilter = kind)}
+      >
         {tDynamic(`kinds.${kind}.name`, {}, CARD_KINDS[kind].name)}
       </button>
     {/each}
   </div>
 
-  {#each categories as category (category.id)}
-    {@const cards = visible(category)}
-    {@const onCount = cards.filter(isOn).length}
-    {#if cards.length > 0}
-      <div class="category">
-        <div class="category-head">
-          <label class="category-toggle">
-            <input
-              type="checkbox"
-              checked={onCount === cards.length}
-              indeterminate={onCount > 0 && onCount < cards.length}
-              onchange={(e) => setCategory(category, (e.currentTarget as HTMLInputElement).checked)}
-            />
-            <strong>{category.name}</strong>
-            <span class="count">{t(mode === "random" ? "picker.countOn" : "picker.countChosen", { on: onCount, total: cards.length })}</span>
-          </label>
-          <button type="button" class="quiet" onclick={() => (open = { ...open, [category.id]: !open[category.id] })} aria-expanded={!!open[category.id]}>
-            {open[category.id] ? t("picker.hideCards") : t("picker.showCards")}
-          </button>
+  <div class="categories">
+    {#each categories as category (category.id)}
+      {@const cards = visible(category)}
+      {@const onCount = cards.filter(isOn).length}
+      {#if cards.length > 0}
+        <div class="category">
+          <Tile
+            role="checkbox"
+            label={category.name}
+            description={category.description}
+            selected={onCount === cards.length}
+            onclick={() => setCategory(category, onCount !== cards.length)}
+          >
+            {#snippet aside()}{t(mode === "random" ? "picker.countOn" : "picker.countChosen", { on: onCount, total: cards.length })}{/snippet}
+          </Tile>
+          <IconButton
+            icon="view"
+            label={`${open === category.id ? t("picker.hideCards") : t("picker.showCards")}: ${category.name}`}
+            expanded={open === category.id}
+            onclick={() => (open = open === category.id ? null : category.id)}
+          />
         </div>
-        <p class="description">{category.description}</p>
-        {#if open[category.id]}
-          <div class="cards">
-            {#each cards as card (card.id)}
-              {@const blocked = blockedReason(card)}
-              <Card {card} compact selected={isOn(card) && !blocked} dimmed={!isOn(card) || !!blocked} note={blocked ?? (isOn(card) ? (mode === "random" ? t("picker.on") : t("picker.chosen")) : t("picker.off"))} onclick={() => toggleCard(card)} />
-            {/each}
-          </div>
-        {/if}
+      {/if}
+    {/each}
+  </div>
+
+  {#each categories as category (category.id)}
+    {#if open === category.id}
+      <div class="cards" aria-label={category.name}>
+        {#each visible(category) as card (card.id)}
+          {@const blocked = blockedReason(card)}
+          <Card
+            {card}
+            compact
+            selected={isOn(card) && !blocked}
+            dimmed={!isOn(card) || !!blocked}
+            note={blocked ?? (isOn(card) ? (mode === "random" ? t("picker.on") : t("picker.chosen")) : t("picker.off"))}
+            onclick={() => toggleCard(card)}
+          />
+        {/each}
       </div>
     {/if}
   {/each}
@@ -151,15 +165,17 @@
 <style>
   .picker {
     display: grid;
-    gap: 0.6rem;
+    gap: var(--space-3);
   }
   .mode {
     display: grid;
-    gap: 0.25rem;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
   }
   .summary {
     margin: 0;
     color: var(--muted);
+    font-size: var(--text-small);
   }
   .summary.problem {
     color: var(--red);
@@ -167,41 +183,38 @@
   .filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    gap: var(--space-1);
   }
   .filters button {
-    padding: 0.2rem 0.6rem;
-    font-size: 0.85rem;
+    min-height: calc(0.8 * var(--tap-size));
+    padding: 0 var(--space-3);
+    border: var(--keyline) solid var(--line);
+    border-radius: var(--tap-size);
+    background: var(--surface-sunken);
+    font-size: var(--text-small);
   }
-  .filters button.active {
-    background: var(--ink);
-    color: var(--paper-light);
+  .filters button[aria-checked="true"] {
+    background: var(--tab-active-bg);
+    color: var(--tab-active-fg);
     border-color: var(--ink);
   }
+  .categories {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+    gap: var(--space-2);
+  }
   .category {
-    border-top: 1px solid var(--line);
-    padding-top: 0.5rem;
-  }
-  .category-head {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-1);
   }
-  .count,
-  .description {
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-  .count {
-    margin-left: 0.4rem;
-  }
-  .description {
-    margin: 0.15rem 0 0.4rem 1.6rem;
+  .category > :global(.tile) {
+    height: 100%;
   }
   .cards {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--space-2);
   }
 </style>

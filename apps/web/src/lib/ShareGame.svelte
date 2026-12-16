@@ -74,7 +74,8 @@
 </script>
 
 <span class="share">
-  <button type="button" class:primary={variant === "primary"} disabled={busy} onclick={share}>
+  <button type="button" class="share-button" class:primary={variant === "primary"} disabled={busy} onclick={share}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" /></svg>
     {busy ? t("share.busy") : t("share.button")}
   </button>
   {#if note}<span class="note" role="status">{note}</span>{/if}
@@ -89,6 +90,20 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     align-items: center;
+  }
+  .share-button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .share-button svg {
+    width: 1.2em;
+    height: 1.2em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .note {
     font-size: var(--text-small);

@@ -1,6 +1,7 @@
 <script lang="ts">
   /** A themed slider with its label on the left. Built on Bits UI's Slider. */
   import { Slider } from "bits-ui";
+  import SettingRow from "./SettingRow.svelte";
 
   interface Props {
     value: number;
@@ -16,23 +17,20 @@
   const id = $props.id();
 </script>
 
-<div class="range" class:disabled>
-  <span class="label" id={id}>{label}</span>
+<SettingRow {label} labelId={id} {disabled}>
+<div class="range">
   <Slider.Root type="single" bind:value {min} {max} {step} {disabled} class="slider" aria-labelledby={id}>
     <span class="track"><Slider.Range class="slider-range" /></span>
     <Slider.Thumb index={0} class="slider-thumb" aria-labelledby={id} aria-valuetext={valueText} />
   </Slider.Root>
 </div>
+</SettingRow>
 
 <style>
   .range {
-    display: grid;
-    grid-template-columns: 1fr minmax(0, var(--slider-width));
-    align-items: center;
-    gap: var(--space-3);
-  }
-  .range.disabled {
-    opacity: 0.55;
+    display: flex;
+    width: var(--slider-width);
+    max-width: 100%;
   }
   .range :global(.slider) {
     position: relative;

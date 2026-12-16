@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { normalizeRoomCode, paths } from "@game/protocol";
   import { createMatch, findMatch } from "@game/protocol/client";
   import type { BoardDefinition, CardDefinition, MatchConfig } from "@game/rules";
@@ -6,11 +7,9 @@
   import { buildInfo, commitUrl, formatBuildTime, shortCommit } from "./build-info";
   import CardMaker from "./lib/CardMaker.svelte";
   import Game from "./lib/Game.svelte";
-  import History from "./lib/History.svelte";
   import { initLanguage, languageCode, t } from "./lib/i18n/index.svelte";
   import MainMenu from "./lib/menu/MainMenu.svelte";
   import MapMaker from "./lib/MapMaker.svelte";
-  import Changelog from "./lib/Changelog.svelte";
   import GameMenu from "./lib/menu/GameMenu.svelte";
   import OnlineGame from "./lib/OnlineGame.svelte";
   import Replay from "./lib/Replay.svelte";
@@ -31,7 +30,7 @@
   import type { SavedGame, SoundSettings } from "./lib/storage";
 
   /** The main menu (and the games it starts), or a screen one of its items opens. */
-  type Screen = "play" | "cards" | "maps" | "history" | "changelog";
+  type Screen = "play" | "cards" | "maps" | "history";
 
   void initLanguage();
 
@@ -111,6 +110,11 @@
     history.pushState({ replay: true }, "");
     watching = game;
   }
+  // Leaving a replay goes back to the menu, which still shows History beside it.
+  $effect(() => {
+    if (screen === "history" && !watching) screen = "play";
+  });
+
   function stopWatching() {
     if ((history.state as { replay?: boolean } | null)?.replay) history.back();
     else watching = null;
@@ -144,9 +148,10 @@
     sound.unlock();
   }
 
-  // Away from a game, "my" colour is shown as the first seat (the tanuki).
+  // Away from a game, "my" colour is shown as the first seat. The main menu
+  // then shows the opponent's colour for the game being set up.
   $effect.pre(() => {
-    if (!match && !room) showSeats("red");
+    if (!match && !room) untrack(() => showSeats("red"));
   });
 
   // Leaving the table or a replay quiets the music.
@@ -164,7 +169,10 @@
     if (prefs.opponent !== "online") {
       // The computer's colour is its own (random unless set); a second player's is theirs. Never the player's.
       const wanted = prefs.opponent === "computer" ? prefs.computerColor : prefs.guestColor;
-      match = { config, key: Date.now(), opponentColor: opponentColor(wanted as PlayerColor | "random") };
+      const theirs = opponentColor(wanted as PlayerColor | "random");
+      // Show the real colours before the first events are written into the game's log.
+      showSeats(prefs.opponent === "computer" && prefs.computerSeat === "red" ? "blue" : "red", theirs);
+      match = { config, key: Date.now(), opponentColor: theirs };
       return;
     }
     creating = true;
@@ -232,9 +240,6 @@
     </div>
     {#if inGame}
       <GameMenu bind:levels bind:name={prefs.playerName} onleave={toMainMenu} />
-    {:else if screen !== "play"}
-      <!-- Every other screen opens from the main menu and leads back to it. -->
-      <button type="button" class="to-menu" onclick={() => go("play")}><span aria-hidden="true">‹</span> {t("menu.toMainMenu")}</button>
     {/if}
   </header>
 
@@ -279,20 +284,28 @@
         onfind={find}
         onjoin={openRoom}
         onopen={go}
+        onwatch={(game) => {
+          screen = "history";
+          watch(game);
+        }}
         busy={creating}
         failure={createFailure}
       />
     {/if}
-  {:else if screen === "cards"}
-    <CardMaker cards={customCards} onsave={onCards} />
-  {:else if screen === "maps"}
-    <MapMaker {maps} onsave={onMaps} />
-  {:else if screen === "changelog"}
-    <Changelog />
+  {:else if screen === "cards" || screen === "maps"}
+    <!-- The design pages open from the menu's Design item and lead back to it. -->
+    <div class="design-screen">
+      <button type="button" class="to-menu" onclick={() => go("play")}><span aria-hidden="true">‹</span> {t("menu.back")}</button>
+      <div class="design-body">
+        {#if screen === "cards"}
+          <CardMaker cards={customCards} onsave={onCards} />
+        {:else}
+          <MapMaker {maps} onsave={onMaps} />
+        {/if}
+      </div>
+    </div>
   {:else if watching}
     <Replay game={watching} onback={stopWatching} />
-  {:else}
-    <History onwatch={watch} />
   {/if}
   </div>
 </main>
@@ -363,7 +376,18 @@
   .problem {
     color: var(--red);
   }
+  .design-screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    height: 100%;
+  }
+  .design-body {
+    flex: 1 1 0;
+    min-height: 0;
+  }
   .to-menu {
+    align-self: flex-start;
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
