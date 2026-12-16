@@ -86,6 +86,12 @@
   --shadow-print: 3px 3px 0 var(--ink);
   --surface: var(--paper-light);
   --surface-sunken: var(--paper);
+  /*
+   * Panels float over the garden behind the app: paper that lets a little of
+   * the garden through, softened so the words stay easy to read.
+   */
+  --panel-glass: color-mix(in srgb, var(--surface) 86%, transparent);
+  --panel-blur: 0.4rem;
   /* The garden's sand, shown behind the scene while it starts so the board never flashes another look. */
   --garden-sand: #f1e7d3;
   --tab-active-bg: var(--blue);

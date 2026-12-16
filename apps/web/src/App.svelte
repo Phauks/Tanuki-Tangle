@@ -7,6 +7,8 @@
   import { buildInfo, commitUrl, formatBuildTime, shortCommit } from "./build-info";
   import CardMaker from "./lib/CardMaker.svelte";
   import Game from "./lib/Game.svelte";
+  import Backdrop from "./lib/scene3d/Backdrop.svelte";
+  import { backdrop } from "./lib/scene3d/backdrop.svelte";
   import { initLanguage, languageCode, t } from "./lib/i18n/index.svelte";
   import MainMenu from "./lib/menu/MainMenu.svelte";
   import MapMaker from "./lib/MapMaker.svelte";
@@ -148,6 +150,14 @@
     sound.unlock();
   }
 
+  let page = $state<HTMLElement | null>(null);
+  let screenBox = $state<HTMLElement | null>(null);
+  /** A press on the bare page, where only the garden shows: on the pond, the koi come to look. */
+  function tapGarden(event: PointerEvent) {
+    unlockSound();
+    if (event.target === page || event.target === screenBox) backdrop.tap(event.clientX, event.clientY);
+  }
+
   // Away from a game, "my" colour is shown as the first seat. The main menu
   // then shows the opponent's colour for the game being set up.
   $effect.pre(() => {
@@ -227,9 +237,12 @@
   const inGame = $derived(screen === "play" && (!!room || !!match));
 </script>
 
-<svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} onpopstate={onAddressChange} />
+<svelte:window onpointerdown={tapGarden} onkeydown={unlockSound} onpopstate={onAddressChange} />
 
-<main class:in-game={inGame}>
+<!-- The garden fills the window behind every screen; the interface floats on top. -->
+<Backdrop />
+
+<main class:in-game={inGame} bind:this={page}>
   <header>
     <div class="title">
       <h1>{appConfig.displayName}</h1>
@@ -253,7 +266,7 @@
   </header>
 
   <!-- The page is one screen tall: every screen is laid out to fit a laptop without scrolling. -->
-  <div class="screen">
+  <div class="screen" bind:this={screenBox}>
   {#if screen === "play"}
     {#if shared === "loading"}
       <p>{t("share.opening")}</p>
@@ -321,6 +334,8 @@
 
 <style>
   main {
+    position: relative;
+    z-index: 1;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -354,9 +369,14 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-3) var(--space-5);
-    padding-bottom: var(--space-2);
     margin-bottom: var(--space-3);
-    border-bottom: var(--keyline) solid var(--ink);
+    /* A strip of paper over the garden, so the title reads over the pond. */
+    padding: var(--space-1) var(--space-3);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--panel-glass);
+    backdrop-filter: blur(var(--panel-blur));
+    box-shadow: var(--shadow-print);
   }
   /* Name and build line share one row, so the header stays slim on a laptop. */
   .title {

@@ -83,6 +83,10 @@ const BEVEL = 0.02;
 export const STONE_TOP = STONE_HEIGHT + BEVEL * 2 + 0.01;
 /** The gravel bed reaches this far past the board, then rake lines in rings. */
 const BED = 0.28;
+/** How far the pond's shore is from the board's top edge, in cells: far enough past the gravel bed that the shore's wave never cuts into it. */
+const SHORE_GAP = BED + 0.24;
+/** The koi keep to this many cells of water past the shore, however much pond is on screen. */
+const POND_REACH = 8;
 const RINGS = 7;
 const RING_GAP = 0.1;
 /** Half the width of a stone's face texture, in cells. */
@@ -263,8 +267,7 @@ export class Garden3D {
       w: (layout.maxX - layout.minX) / cell / 2,
       h: (layout.maxY - layout.minY) / cell / 2,
     };
-    // Far enough past the gravel bed that the shore's wave never cuts into it.
-    this.shore = -this.half.h - BED - 0.24;
+    this.shore = -this.half.h - SHORE_GAP;
     this.water = new Water(this.shore);
     this.area = { x: 0, z: this.shore - 1, rx: this.half.w + 1, rz: 0.8 };
     this.buildGround();
@@ -676,7 +679,7 @@ export class Garden3D {
   /** Keeps the koi inside the part of the pond on screen. */
   setView(view: View): void {
     const near = this.shore - RIM - 0.22;
-    let far = Math.max(view.top + 0.12, near - 2.6);
+    let far = Math.max(view.top + 0.12, near - POND_REACH);
     if (near - far < 0.45) far = near - 0.45;
     const left = Math.max(view.left + 0.4, -this.half.w - 6);
     const right = Math.min(view.right - 0.4, this.half.w + 6);

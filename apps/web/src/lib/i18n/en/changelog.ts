@@ -19,6 +19,8 @@ export default {
         "Assist (in Settings): marks moves that win at once, and moves that would let the other side win on their next move.",
       review:
         "Replays play like a music player, with a game review that labels every move, says why it was good or bad and shows the better move. The in-game history has the same player, every move shows the time it was made, and the review works several moves at once.",
+      gardenEverywhere:
+        "The garden now fills the whole window behind every screen: the menus float over the koi pond, and in a game the board's stones sit in the same garden as the pond above them.",
       tilt: "Settings has a camera tilt for the animated scene: from straight down up to 45 degrees, the stones show their sides, the pieces stand up, and you see more of the pond. Clicking and dragging still land on the right square.",
       oneScene:
         "The pieces, their hops and the effects now share one 3D scene with the garden, so the print look you pick (held frames, shifting blocks, wood grain, paper) covers the garden and pond too.",

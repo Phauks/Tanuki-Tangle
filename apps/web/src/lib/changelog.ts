@@ -3,6 +3,7 @@ export const CHANGELOG: { date: string; ids: string[] }[] = [
   {
     date: "2026-12-16",
     ids: [
+      "gardenEverywhere",
       "tilt",
       "oneScene",
       "rulesGuide",
