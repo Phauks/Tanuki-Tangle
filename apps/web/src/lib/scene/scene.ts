@@ -1,7 +1,6 @@
 import { Application, Container } from "pixi.js";
 import { gsap } from "gsap";
 import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/rules";
-import { type Layer, buildBackdrop, stopBackdrop } from "./backdrop";
 import { animationStarted } from "./activity";
 import { BEAT_SECONDS, type Beat, catchUpSpeed, planBeats } from "./beats";
 import { BoardView } from "./board";
@@ -44,14 +43,11 @@ export interface Frame {
  */
 export class StoryScene {
   private readonly app = new Application();
-  private readonly backdropBack = new Container();
   private readonly world = new Container();
-  private readonly backdropFront = new Container();
   private readonly boardLayer = new Container();
   private readonly pieceLayer = new Container();
   private readonly effectLayer = new Container();
   private readonly printFilter = new PrintFilter();
-  private layers: Layer[] = [];
   private board: BoardView | null = null;
   private layout: BoardLayout | null = null;
   private boardDef: BoardDefinition | null = null;
@@ -65,9 +61,6 @@ export class StoryScene {
   private destroyed = false;
   /** Animations queued or playing, so the game can wait until the board is quiet (see activity.ts). */
   private readonly inFlight = new Set<() => void>();
-
-  /** Whether plain square boards are drawn as the garden (see garden.ts). */
-  private painted = true;
 
   private constructor(private motion: boolean) {}
 
@@ -102,14 +95,12 @@ export class StoryScene {
 
     this.pieceLayer.sortableChildren = true;
     this.world.addChild(this.boardLayer, this.pieceLayer, this.effectLayer);
-    this.app.stage.addChild(this.backdropBack, this.world, this.backdropFront);
+    this.app.stage.addChild(this.world);
     this.printFilter.density = this.app.renderer.resolution;
     this.app.stage.filters = [this.printFilter];
     this.applyStyle();
 
-    this.app.renderer.on("resize", this.rebuildBackdrop);
     this.app.ticker.add(this.tick);
-    this.rebuildBackdrop();
   }
 
   private tick = (): void => {
@@ -119,26 +110,6 @@ export class StoryScene {
     for (const puppet of this.puppets.values()) puppet.root.zIndex = puppet.root.y;
   };
 
-  private rebuildBackdrop = (): void => {
-    stopBackdrop(this.layers);
-    for (const layer of this.layers) layer.node.destroy({ children: true });
-    const { width, height } = this.app.screen;
-    // The horizon sits a little above the board's top edge.
-    const boardTop = this.world.position.y + (this.layout ? this.layout.minY * this.world.scale.y : 0);
-    const horizon = Math.max(height * 0.18, boardTop - 8);
-    this.layers = buildBackdrop(width, height, horizon, this.motion);
-    for (const layer of this.layers)
-      (layer.front ? this.backdropFront : this.backdropBack).addChild(layer.node);
-    this.showBackdrop();
-  };
-
-  /** The garden is seen from above, so it hides the sky, mountain and waves and shows its own pond instead. */
-  private showBackdrop(): void {
-    const show = !this.board?.garden;
-    this.backdropBack.visible = show;
-    this.backdropFront.visible = show;
-  }
-
   /** Lines the scene up with the SVG board on top of it, so clicks land on the right cell. */
   setFrame(frame: Frame): void {
     // The host may have changed size without the window resizing (for example when the stage gains its padding).
@@ -146,7 +117,6 @@ export class StoryScene {
     const scale = frame.width / frame.viewBox.width;
     this.world.scale.set(scale);
     this.world.position.set(frame.left - frame.viewBox.x * scale, frame.top - frame.viewBox.y * scale);
-    this.rebuildBackdrop();
   }
 
   setBoard(board: BoardDefinition, upsideDown = false): void {
@@ -155,9 +125,8 @@ export class StoryScene {
     this.upsideDown = upsideDown;
     this.board?.destroy();
     this.layout = boardLayout(board, upsideDown);
-    this.board = new BoardView(board, this.layout, this.motion, this.painted);
+    this.board = new BoardView(board, this.layout, this.motion);
     this.boardLayer.addChild(this.board.node);
-    this.showBackdrop();
     for (const puppet of this.puppets.values()) puppet.destroy();
     this.puppets.clear();
     if (this.highlights) this.setHighlights(this.highlights);
@@ -427,23 +396,15 @@ export class StoryScene {
     this.redraw();
   }
 
-  /** Redraws the backdrop, the board and every puppet, keeping the pieces where they are. */
+  /** Redraws the board and every puppet, keeping the pieces where they are. */
   private redraw(): void {
-    this.rebuildBackdrop();
     const board = this.boardDef;
     this.boardDef = null;
     if (board) {
       const pieces = [...this.puppets.values()].map((p) => ({ ...p.piece }));
-      this.setBoard(board);
+      this.setBoard(board, this.upsideDown);
       this.settle(pieces, this.masked, false);
     }
-  }
-
-  /** Switches plain square boards between the drawn garden and the printed tiles. */
-  setPaintedBoard(on: boolean): void {
-    if (this.painted === on) return;
-    this.painted = on;
-    this.redraw();
   }
 
   /** Turns movement on or off (the player's setting, or the system's reduce motion setting). */
@@ -462,7 +423,6 @@ export class StoryScene {
     this.destroyed = true;
     for (const finished of this.inFlight) finished();
     this.inFlight.clear();
-    stopBackdrop(this.layers);
     for (const puppet of this.puppets.values()) puppet.destroy();
     this.puppets.clear();
     this.board?.destroy();

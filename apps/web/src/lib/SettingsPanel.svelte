@@ -9,7 +9,7 @@
   import { PAUSE_MAX, PAUSE_MIN, computerPace, setComputerPause } from "./opponent/pace.svelte";
   import { clearPicture, profile, setPictureFromFile } from "./profile.svelte";
   import { PRINT_STYLE_IDS, type PrintStyleId } from "./scene/print";
-  import { setPaintedBoard, setSceneEnabled, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
+  import { LOCATION_IDS, type LocationId, setSceneEnabled, setSceneLocation, setSceneStyle, sceneSettings } from "./scene/settings.svelte";
   import type { SoundSettings } from "./storage";
 
   interface Props {
@@ -82,8 +82,10 @@
       </select>
     </label>
     <label class="row" class:off={!sceneSettings.enabled}>
-      <input type="checkbox" checked={sceneSettings.paintedBoard} disabled={!sceneSettings.enabled} onchange={(e) => setPaintedBoard((e.currentTarget as HTMLInputElement).checked)} />
-      {t("scene.paintedBoard")}
+      <span>{t("scene.location")}</span>
+      <select value={sceneSettings.location} disabled={!sceneSettings.enabled} onchange={(e) => setSceneLocation((e.currentTarget as HTMLSelectElement).value as LocationId)}>
+        {#each LOCATION_IDS as id (id)}<option value={id}>{t(`scene.locations.${id}`)}</option>{/each}
+      </select>
     </label>
   </div>
   <div class="section">
