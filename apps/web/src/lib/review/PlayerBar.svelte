@@ -15,14 +15,18 @@
     total: number;
     playing: boolean;
     speed: number;
-    /** Reviews so far, by action index (action i leads to step i + 1). */
-    reviews: (MoveReview | undefined)[];
+    /** Reviews so far, by action index (action i leads to step i + 1). None during a game. */
+    reviews?: (MoveReview | undefined)[];
+    /** Smaller, for the game's History tab. */
+    compact?: boolean;
     onseek: (step: number) => void;
     ontoggle: () => void;
     onspeed: () => void;
   }
 
-  let { step, total, playing, speed, reviews, onseek, ontoggle, onspeed }: Props = $props();
+  let { step, total, playing, speed, reviews = [], compact = false, onseek, ontoggle, onspeed }: Props = $props();
+  /** The key-moment buttons need a review to know the key moments. */
+  const hasReview = $derived(reviews.length > 0);
 
   const width = $derived(Math.max(1, total));
   /** Red's chance at each step that the review has reached. */
@@ -42,11 +46,11 @@
   const dotTop = (redChance: number) => Math.max(18, Math.min(82, 100 - redChance));
 </script>
 
-<div class="player" role="group" aria-label={t("player.label")}>
+<div class="player" class:compact role="group" aria-label={t("player.label")}>
   <div class="wave">
     <svg viewBox="0 0 {width} 100" preserveAspectRatio="none" aria-hidden="true">
       <rect class="blue-side" x="0" y="0" width={width} height="100" />
-      {#if area}<polygon class="red-side" points={area} />{/if}
+      {#if area}<polygon class="red-side" points={area} />{:else}<rect class="played" x="0" y="0" width={step} height="100" />{/if}
       <line class="even" x1="0" y1="50" x2={width} y2="50" vector-effect="non-scaling-stroke" />
       {#if curve.length > 1}<polyline class="curve" points={line} vector-effect="non-scaling-stroke" />{/if}
       <rect class="ahead" x={step} y="0" width={Math.max(0, width - step)} height="100" />
@@ -72,13 +76,17 @@
     <span class="count">{t("player.count", { step, total })}</span>
     <div class="buttons">
       <button type="button" class="icon" onclick={() => onseek(0)} disabled={step === 0} aria-label={t("player.first")} title={t("player.first")}><PlayerIcon name="first" /></button>
-      <button type="button" class="icon" onclick={() => previousKey !== null && onseek(previousKey)} disabled={previousKey === null} aria-label={t("player.previousKey")} title={t("player.previousKey")}><PlayerIcon name="previousKey" /></button>
+      {#if hasReview}
+        <button type="button" class="icon" onclick={() => previousKey !== null && onseek(previousKey)} disabled={previousKey === null} aria-label={t("player.previousKey")} title={t("player.previousKey")}><PlayerIcon name="previousKey" /></button>
+      {/if}
       <button type="button" class="icon" onclick={() => onseek(step - 1)} disabled={step === 0} aria-label={t("player.previous")} title={t("player.previous")}><PlayerIcon name="previous" /></button>
       <button type="button" class="icon play" onclick={ontoggle} disabled={total === 0} aria-label={playing ? t("player.pause") : t("player.play")} title={playing ? t("player.pause") : t("player.play")}>
         <PlayerIcon name={playing ? "pause" : "play"} />
       </button>
       <button type="button" class="icon" onclick={() => onseek(step + 1)} disabled={step >= total} aria-label={t("player.next")} title={t("player.next")}><PlayerIcon name="next" /></button>
-      <button type="button" class="icon" onclick={() => nextKey !== null && onseek(nextKey)} disabled={nextKey === null} aria-label={t("player.nextKey")} title={t("player.nextKey")}><PlayerIcon name="nextKey" /></button>
+      {#if hasReview}
+        <button type="button" class="icon" onclick={() => nextKey !== null && onseek(nextKey)} disabled={nextKey === null} aria-label={t("player.nextKey")} title={t("player.nextKey")}><PlayerIcon name="nextKey" /></button>
+      {/if}
       <button type="button" class="icon" onclick={() => onseek(total)} disabled={step >= total} aria-label={t("player.last")} title={t("player.last")}><PlayerIcon name="last" /></button>
     </div>
     <button type="button" class="speed" onclick={onspeed} aria-label={t("player.speed", { speed })} title={t("player.speed", { speed })}>{t("player.speedShort", { speed })}</button>
@@ -94,6 +102,14 @@
     border-radius: var(--radius);
     background: var(--surface);
     box-shadow: var(--shadow-print);
+  }
+  .player.compact {
+    --player-wave-height: var(--player-wave-height-compact);
+    --player-play-size: var(--player-play-size-compact);
+    --player-button-size: var(--player-button-size-compact);
+    padding: var(--space-2);
+    gap: var(--space-1);
+    box-shadow: none;
   }
   .wave {
     position: relative;
@@ -116,6 +132,10 @@
   }
   .red-side {
     fill: var(--red-soft);
+  }
+  /* No review to draw (during a game): the part played so far fills in, like a progress bar. */
+  .played {
+    fill: var(--highlight);
   }
   .even {
     stroke: var(--line);

@@ -13,6 +13,8 @@ export default {
     black: "Black",
   },
   sides: { tanuki: "The tanuki", foxes: "The foxes" },
+  /** Which animal a player's pieces are drawn as. */
+  animals: { tanuki: "Tanuki", fox: "Fox" },
   pieces: {
     master: "{seat}'s Master",
     student: "{seat}'s Student",

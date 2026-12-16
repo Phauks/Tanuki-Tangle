@@ -1,29 +1,34 @@
 <script lang="ts">
   /**
-   * The right side of the main menu: what the next game is played with. The
-   * board, the rules in play and the cards, each a tab. The Board tab shows
-   * the board as the game itself draws it (the same animated scene), even
-   * when the chosen cards can't make a game yet.
+   * The choices for the next game, in the menu's left column: the players
+   * (each mode's own), the board, the rules in play and the cards, each a
+   * tab. Every choice is a box you press. The right side of the menu shows
+   * the game these choices make (GamePreview.svelte).
    */
-  import { MAX_WEAR_LIMIT, MAX_WEAR_PILE, MODULE_ORDER, RULE_MODULES, createInitialState } from "@game/rules";
-  import type { BoardDefinition, CardDefinition, CardSetId, GameState, ModuleId } from "@game/rules";
+  import { MODULE_ORDER, RULE_MODULES, createInitialState } from "@game/rules";
+  import type { BoardDefinition, CardDefinition, ModuleId } from "@game/rules";
   import { Tabs } from "bits-ui";
+  import { untrack, type Snippet } from "svelte";
   import CardPicker from "../CardPicker.svelte";
   import { t, tDynamic } from "../i18n/index.svelte";
+  import { boardSize } from "../board-size";
   import { buildConfig, resolveChoice } from "../match";
-  import SceneBoard from "../scene/SceneBoard.svelte";
-  import Toggle from "../ui/Toggle.svelte";
   import type { Preferences } from "../storage";
+  import Range from "../ui/Range.svelte";
+  import Tile from "../ui/Tile.svelte";
 
   interface Props {
     prefs: Preferences;
     maps: BoardDefinition[];
     customCards: CardDefinition[];
+    /** The mode's own player choices, shown as the first tab. */
+    players?: Snippet;
   }
 
-  let { prefs = $bindable(), maps, customCards }: Props = $props();
+  let { prefs = $bindable(), maps, customCards, players }: Props = $props();
 
-  let section = $state("board");
+  // The first tab: the players when the mode has player choices, else the board.
+  let section = $state(untrack(() => (players ? "players" : "board")));
 
   const board = $derived(resolveChoice(prefs.board, maps));
 
@@ -31,165 +36,115 @@
     prefs.modules = prefs.modules.includes(id) ? prefs.modules.filter((m) => m !== id) : [...prefs.modules, id];
   }
 
-  /*
-   * The starting position of the game these settings make. Without enough
-   * cards for a game, the board is still shown, set up with the base cards.
-   */
-  const preview = $derived.by((): GameState | null => {
-    const built = buildConfig(prefs, maps, customCards);
-    const fallback = board
-      ? {
-          board: prefs.board.startsWith("map:") ? (JSON.parse(JSON.stringify(board)) as BoardDefinition) : board.id,
-          cardSets: [board.topology === "hex" ? "hexitama" : "base"] as CardSetId[],
-          modules: [] as ModuleId[],
-        }
-      : null;
-    for (const config of [built.config, fallback]) {
-      if (!config) continue;
-      try {
-        return createInitialState(config, "preview");
-      } catch {
-        // Try the plainer setup.
-      }
+  /** Worn-out cards: how many cards could replace worn-out ones in this setup. Null when the rule is off or no game can start. */
+  const wearSpare = $derived.by((): number | null => {
+    if (!prefs.modules.includes("wear")) return null;
+    const config = buildConfig(prefs, maps, customCards).config;
+    if (!config) return null;
+    try {
+      return createInitialState(config, "preview").deck.length;
+    } catch {
+      return null;
     }
-    return null;
   });
 
-  /** Worn-out cards: how many cards could replace worn-out ones in this setup. Null when the rule is off. */
-  const wearSpare = $derived(preview?.modules.wear ? preview.deck.length : null);
-
-  const none = new Set<string>();
-  const boards = $derived([
-    { value: "classic", name: t("boards.classic") },
-    { value: "hexitama", name: t("boards.hexitama") },
-    ...maps.map((m) => ({ value: `map:${m.id}`, name: m.name })),
-  ]);
+  const boards = $derived(
+    [
+      { value: "classic", name: t("boards.classic") },
+      { value: "hexitama", name: t("boards.hexitama") },
+      ...maps.map((m) => ({ value: `map:${m.id}`, name: m.name })),
+    ].map((option) => {
+      const definition = resolveChoice(option.value, maps);
+      return { ...option, size: definition ? t("boardSize", boardSize(definition)) : "" };
+    }),
+  );
 </script>
 
-<section class="game-settings" aria-label={t("setup.sections")}>
-  <Tabs.Root bind:value={section} class="sections">
-    <Tabs.List class="section-list" aria-label={t("setup.sections")}>
-      <Tabs.Trigger value="board" class="section-tab">{t("setup.board")}</Tabs.Trigger>
-      <Tabs.Trigger value="rules" class="section-tab">{t("setup.rules")}</Tabs.Trigger>
-      <Tabs.Trigger value="cards" class="section-tab">{t("setup.cards")}</Tabs.Trigger>
-    </Tabs.List>
+<Tabs.Root bind:value={section} class="game-settings">
+  <Tabs.List class="section-list" aria-label={t("setup.sections")}>
+    {#if players}<Tabs.Trigger value="players" class="section-tab">{t("setup.players")}</Tabs.Trigger>{/if}
+    <Tabs.Trigger value="board" class="section-tab">{t("setup.board")}</Tabs.Trigger>
+    <Tabs.Trigger value="rules" class="section-tab">{t("setup.rules")}</Tabs.Trigger>
+    <Tabs.Trigger value="cards" class="section-tab">{t("setup.cards")}</Tabs.Trigger>
+  </Tabs.List>
 
-    <Tabs.Content value="board" class="section-body board-body">
-      <div class="board-list" role="radiogroup" aria-label={t("setup.board")}>
-        {#each boards as option (option.value)}
-          <label class="board-option" class:chosen={prefs.board === option.value}>
-            <input type="radio" name="board" value={option.value} bind:group={prefs.board} />
-            {option.name}
-          </label>
-        {/each}
-      </div>
-      <div class="preview" aria-label={t("menu.preview")}>
-        {#if preview}
-          {#key prefs.board}
-            <SceneBoard
-              board={preview.board}
-              pieces={preview.pieces}
-              events={[]}
-              stamp={preview}
-              animate={false}
-              selected={null}
-              targets={none}
-              revealTargets={none}
-              spiritTargets={none}
-              clickable={none}
-              ninja={null}
-              lastMove={null}
-              oncell={() => {}}
-            />
-          {/key}
-        {:else}
-          <p class="note">{t("menu.previewNone")}</p>
-        {/if}
-      </div>
+  {#if players}
+    <Tabs.Content value="players" class="section-body">
+      {@render players()}
     </Tabs.Content>
+  {/if}
 
-    <Tabs.Content value="rules" class="section-body">
-      <fieldset>
-        <legend class="visually-hidden">{t("setup.rules")}</legend>
-        {#each MODULE_ORDER as id (id)}
-          <Toggle
-            label={tDynamic(`rules.${id}.name`, {}, RULE_MODULES[id].name)}
-            hint={tDynamic(`rules.${id}.description`, {}, RULE_MODULES[id].description)}
-            checked={prefs.modules.includes(id)}
-            onchange={() => toggleModule(id)}
-          />
-          {#if id === "hill" && prefs.modules.includes("hill")}
-            <label class="sub-option">
-              {t("setup.hillTurns")}
-              <input type="number" min="1" max="20" bind:value={prefs.hillTurns} />
-            </label>
-          {/if}
-          {#if id === "wear" && prefs.modules.includes("wear")}
-            <label class="sub-option">
-              {t("setup.wearLimit")}
-              <input type="number" min="1" max={MAX_WEAR_LIMIT} bind:value={prefs.wearLimit} />
-            </label>
-            <div class="sub-option wear-pile" role="radiogroup" aria-label={t("setup.wearPile")}>
-              <span>{t("setup.wearPile")}</span>
-              <label><input type="radio" name="wear-pile" value="all" bind:group={prefs.wearPileMode} /> {t("setup.wearPileAll")}</label>
-              <label>
-                <input type="radio" name="wear-pile" value="bonus" bind:group={prefs.wearPileMode} />
-                {t("setup.wearPileBonus")}
-                <input
-                  type="number"
-                  min="1"
-                  max={MAX_WEAR_PILE}
-                  bind:value={prefs.wearPileSize}
-                  disabled={prefs.wearPileMode !== "bonus"}
-                  aria-label={t("setup.wearPileSize")}
-                />
-              </label>
-            </div>
-            {#if wearSpare !== null}
-              <p class="sub-option wear-note">{wearSpare > 0 ? t("setup.wearPileCount", { count: wearSpare }) : t("setup.wearPileEmpty")}</p>
-            {/if}
-          {/if}
-        {/each}
-      </fieldset>
-    </Tabs.Content>
+  <Tabs.Content value="board" class="section-body">
+    <div class="tiles" role="radiogroup" aria-label={t("setup.board")}>
+      {#each boards as option (option.value)}
+        <Tile label={option.name} selected={prefs.board === option.value} onclick={() => (prefs.board = option.value)}>
+          {#snippet aside()}{option.size}{/snippet}
+        </Tile>
+      {/each}
+    </div>
+  </Tabs.Content>
 
-    <Tabs.Content value="cards" class="section-body">
-      {#if board}
-        <CardPicker
-          topology={board.topology}
-          modules={prefs.modules}
-          {customCards}
-          bind:mode={prefs.cardMode}
-          bind:disabled={prefs.disabledCards}
-          bind:chosen={prefs.chosenCards}
+  <Tabs.Content value="rules" class="section-body">
+    <div class="tiles" role="group" aria-label={t("setup.rules")}>
+      {#each MODULE_ORDER as id (id)}
+        <Tile
+          role="checkbox"
+          label={tDynamic(`rules.${id}.name`, {}, RULE_MODULES[id].name)}
+          hint={tDynamic(`rules.${id}.description`, {}, RULE_MODULES[id].description)}
+          selected={prefs.modules.includes(id)}
+          onclick={() => toggleModule(id)}
         />
-      {/if}
-    </Tabs.Content>
-  </Tabs.Root>
-</section>
+        {#if id === "hill" && prefs.modules.includes("hill")}
+          <div class="sub-option">
+            <Range label={t("setup.hillTurnsCount", { count: prefs.hillTurns })} bind:value={prefs.hillTurns} min={1} max={10} step={1} valueText={String(prefs.hillTurns)} />
+          </div>
+        {/if}
+        {#if id === "wear" && prefs.modules.includes("wear")}
+          <div class="sub-option wear">
+            <Range label={t("setup.wearLimitCount", { count: prefs.wearLimit })} bind:value={prefs.wearLimit} min={1} max={10} step={1} valueText={String(prefs.wearLimit)} />
+            <div class="tiles" role="radiogroup" aria-label={t("setup.wearPile")}>
+              <Tile label={t("setup.wearPileAll")} selected={prefs.wearPileMode === "all"} onclick={() => (prefs.wearPileMode = "all")} />
+              <Tile label={t("setup.wearPileBonus")} selected={prefs.wearPileMode === "bonus"} onclick={() => (prefs.wearPileMode = "bonus")} />
+            </div>
+            {#if prefs.wearPileMode === "bonus"}
+              <Range label={t("setup.wearPileSizeCount", { count: prefs.wearPileSize })} bind:value={prefs.wearPileSize} min={1} max={15} step={1} valueText={String(prefs.wearPileSize)} />
+            {/if}
+            {#if wearSpare !== null}
+              <p class="wear-note">{wearSpare > 0 ? t("setup.wearPileCount", { count: wearSpare }) : t("setup.wearPileEmpty")}</p>
+            {/if}
+          </div>
+        {/if}
+      {/each}
+    </div>
+  </Tabs.Content>
+
+  <Tabs.Content value="cards" class="section-body">
+    {#if board}
+      <CardPicker
+        topology={board.topology}
+        modules={prefs.modules}
+        {customCards}
+        bind:mode={prefs.cardMode}
+        bind:disabled={prefs.disabledCards}
+        bind:chosen={prefs.chosenCards}
+      />
+    {/if}
+  </Tabs.Content>
+</Tabs.Root>
 
 <style>
-  .game-settings {
-    min-width: 0;
-    display: grid;
-    padding: var(--space-3);
-    border: var(--keyline) solid var(--ink);
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-print);
-  }
-  .game-settings :global(.sections) {
+  :global(.game-settings) {
     display: grid;
     gap: var(--space-3);
     min-width: 0;
   }
-  .game-settings :global(.section-list) {
+  :global(.game-settings .section-list) {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1);
     border-bottom: var(--keyline) solid var(--ink);
   }
-  .game-settings :global(.section-tab) {
+  :global(.game-settings .section-tab) {
     border: var(--keyline) solid transparent;
     border-bottom: none;
     border-radius: var(--radius) var(--radius) 0 0;
@@ -198,90 +153,35 @@
     min-height: var(--tap-size);
     margin-bottom: calc(-1 * var(--keyline));
   }
-  .game-settings :global(.section-tab[data-state="active"]) {
+  :global(.game-settings .section-tab[data-state="active"]) {
     background: var(--tab-active-bg);
     color: var(--tab-active-fg);
     border-color: var(--ink);
   }
-  .game-settings :global(.section-body:focus-visible) {
-    outline: var(--keyline) solid var(--accent);
-  }
-  .game-settings :global(.board-body:not([hidden])) {
-    display: grid;
-    grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr);
-    gap: var(--space-4);
-    align-items: start;
-  }
-  .board-list {
-    display: grid;
-    gap: var(--space-2);
-  }
-  .board-option {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border: var(--keyline) solid var(--ink);
-    border-radius: var(--radius);
-    background: var(--surface-sunken);
-    cursor: pointer;
-  }
-  .board-option.chosen {
-    background: var(--highlight);
-    box-shadow: var(--shadow-print);
-  }
-  .preview {
-    display: grid;
-    justify-items: center;
-    min-width: 0;
-    --board-max-w: 100%;
-    --board-max-h: calc(100dvh - 14rem);
-  }
-  .note {
-    margin: 0;
-    color: var(--muted);
-  }
-  fieldset {
-    margin: 0;
-    padding: 0;
-    border: none;
+  :global(.game-settings .section-body:not([hidden])) {
     display: grid;
     gap: var(--space-3);
+    align-content: start;
+  }
+  :global(.game-settings .section-body:focus-visible) {
+    outline: var(--keyline) solid var(--accent);
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+    gap: var(--space-2);
   }
   .sub-option {
-    display: flex;
-    align-items: center;
+    grid-column: 1 / -1;
+    padding: 0 var(--space-3) var(--space-2);
+  }
+  .sub-option.wear {
+    display: grid;
     gap: var(--space-2);
-    margin-left: var(--space-5);
-  }
-  .sub-option input {
-    width: 4rem;
-  }
-  .sub-option input[type="radio"] {
-    width: auto;
-  }
-  .wear-pile {
-    flex-wrap: wrap;
   }
   .wear-note {
-    margin-block: 0;
+    margin: 0;
     font-size: var(--text-label);
     color: var(--muted);
-  }
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  @media (max-width: 52rem) {
-    .game-settings :global(.board-body) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .preview {
-      --board-max-h: 60dvh;
-    }
   }
 </style>

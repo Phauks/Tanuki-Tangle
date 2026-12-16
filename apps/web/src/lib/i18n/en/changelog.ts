@@ -7,7 +7,24 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      yourGames:
+        "Keep several online games going at once. Your games on the main menu lists each one with whose turn it is, and the in-game Menu switches between them. A refresh keeps your seat.",
+      assist:
+        "Assist (in Settings): marks moves that win at once, and moves that would let the other side win on their next move.",
+      review:
+        "Replays play like a music player, with a game review that labels every move, says why it was good or bad and shows the better move. The in-game history has the same player, every move shows the time it was made, and the review works several moves at once.",
+      garden3d:
+        "The garden under the board is drawn in 3D: stones cast soft shadows, the pond has depth, and koi swim with bodies that bend. Tap the water above the board and they come to look.",
       slowCoin: "The opening coin toss is slower, so you can follow it and see who goes first.",
+      setupLeft:
+        "Setting up a game happens on the left (players, board, rules and cards, each choice a box you press), and the right shows the game as it will be played, with each board's size.",
+      animals:
+        "Pick your animal (tanuki or fox) and see every color, with the one in use crossed out. The preview follows your picks.",
+      menuSides:
+        "History, Changelog and Settings open beside the menu; a Back button replaces the path; Design holds the card and map makers.",
+      lists:
+        "Every list, switch, slider and dropdown shares one look: settings read left to right, toggles sit on the right edge, and icons mark edit, delete, refresh and share.",
+      missingStyles: "Fixed a page that could load without its styles while a new version rolled out.",
       menu: "A new main menu: New Game, Join Game, Design (cards and maps), History, Changelog and Settings, with the game's board, rules and cards always on the right. Room codes go in six boxes, rooms can be listed publicly, and Find a player pairs you with someone.",
       noScroll: "Every screen fits a laptop without scrolling.",
       cardSeal:

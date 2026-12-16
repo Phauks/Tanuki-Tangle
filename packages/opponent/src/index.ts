@@ -201,8 +201,9 @@ export {
   moveAccuracy,
   playerAccuracy,
   reviewMove,
+  settleReview,
   tally,
   winChance,
   winCurve,
 } from "./review";
-export type { MoveClass, MoveReview, ReviewOptions } from "./review";
+export type { ClassifyBasis, MoveClass, MoveReview, ReviewOptions } from "./review";

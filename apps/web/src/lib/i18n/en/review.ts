@@ -48,6 +48,8 @@ export default {
     missedWin: { one: "There was a win this turn.", other: "There was a forced win in {count} turns." },
     winChange: "{seat}'s win chance: {before}% → {after}%",
     moveNumber: "{number}.",
+    playedAt: "Played at {time}",
+    took: { one: "Took {count} second", other: "Took {count} seconds" },
     kinds: {
       brilliant: "Brilliant",
       great: "Great",
@@ -72,6 +74,58 @@ export default {
       mistake: "a mistake",
       miss: "a miss",
       blunder: "a blunder",
+    },
+    /** Specific reasons, worked out from the position and the play the review expects next. */
+    why: {
+      takes: "It takes {piece}.",
+      winsCapture: "It captures {other}'s Master and wins.",
+      winsTemple: "{seat}'s Master reaches {other}'s temple and wins.",
+      winsHill: "{seat} has held the hill long enough and wins.",
+      escapes: "It moves {piece} out of reach of {other}'s cards.",
+      leavesOpen: "{other} can answer by taking {piece} with {card}.",
+      handsTakes: "It hands {card} to {other}, who uses it two turns later to take {piece}.",
+      handsWins: "It hands {card} to {other}, who uses it two turns later to win.",
+      forcedCapture: {
+        one: "{other} can now win next turn by capturing {seat}'s Master.",
+        other: "{other} can now force a win in {count} turns, ending by capturing {seat}'s Master.",
+      },
+      forcedCaptureCard: {
+        one: "{other} can now win next turn by capturing {seat}'s Master with {card}.",
+        other:
+          "{other} can now force a win in {count} turns, ending by capturing {seat}'s Master with {card}.",
+      },
+      forcedTemple: {
+        one: "{other} can now win next turn by reaching {seat}'s temple.",
+        other: "{other} can now force a win in {count} turns, ending with their Master on {seat}'s temple.",
+      },
+      forcedHill: {
+        one: "{other} can now win next turn by holding the hill.",
+        other: "{other} can now force a win in {count} turns by holding the hill.",
+      },
+      losesCapture: "The play that follows ends with {other} capturing {seat}'s Master.",
+      losesCaptureCard: "The play that follows ends with {other} capturing {seat}'s Master with {card}.",
+      losesTemple: "The play that follows ends with {other}'s Master reaching {seat}'s temple.",
+      losesHill: "The play that follows ends with {other} holding the hill.",
+      materialDown: {
+        one: "Over the next few moves {seat} loses one more Student than it takes.",
+        other: "Over the next few moves {seat} loses {count} more Students than it takes.",
+      },
+      materialUp: {
+        one: "Over the next few moves {seat} takes one more Student than it loses.",
+        other: "Over the next few moves {seat} takes {count} more Students than it loses.",
+      },
+      betterTakes: "It would have taken {piece}.",
+      betterWinsCapture: "It would have won by capturing {other}'s Master.",
+      betterWinsTemple: "It would have won by reaching {other}'s temple.",
+      betterWinsHill: "It would have won by holding the hill.",
+      betterMaterial: {
+        one: "It would have come out one Student better over the next few moves.",
+        other: "It would have come out {count} Students better over the next few moves.",
+      },
+      betterSafeCapture: "It would have kept {seat}'s Master safe.",
+      betterSafeTemple: "It would have kept {other}'s Master off {seat}'s temple.",
+      betterSafeHill: "It would have kept {other} from holding the hill.",
+      nextBest: "The next best move would have left {seat} with a {chance}% chance to win.",
     },
     explain: {
       brilliant: "A sacrifice that works: it offers a Student and still comes out ahead.",

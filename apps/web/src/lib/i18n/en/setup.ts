@@ -20,12 +20,21 @@ export default {
     yourMaps: "Your maps",
     cards: "Cards",
     rules: "Rules",
-    hillTurns: "Turns in a row on the hill to win",
-    wearLimit: "Plays before a card wears out",
-    wearPile: "New cards come from",
+    hillTurnsCount: {
+      one: "Hold the hill {count} turn to win",
+      other: "Hold the hill {count} turns in a row to win",
+    },
+    wearLimitCount: {
+      one: "A card wears out after {count} play",
+      other: "A card wears out after {count} plays",
+    },
+    wearPile: "Where new cards come from",
     wearPileAll: "Every card left after the deal",
-    wearPileBonus: "A bonus pile of",
-    wearPileSize: "Cards in the bonus pile",
+    wearPileBonus: "A smaller bonus pile",
+    wearPileSizeCount: {
+      one: "Bonus pile of {count} card",
+      other: "Bonus pile of {count} cards",
+    },
     wearPileCount: {
       one: "{count} card can replace worn-out cards. Worn-out cards are shuffled back in when it runs out.",
       other:
@@ -36,7 +45,10 @@ export default {
     players: "Players",
     againstComputer: "Against the computer",
     twoPlayers: "Two players on this device",
-    computerPlays: "Computer plays",
+    yourAnimal: "Your animal",
+    computerAnimal: "The computer's animal",
+    guestAnimal: "Second player's animal",
+    colorTaken: "{color} (taken)",
     start: "Start game",
     sections: "Game setup",
     twoPlayersHint: "Both players share this screen and take turns.",

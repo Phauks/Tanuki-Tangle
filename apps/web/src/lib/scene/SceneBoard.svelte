@@ -3,7 +3,8 @@
   import type { BoardDefinition, CellId, GameEvent, Piece, PieceId } from "@game/rules";
   import Board from "../Board.svelte";
   import type { TerrainMarks } from "../terrain-marks";
-  import { StoryScene } from "./scene";
+  import GardenScene from "../scene3d/GardenScene.svelte";
+  import { type Frame, StoryScene } from "./scene";
   import { motionAllowed, sceneSettings } from "./settings.svelte";
 
   /**
@@ -43,6 +44,8 @@
     arrows?: { from: CellId; to: CellId }[];
     /** A review label's mark on a cell's corner. */
     badge?: { cell: CellId; mark: string; color: string; label: string } | null;
+    /** Assist marks on target squares; see Board. */
+    warnings?: Map<CellId, { kind: "wins" | "loses"; label: string }>;
   }
 
   let {
@@ -67,6 +70,7 @@
     oncell,
     arrows = [],
     badge = null,
+    warnings,
   }: Props = $props();
 
   let host = $state<HTMLDivElement | null>(null);
@@ -112,21 +116,21 @@
   });
 
   // Keep the scene lined up with the SVG board as the page resizes.
+  let frame = $state.raw<Frame | null>(null);
   $effect(() => {
-    const s = scene;
-    if (!s || !host || !svg) return;
+    if (!live || !host || !svg) return;
     const element = host;
     const board = svg;
     const measure = () => {
       const outer = element.getBoundingClientRect();
       const inner = board.getBoundingClientRect();
       const box = board.viewBox.baseVal;
-      s.setFrame({
+      frame = {
         left: inner.left - outer.left,
         top: inner.top - outer.top,
         width: inner.width,
         viewBox: { x: box.x, y: box.y, width: box.width, height: box.height },
-      });
+      };
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -134,6 +138,18 @@
     measure();
     return () => observer.disconnect();
   });
+
+  $effect(() => {
+    if (scene && frame) scene.setFrame(frame);
+  });
+
+  let garden = $state<GardenScene | null>(null);
+  /** A tap on the stage outside the board (on the pond, the koi come to look). */
+  function tapStage(event: PointerEvent): void {
+    if (!host || (svg && event.target instanceof Node && svg.contains(event.target))) return;
+    const box = host.getBoundingClientRect();
+    garden?.tap(event.clientX - box.left, event.clientY - box.top);
+  }
 
   // A new game state: act out its events, then settle on its pieces.
   const boardKey = $derived(JSON.stringify(board) + (upsideDown ? ":upside-down" : ""));
@@ -163,7 +179,12 @@
   });
 </script>
 
-<div class="stage" class:live bind:this={host}>
+<!-- The pond tap is a small extra for pointers; the board itself takes all the game's input. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="stage" class:live bind:this={host} onpointerdown={tapStage}>
+  {#if live}
+    <GardenScene bind:this={garden} {board} {upsideDown} {frame} {motion} />
+  {/if}
   <div class="board-slot">
     <Board
       {board}
@@ -183,6 +204,7 @@
       {oncell}
       {arrows}
       {badge}
+      {warnings}
       overlay={live}
       bind:element={svg}
     />

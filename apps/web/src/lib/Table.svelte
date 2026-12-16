@@ -8,8 +8,9 @@
    */
   import Toggle from "./ui/Toggle.svelte";
   import { terrainMarks } from "./terrain-marks";
-  import { hillsOf, legalActions, takeChoices, templesOf } from "@game/rules";
-  import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
+  import { assistMoves, hillsOf, legalActions, takeChoices, templesOf, viewFor } from "@game/rules";
+  import type { Action, AssistOutcome, CardId, CellId, GameState, Seat } from "@game/rules";
+  import { assist } from "./assist.svelte";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
   import { fly } from "svelte/transition";
@@ -17,7 +18,8 @@
   import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
   import CardKey from "./CardKey.svelte";
-  import { cardName, languageCode, t, tDynamic } from "./i18n/index.svelte";
+  import { cardName, formatClock, languageCode, t, tDynamic } from "./i18n/index.svelte";
+  import PlayerBar from "./review/PlayerBar.svelte";
   import { session } from "./session.svelte";
   import { sound } from "./sound";
   import { captureCards, playCards } from "./scene/card-flip";
@@ -87,6 +89,8 @@
     game: GameState;
     view: GameState;
     logEnd: number;
+    /** When this state arrived (ms). Null for the first one, which may be a game joined part way. */
+    at: number | null;
   }
   let snapshots = $state.raw<Snapshot[]>([]);
   let reviewing = $state<number | null>(null);
@@ -101,8 +105,8 @@
         reviewing = null;
       }
       const last = snapshots[snapshots.length - 1];
-      if (last && last.game === g) snapshots = [...snapshots.slice(0, -1), { game: g, view: v, logEnd: end }];
-      else snapshots = [...snapshots, { game: g, view: v, logEnd: end }];
+      if (last && last.game === g) snapshots = [...snapshots.slice(0, -1), { ...last, view: v, logEnd: end }];
+      else snapshots = [...snapshots, { game: g, view: v, logEnd: end, at: last ? Date.now() : null }];
     });
   });
   const shown = $derived(reviewing === null ? null : (snapshots[reviewing] ?? null));
@@ -129,6 +133,43 @@
   }
   /** The log lines of the state being looked at, to mark them in the log. */
   const shownLogEnd = $derived(shown ? shown.logEnd : log.length);
+
+  // The History tab's player: the same controls as the replay, stepping through the states seen so far.
+  const historyTotal = $derived(Math.max(0, snapshots.length - 1));
+  const historyStep = $derived(reviewing ?? historyTotal);
+  let historyPlaying = $state(false);
+  const HISTORY_SPEEDS = [0.5, 1, 2, 4];
+  let historySpeed = $state(1);
+  function historySeek(step: number) {
+    const target = Math.max(0, Math.min(historyTotal, step));
+    clearSelection();
+    reviewing = target >= historyTotal ? null : target;
+  }
+  function historyToggle() {
+    if (historyPlaying) {
+      historyPlaying = false;
+      return;
+    }
+    if (reviewing === null) historySeek(0);
+    historyPlaying = true;
+  }
+  $effect(() => {
+    if (!historyPlaying) return;
+    if (reviewing === null) {
+      historyPlaying = false;
+      return;
+    }
+    const timer = setTimeout(() => historySeek(historyStep + 1), 1100 / historySpeed);
+    return () => clearTimeout(timer);
+  });
+  /** A log line's time, on the first line of each move only. */
+  function lineTime(line: number): number | null {
+    const i = snapshotOfLine(line);
+    const snap = snapshots[i];
+    if (!snap || snap.at === null) return null;
+    const start = snapshots[i - 1]?.logEnd ?? 0;
+    return line === start ? snap.at : null;
+  }
 
   type MoveAction = Extract<Action, { type: "move" }>;
 
@@ -259,6 +300,65 @@
           : previewTargets,
     ),
   );
+  /*
+   * Assist: with it on, every move the player could make now is tried, with
+   * every reply, on what the player may see. Target squares are marked where
+   * the move wins at once, or where every way of getting there lets the other
+   * side win next turn; with nothing picked, pieces that can win are marked.
+   */
+  const assistMarks = $derived(
+    assist.on && actor && canAct && game.status.kind === "playing" ? assistMoves(viewFor(game, actor), actor) : [],
+  );
+  function moveKey(m: Action): string {
+    return m.type === "move" ? `${m.card}|${m.from}|${m.to}|${m.spiritTo ?? ""}|${m.take ?? ""}|${m.reveal ? 1 : 0}` : "";
+  }
+  const outcomeOf = $derived(new Map(assistMarks.map((mark) => [moveKey(mark.action), mark.outcome])));
+  function warningWords(outcome: AssistOutcome): string {
+    if (outcome.kind === "wins") {
+      const seat = seatName(actor === bottomSeat ? topSeat : bottomSeat);
+      switch (outcome.reason) {
+        case "captured-master":
+          return t("assist.wins.captured-master", { seat });
+        case "reached-temple":
+          return t("assist.wins.reached-temple", { seat });
+        case "held-hill":
+          return t("assist.wins.held-hill");
+        default:
+          return t("assist.wins.any");
+      }
+    }
+    const seat = seatName(outcome.by);
+    switch (outcome.reason) {
+      case "captured-master":
+        return t("assist.loses.captured-master", { seat });
+      case "reached-temple":
+        return t("assist.loses.reached-temple", { seat });
+      case "held-hill":
+        return t("assist.loses.held-hill", { seat });
+      default:
+        return t("assist.loses.any", { seat });
+    }
+  }
+  const warnings = $derived.by(() => {
+    const map = new Map<CellId, { kind: "wins" | "loses"; label: string }>();
+    if (outcomeOf.size === 0) return map;
+    const picked = pendingPieces ?? (selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom) : selectedCard ? movesForSelection : null);
+    if (!picked) {
+      // Nothing picked yet: mark each piece that has a winning move.
+      for (const m of movesForSelection)
+        if (outcomeOf.get(moveKey(m))?.kind === "wins") map.set(m.from, { kind: "wins", label: t("assist.pieceWins") });
+      return map;
+    }
+    const byCell = new Map<CellId, MoveAction[]>();
+    for (const m of picked) byCell.set(m.to, [...(byCell.get(m.to) ?? []), m]);
+    for (const [cell, ways] of byCell) {
+      const outcomes = ways.map((m) => outcomeOf.get(moveKey(m)));
+      const win = outcomes.find((o) => o?.kind === "wins");
+      if (win) map.set(cell, { kind: "wins", label: warningWords(win) });
+      else if (outcomes.every((o) => o?.kind === "loses")) map.set(cell, { kind: "loses", label: warningWords(outcomes[0]!) });
+    }
+    return map;
+  });
   const revealTargets = $derived(
     new Set(revealMode && selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom && m.reveal).map((m) => m.to) : []),
   );
@@ -497,6 +597,7 @@
       hills={hills}
       {marks}
       {spotlight}
+      {warnings}
       oncell={onCell}
     />
     {#if pendingPieces}
@@ -637,10 +738,26 @@
         <Tabs.Trigger value="game" class="tab">{t("game.tabGame")}</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="history" class="tab-content">
+        <div class="history-player">
+          <PlayerBar
+            compact
+            step={historyStep}
+            total={historyTotal}
+            playing={historyPlaying}
+            speed={historySpeed}
+            onseek={historySeek}
+            ontoggle={historyToggle}
+            onspeed={() => (historySpeed = HISTORY_SPEEDS[(HISTORY_SPEEDS.indexOf(historySpeed) + 1) % HISTORY_SPEEDS.length] as number)}
+          />
+        </div>
         <ol class="log" aria-label={t("game.log")} bind:this={logList}>
           {#each log as line, i (i)}
+            {@const at = lineTime(i)}
             <li class:later={i >= shownLogEnd} class:current={i === shownLogEnd - 1}>
-              <button type="button" class="log-line" aria-current={i === shownLogEnd - 1 ? "step" : undefined} onclick={() => lookBack(i)}>{line}</button>
+              <button type="button" class="log-line" aria-current={i === shownLogEnd - 1 ? "step" : undefined} onclick={() => lookBack(i)}>
+                <span>{line}</span>
+                {#if at !== null}<time class="log-time" datetime={new Date(at).toISOString()}>{formatClock(at)}</time>{/if}
+              </button>
             </li>
           {/each}
         </ol>
@@ -1246,9 +1363,27 @@
   .log li.later {
     opacity: 0.5;
   }
+  /* The player stays at the top of the tab while the log scrolls under it. */
+  .history-player {
+    position: sticky;
+    top: calc(-1 * var(--space-2));
+    z-index: 1;
+    margin: calc(-1 * var(--space-2)) 0 var(--space-2);
+    padding-top: var(--space-2);
+    background: var(--surface);
+  }
+  .log-time {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-variant-numeric: tabular-nums;
+  }
   .log-line {
     all: unset;
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-2);
     width: 100%;
     cursor: pointer;
     border-radius: var(--radius);

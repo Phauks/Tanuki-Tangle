@@ -52,6 +52,8 @@ export {
   turnsUntil,
   winnersOf,
 } from "./seats";
+export { assistMoves } from "./assist";
+export type { AssistMark, AssistOutcome } from "./assist";
 export { ALL_CARDS, CARD_KINDS, CARD_SETS, cardKinds } from "./cards";
 export type { CardKind, CardSetInfo } from "./cards";
 export {

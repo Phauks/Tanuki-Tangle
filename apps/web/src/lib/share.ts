@@ -37,6 +37,10 @@ export async function encodeGame(game: SharedGame): Promise<string> {
     s: record.seed,
     a: record.actions.map(({ seat, action }) => [seat, action]),
     t: record.startedAt,
+    // When each move was played, in whole seconds after the start; null where unknown.
+    ...(record.actions.some((x) => x.at)
+      ? { m: record.actions.map((x) => secondsAfter(record.startedAt, x.at)) }
+      : {}),
     u: record.updatedAt,
     ...(game.names && Object.keys(game.names).length ? { n: game.names } : {}),
   };
@@ -69,7 +73,7 @@ export async function decodeGame(hash: string): Promise<SharedGame | null> {
 
 function unpack(value: unknown): SharedGame | null {
   if (!isObject(value)) return null;
-  const { v, c, s, a, t, u, n } = value;
+  const { v, c, s, a, t, u, n, m } = value;
   if (!isObject(c) || typeof s !== "string" || !Array.isArray(a)) return null;
   const actions: GameRecord["actions"] = [];
   for (const entry of a) {
@@ -79,6 +83,14 @@ function unpack(value: unknown): SharedGame | null {
     actions.push({ seat, action: action as GameRecord["actions"][number]["action"] });
   }
   const startedAt = typeof t === "string" ? t : new Date(0).toISOString();
+  // Move times, when the link has them: seconds after the start.
+  if (Array.isArray(m) && typeof t === "string" && Number.isFinite(Date.parse(t))) {
+    actions.forEach((entry, i) => {
+      const seconds = m[i];
+      if (typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0)
+        entry.at = new Date(Date.parse(t) + seconds * 1000).toISOString();
+    });
+  }
   const record: GameRecord = {
     rulesVersion: typeof v === "number" ? v : RULES_VERSION,
     config: c as unknown as GameRecord["config"],
@@ -101,6 +113,12 @@ function unpack(value: unknown): SharedGame | null {
     }
   }
   return Object.keys(names).length ? { record, names } : { record };
+}
+
+function secondsAfter(start: string, at: string | undefined): number | null {
+  if (!at) return null;
+  const seconds = Math.round((Date.parse(at) - Date.parse(start)) / 1000);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

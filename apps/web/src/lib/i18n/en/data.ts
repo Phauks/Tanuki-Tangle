@@ -91,7 +91,9 @@ export default {
     mire: "Mire",
     sinkhole: "Sinkhole",
   },
-  boards: { classic: "Classic 5 by 5", hexitama: "Hexitama hex board" },
+  boards: { classic: "Classic", hexitama: "Basic Hex" },
+  /** A board's size at its widest, columns by rows. */
+  boardSize: "{width} × {height}",
   /** Card names, by card id. Empty in English: the printed names are used. */
   cards: {} as Record<string, string>,
 };
