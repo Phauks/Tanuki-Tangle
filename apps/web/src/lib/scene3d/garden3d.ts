@@ -282,6 +282,21 @@ export class Garden3D {
     };
   }
 
+  /**
+   * Places the flat layers (board marks, pieces, effects, drawn in board units
+   * with y down) on the garden, just above the stones' faces.
+   */
+  placeBoardLayer(layer: Object3D): void {
+    const cell = this.layout.cellSize;
+    layer.rotation.set(Math.PI / 2, 0, 0);
+    layer.scale.setScalar(1 / cell);
+    layer.position.set(
+      -(this.layout.minX + this.layout.maxX) / 2 / cell,
+      STONE_HEIGHT + BEVEL * 2 + 0.01,
+      -(this.layout.minY + this.layout.maxY) / 2 / cell,
+    );
+  }
+
   private track<T extends Texture>(texture: T): T {
     this.textures.push(texture);
     return texture;

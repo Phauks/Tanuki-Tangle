@@ -2,7 +2,7 @@
   "name": "@game/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser client: local play, play against the computer, online play through the match server, and the animated woodblock print scene (PixiJS and GSAP) in src/lib/scene.",
+  "description": "Browser client: local play, play against the computer, online play through the match server, and the animated woodblock print scene (Three.js with Threlte, and GSAP) in src/lib/scene and src/lib/scene3d.",
   "type": "module",
   "scripts": {
     "dev": "vp dev",
@@ -19,7 +19,6 @@
     "@threlte/core": "^8.7.0",
     "bits-ui": "^2.24.1",
     "gsap": "^3.15.1",
-    "pixi.js": "^8.23.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

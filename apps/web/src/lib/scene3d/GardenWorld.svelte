@@ -1,8 +1,10 @@
 <script lang="ts">
   import { T, useTask, useThrelte } from "@threlte/core";
-  import { AmbientLight, DirectionalLight, OrthographicCamera } from "three";
-  import type { Frame } from "../scene/scene";
+  import { AmbientLight, DirectionalLight, Group, OrthographicCamera } from "three";
+  import { print } from "../scene/print";
+  import type { Frame, StoryScene } from "../scene/scene";
   import { type Garden3D, SAND_COLOR } from "./garden3d";
+  import { PrintRenderer } from "./print-pass";
 
   /**
    * The garden's camera, light and clock, inside the Three.js canvas.
@@ -18,11 +20,12 @@
     garden: Garden3D;
     frame: Frame | null;
     motion: boolean;
+    story: StoryScene | null;
   }
 
-  let { garden, frame, motion }: Props = $props();
+  let { garden, frame, motion, story }: Props = $props();
 
-  const { scene, size, invalidate } = useThrelte();
+  const { scene, size, renderer, renderStage } = useThrelte();
   scene.background = SAND_COLOR;
 
   const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
@@ -61,15 +64,49 @@
     sun.target.updateMatrixWorld();
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 40 });
     sun.shadow.camera.updateProjectionMatrix();
-    invalidate();
+    redraw = true;
   });
 
+  // The flat layers (board marks, pieces, effects) lie on the garden, in board units.
+  const boardLayer = new Group();
   $effect(() => {
-    void garden;
-    invalidate();
+    garden.placeBoardLayer(boardLayer);
+    redraw = true;
+  });
+  $effect(() => {
+    const world = story?.world.object;
+    if (!world) return;
+    boardLayer.add(world);
+    redraw = true;
+    return () => void boardLayer.remove(world);
   });
 
   useTask((delta) => garden.update(delta), { running: () => motion });
+
+  /*
+   * Drawing: every frame through the print pass while things move. With
+   * motion off, only when something changed. A print style with held frames
+   * (a low frame rate, like animation shot on threes) draws only that often.
+   */
+  const printer = new PrintRenderer(renderer, scene, camera);
+  $effect(() => () => printer.dispose());
+  let redraw = true;
+  let clock = 0;
+  let lastDrawn = -1;
+  useTask(
+    (delta) => {
+      clock += delta;
+      const moved = story?.frame() ?? false;
+      if (!motion && !moved && !redraw) return;
+      const fps = motion ? print.style.fps : 0;
+      if (fps > 0 && clock - lastDrawn < 1 / fps && !redraw) return;
+      printer.useStyle(print.style, motion);
+      printer.draw(clock);
+      lastDrawn = clock;
+      redraw = false;
+    },
+    { stage: renderStage, autoInvalidate: false },
+  );
 </script>
 
 <T is={camera} makeDefault />
@@ -77,3 +114,4 @@
 <T is={sun} />
 <T is={sun.target} />
 <T is={garden.group} />
+<T is={boardLayer} />

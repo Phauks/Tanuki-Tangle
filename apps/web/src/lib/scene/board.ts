@@ -1,4 +1,4 @@
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics } from "../scene3d/flat";
 import { gsap } from "gsap";
 import type { BoardDefinition, CellId, Terrain } from "@game/rules";
 import { type BoardLayout, hexCorners } from "./layout";

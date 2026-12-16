@@ -89,22 +89,11 @@
 
   // Start the scene when it is switched on, and tear it down when it is switched off.
   $effect(() => {
-    if (!sceneSettings.enabled || !host) return;
-    const element = host;
-    let alive = true;
-    let made: StoryScene | null = null;
-    void StoryScene.create(element, untrack(() => motion)).then((created) => {
-      if (!alive) {
-        created?.destroy();
-        return;
-      }
-      if (!created) failed = true;
-      made = created;
-      scene = created;
-    });
+    if (!sceneSettings.enabled) return;
+    const made = new StoryScene(untrack(() => motion));
+    scene = made;
     return () => {
-      alive = false;
-      made?.destroy();
+      made.destroy();
       scene = null;
     };
   });
@@ -185,7 +174,15 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="stage" class:live bind:this={host} onpointerdown={tapStage}>
   {#if live}
-    <GardenScene bind:this={garden} {board} {upsideDown} {frame} {motion} />
+    <GardenScene
+      bind:this={garden}
+      {board}
+      {upsideDown}
+      {frame}
+      {motion}
+      story={scene}
+      onfail={() => (failed = true)}
+    />
   {/if}
   <div class="board-slot">
     <Board

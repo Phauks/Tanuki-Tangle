@@ -3,7 +3,7 @@
   import { NoToneMapping, PCFShadowMap } from "three";
   import type { BoardDefinition } from "@game/rules";
   import { boardLayout } from "../scene/layout";
-  import type { Frame } from "../scene/scene";
+  import type { Frame, StoryScene } from "../scene/scene";
   import { Garden3D } from "./garden3d";
   import GardenWorld from "./GardenWorld.svelte";
 
@@ -19,9 +19,13 @@
     /** Where the SVG board sits in the stage, as the 2D scene gets it. */
     frame: Frame | null;
     motion: boolean;
+    /** The pieces, board marks and effects, drawn as flat layers over the garden. */
+    story: StoryScene | null;
+    /** This browser cannot draw the scene (no WebGL 2), so the plain board should show. */
+    onfail: () => void;
   }
 
-  let { board, upsideDown = false, frame, motion }: Props = $props();
+  let { board, upsideDown = false, frame, motion, story, onfail }: Props = $props();
 
   /** Whether this browser can draw WebGL 2; without it the stage keeps its plain sand. */
   function webglAvailable(): boolean {
@@ -34,6 +38,9 @@
     }
   }
   const supported = webglAvailable();
+  $effect(() => {
+    if (!supported) onfail();
+  });
 
   let garden = $state.raw<Garden3D | null>(null);
   $effect(() => {
@@ -44,10 +51,12 @@
   });
 
   // Draw at the screen's real pixel density, and follow it when the page is zoomed or moved to another screen.
-  let dpr = $state(window.devicePixelRatio || 1);
+  /** The screen's pixel ratio, up to 4 (past that, extra pixels cost more than they show). */
+  const pixelRatio = () => Math.min(4, window.devicePixelRatio || 1);
+  let dpr = $state(pixelRatio());
   $effect(() => {
     const query = matchMedia(`(resolution: ${dpr}dppx)`);
-    const changed = () => (dpr = window.devicePixelRatio || 1);
+    const changed = () => (dpr = pixelRatio());
     query.addEventListener("change", changed);
     return () => query.removeEventListener("change", changed);
   });
@@ -63,9 +72,9 @@
 
 {#if supported}
   <div class="garden" aria-hidden="true">
-    <Canvas {dpr} toneMapping={NoToneMapping} shadows={PCFShadowMap} renderMode={motion ? "always" : "on-demand"}>
+    <Canvas {dpr} toneMapping={NoToneMapping} shadows={PCFShadowMap} renderMode="always" autoRender={false}>
       {#if garden}
-        <GardenWorld {garden} {frame} {motion} />
+        <GardenWorld {garden} {frame} {motion} {story} />
       {/if}
     </Canvas>
   </div>
