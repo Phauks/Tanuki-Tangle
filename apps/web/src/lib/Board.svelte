@@ -23,6 +23,8 @@
     upsideDown?: boolean;
     /** Pieces to pick between, marked like a selected piece. */
     choices?: Set<CellId>;
+    /** Cells to bring forward while the rest of the board dims (the Rules tab's hover). */
+    spotlight?: Set<CellId> | null;
     /** A Ninja the viewer is allowed to see. */
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
@@ -45,7 +47,7 @@
     badge?: { cell: CellId; mark: string; color: string; label: string } | null;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, overlay = false, element = $bindable(null), arrows = [], badge = null }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, spotlight = null, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, overlay = false, element = $bindable(null), arrows = [], badge = null }: Props = $props();
 
   const layout = $derived(boardLayout(board, upsideDown));
 
@@ -71,6 +73,19 @@
     const shown = p.id === ninja ? t("pieces.hiddenNinja", { piece: name }) : name;
     return marks.held.has(p.cell) ? t("pieces.stuck", { piece: shown }) : shown;
   }
+
+  /** One outline per cell, used to cut the spotlit cells out of the dimming wash. */
+  function cellOutline(cell: BoardCell): string {
+    const p = layout.pos(cell);
+    if (board.topology === "square") {
+      const h = SQUARE / 2;
+      return `M${p.x - h} ${p.y - h}h${SQUARE}v${SQUARE}h${-SQUARE}Z`;
+    }
+    const corners = hexCorners(p.x, p.y, HEX);
+    return `M${corners.map((c) => `${c.x} ${c.y}`).join("L")}Z`;
+  }
+  const view = $derived({ x: layout.minX - 6, y: layout.minY - 6, w: layout.maxX - layout.minX + 12, h: layout.maxY - layout.minY + 12 });
+  const spotlit = $derived(spotlight && spotlight.size > 0 ? board.cells.filter((c) => spotlight.has(c.id)) : []);
 
   function cellLabel(cell: CellId, temple: "red" | "blue" | null): string {
     const closed = marks.closed.get(cell);
@@ -185,6 +200,14 @@
       </g>
     {/if}
   {/if}
+
+  {#if spotlit.length > 0}
+    <!-- Everything but the spotlit cells sinks under a paper wash; the spotlit ones get a ring. -->
+    <g class="spotlight" pointer-events="none" aria-hidden="true">
+      <path class="wash" fill-rule="evenodd" d="M{view.x} {view.y}h{view.w}v{view.h}h{-view.w}Z {spotlit.map(cellOutline).join(' ')}" />
+      {#each spotlit as cell (cell.id)}<path class="ring" d={cellOutline(cell)} />{/each}
+    </g>
+  {/if}
 </svg>
 
 <style>
@@ -214,6 +237,26 @@
   .board.overlay .piece,
   .board.overlay .temple-mark {
     display: none;
+  }
+  .spotlight .wash {
+    fill: var(--paper-light);
+    opacity: 0.72;
+  }
+  .spotlight .ring {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 5;
+    animation: spot-pulse 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes spot-pulse {
+    to {
+      stroke-width: 2;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spotlight .ring {
+      animation: none;
+    }
   }
   .cell rect,
   .cell polygon {

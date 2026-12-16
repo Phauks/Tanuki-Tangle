@@ -68,7 +68,6 @@ export default {
     resign: "Resign",
     newGame: "New game",
     log: "Game log",
-    cardsLeft: "Cards left in the deck: {count}",
     hillTitle: "Hold the hill",
     hillNone: "No turns yet ({needed} to win)",
     hillToGo: { one: "{count} more turn wins", other: "{count} more turns win" },
@@ -96,6 +95,14 @@ export default {
     },
     resign: "They resign.",
     resignHint: "A player can give up at any time.",
+  },
+  onBoard: {
+    title: "On the board",
+    hint: "Point at one to find it on the board.",
+    master: "{seat}'s Master",
+    students: "{seat}'s Students",
+    temples: { one: "{seat}'s temple", other: "{seat}'s temples" },
+    hills: { one: "Hill", other: "Hills" },
   },
   key: {
     title: "What the marks on a card mean",

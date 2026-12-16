@@ -31,6 +31,7 @@
     upsideDown?: boolean;
     /** Pieces to pick between. */
     choices?: Set<CellId>;
+    spotlight?: Set<CellId> | null;
     ninja: string | null;
     lastMove: { from: CellId; to: CellId } | null;
     /** Hill cells to mark, when the Hold the hill rule is on. */
@@ -58,6 +59,7 @@
     clickable,
     upsideDown = false,
     choices,
+    spotlight = null,
     ninja,
     lastMove,
     hills = [],
@@ -163,6 +165,7 @@
       {clickable}
       {upsideDown}
       {choices}
+      {spotlight}
       {ninja}
       {lastMove}
       {hills}
