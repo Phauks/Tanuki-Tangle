@@ -7,6 +7,8 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      rulesGuide:
+        "Rules in the main menu walks through every rule, chapter by chapter, from moving and capturing to each extra rule. Every chapter has a live example on the real board: watch it step by step, or try it yourself.",
       playDrawer:
         'A new play screen: each player\'s cards sit side by side in their own band, with the waiting card and the status between them. History, Rules and Game are in a drawer on the right that you can close. Resign is in the Menu, and "Which card?" is asked beside the cards instead of over the board.',
       hoverPieces:

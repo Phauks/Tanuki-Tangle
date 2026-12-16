@@ -7,7 +7,7 @@
    *
    *   Main Menu → New Game → Local Game / Online Game / CPU
    *             → Design → Design Card / Design Map
-   *             → Join Game · History · Changelog · Settings
+   *             → Join Game · Rules · History · Changelog · Settings
    *   (Your games comes first once the player is in an online game.)
    */
   import { listPublicRooms } from "@game/protocol/client";
@@ -27,6 +27,7 @@
   import SettingsPanel from "../SettingsPanel.svelte";
   import type { Preferences, SoundSettings } from "../storage";
   import Changelog from "../Changelog.svelte";
+  import RulesGuide from "../rules/RulesGuide.svelte";
   import History from "../History.svelte";
   import { myGames } from "../my-games.svelte";
   import YourGames from "../YourGames.svelte";
@@ -153,7 +154,7 @@
     }
   }
 
-  /** Show History, Changelog or Settings on the right, or back to the game's settings. */
+  /** Show the Rules, History, Changelog or Settings on the right, or back to the game's settings. */
   function show(side: MenuSide) {
     menuState.side = menuState.side === side ? "game" : side;
   }
@@ -163,6 +164,7 @@
     { label: "menu.newGame", go: () => open("new") },
     { label: "menu.joinGame", go: () => open("join") },
     { label: "menu.design", go: () => open("design") },
+    { label: "menu.rules", go: () => show("rules"), side: "rules" },
     { label: "menu.history", go: () => show("history"), side: "history" },
     { label: "menu.changelog", go: () => show("changelog"), side: "changelog" },
     { label: "menu.settings", go: () => show("settings"), side: "settings" },
@@ -332,6 +334,8 @@
 
   {#if menuState.side === "games" && myGames.list.length > 0}
     <div class="side" in:sideIn><YourGames onopen={(code) => onjoin(code, false)} /></div>
+  {:else if menuState.side === "rules"}
+    <div class="side" in:sideIn><RulesGuide /></div>
   {:else if menuState.side === "history"}
     <div class="side" in:sideIn><History {onwatch} /></div>
   {:else if menuState.side === "changelog"}
