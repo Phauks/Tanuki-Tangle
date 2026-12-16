@@ -19,7 +19,7 @@
   import type { Flip } from "gsap/Flip";
   import Card from "./Card.svelte";
   import CardKey from "./CardKey.svelte";
-  import { cardName, formatClock, t, tDynamic } from "./i18n/index.svelte";
+  import { cardName, formatClock, languageCode, t, tDynamic } from "./i18n/index.svelte";
   import PlayerBar from "./review/PlayerBar.svelte";
   import { session } from "./session.svelte";
   import { sound } from "./sound";
@@ -528,6 +528,12 @@
   });
 
   const spare = $derived(view.spare ? view.cards[view.spare] : undefined);
+  /** Worn-out cards: plays left on a card in play, for the marks drawn on it. */
+  function wearOf(id: CardId): { left: number; limit: number } | undefined {
+    const wear = view.modules.wear;
+    if (!wear) return undefined;
+    return { left: Math.max(0, wear.limit - (wear.uses[id] ?? 0)), limit: wear.limit };
+  }
   /** The waiting card goes to whoever moves now, once they have played. */
   const spareNote = $derived(choices.length > 1 ? t("game.takeReserveHint") : undefined);
   /** Who takes the waiting card next: shown by an arrow in their colour pointing at their hand. */
@@ -570,7 +576,7 @@
       {@const card = view.cards[id]}
       {#if card}
         <div class="card-slot" class:turn-low={place === "top"}>
-          <Card {card} {seat} looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, seat)} />
+          <Card {card} {seat} wear={wearOf(id)} looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} selected={selectedCard === id || previewCard?.card === id} highlighted={!pendingCards && cardsForPiece.has(id)} choosing={!!pendingCards?.some((m) => m.card === id)} dimmed={!!pendingCards && !pendingCards.some((m) => m.card === id)} onclick={() => onCard(id, seat)} />
           <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -581,7 +587,7 @@
       {@const card = view.cards[id]}
       {#if card}
         <div class="card-slot" class:turn-low={place === "top"}>
-          <Card {card} {seat} compact looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
+          <Card {card} {seat} wear={wearOf(id)} compact looking={turned.has(id)} flipped={(place === "top") !== turned.has(id)} dimmed={takeCard !== id} selected={takeCard === id} note={t("game.reserve")} onclick={() => onCard(id, "reserve")} />
           <button type="button" class="turn" aria-pressed={turned.has(id)} aria-label={t("game.turnCard", { card: cardName(card) })} title={t("game.turnCard", { card: cardName(card) })} onclick={() => toggleTurn(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
           </button>
@@ -700,6 +706,7 @@
               <Card
                 card={spare}
                 seat={nextTaker ?? "waiting"}
+                wear={wearOf(spareId)}
                 pointer={nextTaker ? (nextTaker === bottomSeat ? "down" : "up") : undefined}
                 looking={turned.has(spareId)}
                 flipped={(actor === topSeat) !== turned.has(spareId)}
@@ -841,6 +848,17 @@
       </Tabs.Content>
       <Tabs.Content value="game" class="tab-content">
         {@render aside?.()}
+        {#if view.modules.wear}
+          <p class="small">{t("game.wearSummary", { count: view.modules.wear.limit })}</p>
+          {#if view.modules.wear.worn.length}
+            <p class="small">
+              {t("game.wornPile", {
+                cards: new Intl.ListFormat(languageCode()).format(view.modules.wear.worn.map((id) => cardName(view.cards[id]))),
+              })}
+            </p>
+          {/if}
+          <p class="small">{t("game.wearPileLeft", { count: view.deckSize })}</p>
+        {/if}
       </Tabs.Content>
     </Tabs.Root>
   </div>

@@ -205,6 +205,7 @@
       {marks}
       {oncell}
       {onhover}
+      ondrag={(from, at, dropped) => scene?.dragPiece(from, at, dropped)}
       {arrows}
       {badge}
       {warnings}

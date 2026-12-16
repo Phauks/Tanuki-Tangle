@@ -22,10 +22,15 @@
     looking?: boolean;
     /** The waiting card: an arrow in the name band pointing at the hand that takes it next. */
     pointer?: "up" | "down";
+    /** Worn-out cards: plays left before this card wears out, out of the match's limit. */
+    wear?: { left: number; limit: number };
     onclick?: () => void;
   }
 
-  let { card, seat, flipped = false, selected = false, highlighted = false, dimmed = false, note, compact = false, choosing = false, copy = false, looking = false, pointer, onclick }: Props = $props();
+  let { card, seat, flipped = false, selected = false, highlighted = false, dimmed = false, note, compact = false, choosing = false, copy = false, looking = false, pointer, wear, onclick }: Props = $props();
+
+  /** Up to this many plays are drawn as marks; past it, only the words show. */
+  const WEAR_MARKS = 8;
 
   const SQRT3 = Math.sqrt(3);
 
@@ -159,6 +164,20 @@
     {/each}
   </span>
   {#if flavor && !compact}<span class="flavor">{flavor}</span>{/if}
+  {#if wear}
+    <span class="wear" class:low={wear.left === 1} title={t("game.wearLeft", { count: wear.left })}>
+      {#if wear.limit <= WEAR_MARKS}
+        <span class="wear-marks" aria-hidden="true">
+          {#each Array.from({ length: wear.limit }, (_, i) => i < wear.left) as fresh, i (i)}
+            <span class="wear-mark" class:spent={!fresh}></span>
+          {/each}
+        </span>
+        <span class="visually-hidden">{t("game.wearLeft", { count: wear.left })}</span>
+      {:else}
+        {t("game.wearLeft", { count: wear.left })}
+      {/if}
+    </span>
+  {/if}
   {#if note}<span class="note">{note}</span>{/if}
 </button>
 
@@ -244,6 +263,30 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  .wear {
+    font-size: var(--text-label);
+    color: var(--muted);
+  }
+  .wear-marks {
+    display: flex;
+    gap: var(--space-1);
+  }
+  /* One mark per play left: filled while fresh, hollow once spent. */
+  .wear-mark {
+    width: var(--space-2);
+    height: var(--space-2);
+    border: var(--keyline) solid var(--ink);
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .wear-mark.spent {
+    background: transparent;
+    border-color: var(--line);
+  }
+  .wear.low .wear-mark:not(.spent) {
+    background: var(--red);
+    border-color: var(--red);
   }
   /* Turning a card swaps its grid at once: no spin, which felt nauseating. */
   .card.flipped svg {
