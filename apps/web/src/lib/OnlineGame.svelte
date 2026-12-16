@@ -6,6 +6,7 @@
    * with the same rules engine.
    */
   import { paths, type ChatLine, type ChatPhrase, type PlayersInfo, type Seat as OnlineSeat, type ServerMessage } from "@game/protocol";
+  import { myGames } from "./my-games.svelte";
   import { profile } from "./profile.svelte";
   import { opponentColor, playerColors } from "./seat-colors.svelte";
   import { MatchConnection, getMatch, getMatchRecord, type ConnectionStatus } from "@game/protocol/client";
@@ -99,6 +100,8 @@
       case "welcome":
         welcomed = true;
         seat = message.seat;
+        // Remember the room, so it can be picked up again from the menu or after a refresh.
+        if (seat) myGames.remember(code, seat, latest?.moveNumber ?? 0);
         break;
       case "presence":
         players = message.players;
@@ -115,6 +118,7 @@
         notice = t(`online.rejected.${message.code}`);
         break;
       case "state": {
+        if (seat) myGames.seen(code, message.moveNumber);
         const view = message.view;
         const previous = latest;
         const undo = message.undo;

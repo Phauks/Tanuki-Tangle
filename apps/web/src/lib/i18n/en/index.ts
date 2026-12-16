@@ -11,6 +11,7 @@ import history from "./history";
 import install from "./install";
 import makers from "./makers";
 import menu from "./menu";
+import myGames from "./my-games";
 import online from "./online";
 import opponent from "./opponent";
 import review from "./review";
@@ -27,6 +28,7 @@ export default {
   ...game,
   ...makers,
   ...menu,
+  ...myGames,
   ...history,
   ...install,
   ...online,

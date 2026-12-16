@@ -7,6 +7,8 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      yourGames:
+        "Keep several online games going at once. Your games on the main menu lists each one with whose turn it is, and the in-game Menu switches between them. A refresh keeps your seat.",
       assist:
         "Assist (in Settings): marks moves that win at once, and moves that would let the other side win on their next move.",
       review:
