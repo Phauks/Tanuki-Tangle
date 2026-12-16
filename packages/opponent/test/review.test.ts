@@ -8,6 +8,7 @@ import {
   moveAccuracy,
   playerAccuracy,
   reviewMove,
+  settleReview,
   tally,
   winChance,
   winCurve,
@@ -150,6 +151,17 @@ describe("reviewMove", () => {
         );
       });
       expect(reviews.length).toBe(actions.length);
+      // Searched alone (as parallel workers do) and settled in order, the
+      // labels and the graph come out the same.
+      const settled: MoveReview[] = [];
+      actions.forEach(({ seat, action }, i) => {
+        const alone = reviewMove(states[i] as GameState, i, seat, action, null, {
+          ...FAST,
+          now: fakeClock(),
+        });
+        settled.push(settleReview(alone, settled[i - 1] ?? null));
+      });
+      expect(settled.map((r) => [r.kind, r.redWin])).toEqual(reviews.map((r) => [r.kind, r.redWin]));
       for (const r of reviews) {
         expect(r.kind).not.toBeNull();
         expect(r.accuracy).toBeGreaterThanOrEqual(0);

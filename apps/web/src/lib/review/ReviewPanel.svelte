@@ -3,9 +3,11 @@
   import { MOVE_CLASSES, playerAccuracy, tally } from "@game/opponent";
   import type { MoveClass, MoveReview } from "@game/opponent";
   import type { Action, GameRecord, GameState, Seat } from "@game/rules";
-  import { cardName, t } from "../i18n/index.svelte";
+  import { cardName, formatClock, t } from "../i18n/index.svelte";
   import { describe, pieceName, seatName } from "../words";
   import { KIND_MARK, kindColor } from "./marks";
+  import { explainMove } from "./explain";
+  import type { Reason } from "./explain";
 
   /**
    * The review beside the replay: each player's accuracy, what the move on the
@@ -55,6 +57,82 @@
   }
 
   const chance = (value: number) => Math.round(value);
+
+  /** A piece by whose it is and what it is: "Blue's Student". */
+  function pieceWords(owner: Seat, role: string): string {
+    return t(role === "master" ? "pieces.master" : "pieces.student", { seat: seatName(owner) });
+  }
+
+  /** One reason as a sentence, about the player who moved. */
+  function reasonWords(r: Reason, seat: Seat, state: GameState | undefined): string {
+    const other = otherOf(seat);
+    const names = { seat: seatName(seat), other: seatName(other) };
+    const card = (id: string) => cardName(state?.cards[id]);
+    switch (r.kind) {
+      case "takes":
+        return t("review.why.takes", { piece: pieceWords(r.owner, r.role) });
+      case "wins":
+        return t(r.how === "capture" ? "review.why.winsCapture" : r.how === "temple" ? "review.why.winsTemple" : "review.why.winsHill", names);
+      case "escapes":
+        return t("review.why.escapes", { ...names, piece: pieceWords(seat, r.role) });
+      case "leavesOpen":
+        return t("review.why.leavesOpen", { ...names, piece: pieceWords(seat, r.role), card: card(r.card) });
+      case "handsCard":
+        return r.wins
+          ? t("review.why.handsWins", { ...names, card: card(r.card) })
+          : t("review.why.handsTakes", { ...names, card: card(r.card), piece: pieceWords(seat, r.takes ?? "student") });
+      case "loses":
+        if (r.turns !== null) {
+          const count = r.turns;
+          if (r.how === "temple") return t("review.why.forcedTemple", { ...names, count });
+          if (r.how === "hill") return t("review.why.forcedHill", { ...names, count });
+          return r.card
+            ? t("review.why.forcedCaptureCard", { ...names, count, card: card(r.card) })
+            : t("review.why.forcedCapture", { ...names, count });
+        }
+        if (r.how === "temple") return t("review.why.losesTemple", names);
+        if (r.how === "hill") return t("review.why.losesHill", names);
+        return r.card ? t("review.why.losesCaptureCard", { ...names, card: card(r.card) }) : t("review.why.losesCapture", names);
+      case "material":
+        return r.net < 0
+          ? t("review.why.materialDown", { ...names, count: -r.net })
+          : t("review.why.materialUp", { ...names, count: r.net });
+      case "betterTakes":
+        return t("review.why.betterTakes", { piece: pieceWords(other, r.role) });
+      case "betterWins":
+        return t(r.how === "capture" ? "review.why.betterWinsCapture" : r.how === "temple" ? "review.why.betterWinsTemple" : "review.why.betterWinsHill", names);
+      case "betterMaterial":
+        return t("review.why.betterMaterial", { count: r.diff });
+      case "betterSafe":
+        return t(r.how === "capture" ? "review.why.betterSafeCapture" : r.how === "temple" ? "review.why.betterSafeTemple" : "review.why.betterSafeHill", names);
+      case "nextBest":
+        return t("review.why.nextBest", { ...names, chance: Math.round(r.chance) });
+    }
+  }
+
+  const BETTER: Reason["kind"][] = ["betterTakes", "betterWins", "betterMaterial", "betterSafe"];
+  /** The reasons for the move on the board: what it did, and what the better move would have done. */
+  const reasons = $derived.by(() => {
+    const entry = step > 0 ? record.actions[step - 1] : undefined;
+    const before = states[step - 1];
+    if (!entry || !before || !current?.kind) return { did: [] as string[], better: [] as string[], forced: false };
+    const all = explainMove(before, entry.seat, entry.action, current);
+    return {
+      /** A reason already says the other side can force a win, so the plain count line is left out. */
+      forced: all.some((r) => r.kind === "loses" && r.turns !== null),
+      did: all.filter((r) => !BETTER.includes(r.kind)).map((r) => reasonWords(r, entry.seat, before)),
+      better: all.filter((r) => BETTER.includes(r.kind)).map((r) => reasonWords(r, entry.seat, before)),
+    };
+  });
+
+  /** When action i was played, and how long after the action before it (or the start). */
+  function timing(i: number): { at: number; took: number | null } | null {
+    const at = Date.parse(record.actions[i]?.at ?? "");
+    if (!Number.isFinite(at)) return null;
+    const before = Date.parse(i > 0 ? (record.actions[i - 1]?.at ?? "") : record.startedAt);
+    const took = Number.isFinite(before) && at >= before ? Math.round((at - before) / 1000) : null;
+    return { at, took };
+  }
   const otherOf = (seat: Seat): Seat => (seat === "red" ? "blue" : "red");
   const visible = $derived(MOVE_CLASSES.filter((k) => k !== "forced" || counts.red.forced + counts.blue.forced > 0));
 
@@ -117,11 +195,23 @@
         {#if after}
           <p class="events">{describe(after.lastEvents, after).join(" ")}</p>
         {/if}
+        {@const when = timing(step - 1)}
+        {#if when}
+          <p class="events">
+            {t("review.playedAt", { time: formatClock(when.at) })}{#if when.took !== null}{" · "}{t("review.took", { count: when.took })}{/if}
+          </p>
+        {/if}
         {#if current?.kind}
-          <p>{t(`review.explain.${current.kind}`)}</p>
+          {#if reasons.did.length > 0}
+            <ul class="reasons">
+              {#each reasons.did as line, i (i)}<li>{line}</li>{/each}
+            </ul>
+          {:else}
+            <p>{t(`review.explain.${current.kind}`)}</p>
+          {/if}
           {#if current.finish !== null && current.finish > 0}
             <p>{t("review.wins", { count: current.finish })}</p>
-          {:else if current.finish !== null && current.finish < 0}
+          {:else if current.finish !== null && current.finish < 0 && !reasons.forced}
             <p>{t("review.loses", { count: -current.finish, seat: seatName(otherOf(entry.seat)) })}</p>
           {/if}
           {#if current.best}
@@ -129,6 +219,11 @@
               <p>{t("review.missedWin", { count: current.bestFinish })}</p>
             {/if}
             <p class="better">{t("review.better", { move: moveWords(current.best, entry.seat, before) })}</p>
+            {#if reasons.better.length > 0}
+              <ul class="reasons better-reasons">
+                {#each reasons.better as line, i (i)}<li>{line}</li>{/each}
+              </ul>
+            {/if}
             <div class="toggle"><Toggle label={t("review.showBest")} bind:checked={showBest} /></div>
           {/if}
           <p class="note">{t("review.winChange", { seat: seatName(entry.seat), before: chance(current.winBest), after: chance(current.winPlayed) })}</p>
@@ -149,11 +244,15 @@
       </li>
       {#each record.actions as entry, i (i)}
         {@const r = reviews[i]}
+        {@const when = timing(i)}
         <li>
           <button type="button" class="row" data-step={i + 1} aria-current={step === i + 1 ? "step" : undefined} onclick={() => onseek(i + 1)}>
             <span class="num">{t("review.moveNumber", { number: i + 1 })}</span>
             <span class="seat-dot {entry.seat}"></span>
             <span class="text">{moveWords(entry.action, entry.seat, states[i])}</span>
+            {#if when}
+              <time class="when" datetime={new Date(when.at).toISOString()} title={when.took !== null ? t("review.took", { count: when.took }) : undefined}>{formatClock(when.at)}</time>
+            {/if}
             {#if r?.kind}
               <span class="badge small" style={badgeStyle(r.kind)} title={t(`review.kinds.${r.kind}`)}>{KIND_MARK[r.kind]}</span>
             {/if}
@@ -297,6 +396,15 @@
     font-weight: 600;
     color: var(--review-best);
   }
+  .reasons {
+    margin: 0 0 var(--space-2);
+    padding-left: var(--space-4);
+    display: grid;
+    gap: var(--space-1);
+  }
+  .better-reasons {
+    color: var(--review-best);
+  }
   .toggle {
     display: block;
     font-size: var(--text-small);
@@ -374,6 +482,12 @@
   .text {
     flex: 1;
     min-width: 0;
+  }
+  .when {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-variant-numeric: tabular-nums;
   }
   /* Stacked under the board on a narrow screen: a list of fixed height. */
   @media (max-width: 59.99rem) {

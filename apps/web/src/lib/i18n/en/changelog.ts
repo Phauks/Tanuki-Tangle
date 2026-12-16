@@ -7,6 +7,8 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      review:
+        "Replays play like a music player, with a game review that labels every move, says why it was good or bad and shows the better move. The in-game history has the same player, every move shows the time it was made, and the review works several moves at once.",
       slowCoin: "The opening coin toss is slower, so you can follow it and see who goes first.",
       menu: "A new main menu: New Game, Join Game, Design (cards and maps), History, Changelog and Settings, with the game's board, rules and cards always on the right. Room codes go in six boxes, rooms can be listed publicly, and Find a player pairs you with someone.",
       noScroll: "Every screen fits a laptop without scrolling.",
