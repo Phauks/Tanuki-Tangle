@@ -112,13 +112,16 @@
 </div>
 
 <style>
+  /* One column in the narrow in-game Menu, two side by side where there is room (the main menu). */
   .settings {
-    display: grid;
-    gap: var(--space-3);
+    columns: 2 var(--settings-column);
+    column-gap: var(--space-5);
   }
   .section {
     display: grid;
     gap: var(--space-1);
+    break-inside: avoid;
+    margin-bottom: var(--space-3);
   }
   .section + .section {
     border-top: var(--keyline) solid var(--line);

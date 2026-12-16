@@ -207,7 +207,6 @@
       <button type="button" class="primary" onclick={() => onreview(saved())}>{t("review.open")}</button>
     {/if}
     {#if game.status.kind === "finished"}<ShareGame variant="primary" load={() => ({ record })} />{/if}
-    <button type="button" class="quiet" onclick={onexit}>{t("game.newGame")}</button>
   {/snippet}
 </Table>
 

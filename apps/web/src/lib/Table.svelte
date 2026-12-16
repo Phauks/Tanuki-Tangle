@@ -7,6 +7,7 @@
    * plays it on this device, OnlineGame sends it to the match server.
    */
   import Toggle from "./ui/Toggle.svelte";
+  import IconButton from "./ui/IconButton.svelte";
   import { terrainMarks } from "./terrain-marks";
   import { assistMoves, hillsOf, legalActions, takeChoices, templesOf, viewFor } from "@game/rules";
   import type { Action, AssistOutcome, CardId, CellId, GameState, Seat } from "@game/rules";
@@ -182,26 +183,30 @@
   let takeCard = $state<CardId | null>(null);
   let revealMode = $state(false);
   let hint = $state("");
-  let boardArea = $state<HTMLElement | null>(null);
   let chooser = $state<HTMLElement | null>(null);
-  let lastPointerY = $state<number | null>(null);
-  /** The card chooser sits on the half of the board away from where the player clicked. */
-  const chooserTop = $derived.by(() => {
-    if (!(pendingCards || pendingPieces) || !boardArea || lastPointerY === null) return false;
-    const r = boardArea.getBoundingClientRect();
-    return lastPointerY > r.top + r.height / 2;
-  });
+  // Put keyboard focus on the first card to pick when the "Which card?" question opens.
   $effect(() => {
-    const area = boardArea;
-    if (!area) return;
-    const note = (e: PointerEvent) => (lastPointerY = e.clientY);
-    area.addEventListener("pointerdown", note);
-    return () => area.removeEventListener("pointerdown", note);
+    if (pendingCards && chooser) untrack(() => table?.querySelector<HTMLElement>(".hand .card.choosing")?.focus());
   });
-  // Put keyboard focus on the first card to pick when the chooser opens.
-  $effect(() => {
-    chooser?.querySelector<HTMLElement>(".card")?.focus();
-  });
+
+  /** The History, Rules and Game drawer on the right: open or closed, remembered between games. */
+  const DRAWER_KEY = "game:drawer:v1";
+  let drawerOpen = $state(readDrawer());
+  function readDrawer(): boolean {
+    try {
+      return localStorage.getItem(DRAWER_KEY) !== "closed";
+    } catch {
+      return true;
+    }
+  }
+  function setDrawer(open: boolean) {
+    drawerOpen = open;
+    try {
+      localStorage.setItem(DRAWER_KEY, open ? "open" : "closed");
+    } catch {
+      // Storage blocked: the choice lasts until the page closes.
+    }
+  }
 
   function clearSelection() {
     selectedCard = null;
@@ -253,17 +258,18 @@
   };
   const onBoard = $derived.by((): BoardThing[] => {
     const things: BoardThing[] = [];
+    // The bottom of the screen is always yours; the other side is the opponent's.
     for (const seat of [bottomSeat, topSeat]) {
-      const name = seatName(seat);
+      const mine = seat === bottomSeat;
       const of = (role: string) => new Set(view.pieces.filter((p) => p.owner === seat && p.role === role).map((p) => p.cell));
-      things.push({ id: `master-${seat}`, label: t("onBoard.master", { seat: name }), cells: of("master"), icon: "master", seat });
-      things.push({ id: `students-${seat}`, label: t("onBoard.students", { seat: name }), cells: of("student"), icon: "student", seat });
+      things.push({ id: `master-${seat}`, label: t(mine ? "onBoard.yourMaster" : "onBoard.theirMaster"), cells: of("master"), icon: "master", seat });
+      things.push({ id: `students-${seat}`, label: t(mine ? "onBoard.yourStudents" : "onBoard.theirStudents"), cells: of("student"), icon: "student", seat });
     }
     const spirit = view.pieces.filter((p) => p.role === "spirit").map((p) => p.cell);
     if (spirit.length > 0) things.push({ id: "spirit", label: t("pieces.spiritTitle"), cells: new Set(spirit), icon: "spirit" });
     for (const seat of [bottomSeat, topSeat]) {
       const cells = templesOf(view.board, seat);
-      things.push({ id: `temple-${seat}`, label: t("onBoard.temples", { seat: seatName(seat), count: cells.length }), cells: new Set(cells), icon: "temple", seat });
+      things.push({ id: `temple-${seat}`, label: t(seat === bottomSeat ? "onBoard.yourTemples" : "onBoard.theirTemples", { count: cells.length }), cells: new Set(cells), icon: "temple", seat });
     }
     if (hills.length > 0) things.push({ id: "hills", label: t("onBoard.hills", { count: hills.length }), cells: new Set(hills), icon: "hill" });
     const ground = new Map<string, CellId[]>();
@@ -299,6 +305,13 @@
           ? movesForSelection.map((m) => m.to)
           : previewTargets,
     ),
+  );
+  /** The square under the pointer, while a card is picked: the pieces that could move there light up. */
+  let hoverCell = $state<CellId | null>(null);
+  const hoverFrom = $derived(
+    selectedCard && !selectedFrom && !pendingPieces && hoverCell && targets.has(hoverCell)
+      ? new Set(movesForSelection.filter((m) => m.to === hoverCell).map((m) => m.from))
+      : null,
   );
   /*
    * Assist: with it on, every move the player could make now is tried, with
@@ -439,6 +452,13 @@
       finishMove(options);
       return;
     }
+    // A card is picked and the player clicks one of their own pieces instead: pick the piece, drop the card.
+    if (selectedCard && moves.some((m) => m.from === cell)) {
+      selectedCard = null;
+      selectedFrom = cell;
+      sound.play("select");
+      return;
+    }
     if (clickable.has(cell)) {
       selectedFrom = selectedFrom === cell ? null : cell;
       if (selectedFrom) sound.play("select");
@@ -577,12 +597,81 @@
   </div>
 {/snippet}
 
-<section class="table" bind:this={table} style:--table-room="{boardMaxHeight}px">
-  <div class="board-area" bind:this={boardArea}>
+{#snippet status()}
+  {#if shown}
+    <div class="status reviewing" class:two={!!onrewind} aria-live="polite" title={t("game.lookingBackHint")}>
+      <strong class="status-line">{t("game.lookingBack")}</strong>
+      {#if onrewind}
+        <button type="button" class="status-action" onclick={rewind}>{t("undo.rewind")}</button>
+      {/if}
+      <button type="button" class="status-action" onclick={backToGame}>{t("game.backToGame")}</button>
+    </div>
+  {:else}
+    <!-- One line, always: a hint or notice takes the line's place for a moment, then the status returns. -->
+    {@const line = notice || hint || statusLine}
+    <div class="status" aria-live="polite" title={line}>
+      <strong class="status-line" class:message={!!(notice || hint)}>{line}</strong>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet info()}
+{#if view.modules.hill}
+    {@const hill = view.modules.hill}
+    <div class="hill-meter" role="group" aria-label={t("game.hillTitle")}>
+      <span class="label">
+        <svg class="hill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 9 8l4 6 3-4 6 9Z" /></svg>
+        {t("game.hillTitle")}
+      </span>
+      {#each [topSeat, bottomSeat] as seat (seat)}
+        {@const held = hill.held[seat] ?? 0}
+        <div class="hill-row {seat}">
+          <span class="hill-seat">{seatName(seat)}</span>
+          <span class="pips" aria-hidden="true">
+            {#each Array.from({ length: hill.needed }, (_, i) => i) as i (i)}<span class="pip" class:held={i < held}></span>{/each}
+          </span>
+          <span class="hill-left">
+            {held >= hill.needed ? t("game.hillWon") : held > 0 ? t("game.hillToGo", { count: hill.needed - held, held, needed: hill.needed }) : t("game.hillNone", { needed: hill.needed })}
+          </span>
+        </div>
+      {/each}
+    </div>
+  {/if}
+
+  {#if view.modules.draft?.pool.length && game.status.kind === "setup"}
+    <div class="draft">
+      <span class="label">{t("game.draft")}</span>
+      <div class="draft-cards">
+        {#each view.modules.draft.pool as id (id)}
+          {@const card = view.cards[id]}
+          {#if card}<Card {card} seat="waiting" compact onclick={() => onCard(id, "draft")} />{/if}
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  <div class="controls">
+    {#if canReveal && canAct}
+      <div class="toggle"><Toggle label={t("game.revealNinja")} bind:checked={revealMode} onchange={() => (selectedFrom = null)} /></div>
+    {/if}
+    {#each passes as p, i (i)}
+      {#if p.type === "pass"}
+        <button type="button" disabled={!canAct} onclick={() => actor && act(actor, withTake(p))}>{t("game.passWith", { card: cardName(view.cards[p.card]) })}</button>
+      {/if}
+    {/each}
+    {#if pendingSpirit || pendingCards || pendingPieces || selectedFrom || selectedCard}
+      <button type="button" onclick={clearSelection}>{t("game.cancel")}</button>
+    {/if}
+    {@render controls?.()}
+  </div>
+{/snippet}
+
+<section class="table" class:drawer-open={drawerOpen} bind:this={table} style:--table-room="{boardMaxHeight}px">
+  <div class="board-area">
     <SceneBoard
       board={view.board}
       upsideDown={bottomSeat === "blue"}
-      choices={pendingPieces ? new Set(pendingPieces.map((m) => m.from)) : undefined}
+      choices={pendingPieces ? new Set(pendingPieces.map((m) => m.from)) : (hoverFrom ?? undefined)}
       pieces={view.pieces}
       events={view.lastEvents}
       stamp={game}
@@ -599,129 +688,58 @@
       {spotlight}
       {warnings}
       oncell={onCell}
+      onhover={(cell) => (hoverCell = cell)}
     />
-    {#if pendingPieces}
-      <div class="chooser" class:top={chooserTop} role="group" aria-labelledby="piece-chooser-title" transition:fly={{ y: 16, duration: motionAllowed() ? 180 : 0 }}>
-        <strong id="piece-chooser-title">{t("game.choosePieceTitle")}</strong>
-        <span class="chooser-hint">{t("game.choosePieceHint")}</span>
-        <button type="button" class="quiet" onclick={clearSelection}>{t("game.cancel")}</button>
-      </div>
-    {/if}
-    {#if pendingCards}
-      <div class="chooser" class:top={chooserTop} bind:this={chooser} role="group" aria-labelledby="chooser-title" transition:fly={{ y: 16, duration: motionAllowed() ? 180 : 0 }}>
-        <strong id="chooser-title">{t("game.chooseCardTitle")}</strong>
-        <span class="chooser-hint">{t("game.chooseCardHint")}</span>
-        <div class="chooser-cards">
-          {#each [...new Set(pendingCards.map((m) => m.card))] as id (id)}
-            {@const card = view.cards[id]}
-            {#if card && actor}
-              <Card {card} seat={actor} copy choosing flipped={(actor === topSeat) !== turned.has(id)} onclick={() => onCard(id, actor ?? "red")} />
-            {/if}
-          {/each}
-        </div>
-        <button type="button" class="quiet" onclick={clearSelection}>{t("game.cancel")}</button>
-      </div>
-    {/if}
   </div>
 
   <div class="rail" aria-label={t("game.cardsInPlay")} in:slideIn|global={60}>
     {@render hand(topSeat, "top")}
 
+    <div class="middle">
+      {@render status()}
+      <div class="middle-row">
     {#if spare && view.spare}
-      {@const spareId = view.spare}
-      <div class="waiting" data-next={nextTaker} data-toward={nextTaker ? (nextTaker === bottomSeat ? "bottom" : "top") : undefined}>
-        <div class="card-slot" class:turn-low={actor === topSeat}>
-          {#if nextTaker}<span class="visually-hidden">{t("game.takesNext", { seat: seatName(nextTaker) })}</span>{/if}
-          <Card
-            card={spare}
-            seat={nextTaker ?? "waiting"}
-            wear={wearOf(spareId)}
-            pointer={nextTaker ? (nextTaker === bottomSeat ? "down" : "up") : undefined}
-            looking={turned.has(spareId)}
-            flipped={(actor === topSeat) !== turned.has(spareId)}
-            selected={choices.length > 1 && (takeCard ?? spareId) === spareId}
-            note={spareNote}
-            onclick={() => onCard(spareId, "spare")}
-          />
-          <button type="button" class="turn" aria-pressed={turned.has(spareId)} aria-label={t("game.turnCard", { card: cardName(spare) })} title={t("game.turnCard", { card: cardName(spare) })} onclick={() => toggleTurn(spareId)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
-          </button>
+          {@const spareId = view.spare}
+          <div class="waiting" data-next={nextTaker} data-toward={nextTaker ? (nextTaker === bottomSeat ? "bottom" : "top") : undefined}>
+            <div class="card-slot" class:turn-low={actor === topSeat}>
+              {#if nextTaker}<span class="visually-hidden">{t("game.takesNext", { seat: seatName(nextTaker) })}</span>{/if}
+              <Card
+                card={spare}
+                seat={nextTaker ?? "waiting"}
+                wear={wearOf(spareId)}
+                pointer={nextTaker ? (nextTaker === bottomSeat ? "down" : "up") : undefined}
+                looking={turned.has(spareId)}
+                flipped={(actor === topSeat) !== turned.has(spareId)}
+                selected={choices.length > 1 && (takeCard ?? spareId) === spareId}
+                note={spareNote}
+                onclick={() => onCard(spareId, "spare")}
+              />
+              <button type="button" class="turn" aria-pressed={turned.has(spareId)} aria-label={t("game.turnCard", { card: cardName(spare) })} title={t("game.turnCard", { card: cardName(spare) })} onclick={() => toggleTurn(spareId)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></svg>
+              </button>
+            </div>
+          </div>
+        {/if}
+        <div class="side-info">
+          {#if pendingCards || pendingPieces}
+            <div class="chooser" bind:this={chooser} role="group" aria-labelledby="chooser-title">
+              <strong id="chooser-title">{pendingCards ? t("game.chooseCardTitle") : t("game.choosePieceTitle")}</strong>
+              <span class="chooser-hint">{pendingCards ? t("game.chooseCardHint") : t("game.choosePieceHint")}</span>
+            </div>
+          {/if}
+          {@render info()}
         </div>
       </div>
-    {/if}
+    </div>
 
     {@render hand(bottomSeat, "bottom")}
   </div>
 
-  <div class="panel" in:slideIn|global={160}>
-    {#if shown}
-      <div class="status reviewing" class:two={!!onrewind} aria-live="polite" title={t("game.lookingBackHint")}>
-        <strong class="status-line">{t("game.lookingBack")}</strong>
-        {#if onrewind}
-          <button type="button" class="status-action" onclick={rewind}>{t("undo.rewind")}</button>
-        {/if}
-        <button type="button" class="status-action" onclick={backToGame}>{t("game.backToGame")}</button>
-      </div>
-    {:else}
-      <!-- One line, always: a hint or notice takes the line's place for a moment, then the status returns. -->
-      {@const line = notice || hint || statusLine}
-      <div class="status" aria-live="polite" title={line}>
-        <strong class="status-line" class:message={!!(notice || hint)}>{line}</strong>
-      </div>
-    {/if}
-
-    {#if view.modules.hill}
-      {@const hill = view.modules.hill}
-      <div class="hill-meter" role="group" aria-label={t("game.hillTitle")}>
-        <span class="label">
-          <svg class="hill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 9 8l4 6 3-4 6 9Z" /></svg>
-          {t("game.hillTitle")}
-        </span>
-        {#each [topSeat, bottomSeat] as seat (seat)}
-          {@const held = hill.held[seat] ?? 0}
-          <div class="hill-row {seat}">
-            <span class="hill-seat">{seatName(seat)}</span>
-            <span class="pips" aria-hidden="true">
-              {#each Array.from({ length: hill.needed }, (_, i) => i) as i (i)}<span class="pip" class:held={i < held}></span>{/each}
-            </span>
-            <span class="hill-left">
-              {held >= hill.needed ? t("game.hillWon") : held > 0 ? t("game.hillToGo", { count: hill.needed - held, held, needed: hill.needed }) : t("game.hillNone", { needed: hill.needed })}
-            </span>
-          </div>
-        {/each}
-      </div>
-    {/if}
-
-    {#if view.modules.draft?.pool.length && game.status.kind === "setup"}
-      <div class="draft">
-        <span class="label">{t("game.draft")}</span>
-        <div class="draft-cards">
-          {#each view.modules.draft.pool as id (id)}
-            {@const card = view.cards[id]}
-            {#if card}<Card {card} seat="waiting" compact onclick={() => onCard(id, "draft")} />{/if}
-          {/each}
-        </div>
-      </div>
-    {/if}
-
-    <div class="controls">
-      {#if canReveal && canAct}
-        <div class="toggle"><Toggle label={t("game.revealNinja")} bind:checked={revealMode} onchange={() => (selectedFrom = null)} /></div>
-      {/if}
-      {#each passes as p, i (i)}
-        {#if p.type === "pass"}
-          <button type="button" disabled={!canAct} onclick={() => actor && act(actor, withTake(p))}>{t("game.passWith", { card: cardName(view.cards[p.card]) })}</button>
-        {/if}
-      {/each}
-      {#if pendingSpirit || pendingCards || pendingPieces || selectedFrom || selectedCard}
-        <button type="button" onclick={clearSelection}>{t("game.cancel")}</button>
-      {/if}
-      {#if resignAs && game.status.kind !== "finished"}
-        <button type="button" class="quiet" onclick={() => resignAs && act(resignAs, { type: "resign" })}>{t("game.resign")}</button>
-      {/if}
-      {@render controls?.()}
+  {#if drawerOpen}
+  <div class="panel drawer" in:slideIn|global={160}>
+    <div class="drawer-head">
+      <IconButton icon="close" label={t("game.hidePanel")} onclick={() => setDrawer(false)} />
     </div>
-
     <Tabs.Root bind:value={tab} class="tabs">
       <Tabs.List class="tab-list" aria-label={t("game.panels")}>
         <Tabs.Trigger value="history" class="tab">{t("game.tabHistory")}</Tabs.Trigger>
@@ -826,7 +844,7 @@
           {/each}
         </ul>
         <h3 class="rules-heading">{t("key.title")}</h3>
-        <CardKey cards={Object.values(view.cards).filter((c) => c !== undefined)} />
+        <CardKey cards={Object.values(view.cards).filter((c) => c !== undefined)} seat={bottomSeat === "blue" ? "blue" : "red"} />
       </Tabs.Content>
       <Tabs.Content value="game" class="tab-content">
         {@render aside?.()}
@@ -844,6 +862,13 @@
       </Tabs.Content>
     </Tabs.Root>
   </div>
+  {:else}
+    <button type="button" class="drawer-tab" aria-label={t("game.showPanel")} title={t("game.showPanel")} onclick={() => setDrawer(true)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+      <span class="drawer-tab-words">{t("game.panelWords")}</span>
+      {#if chatUnread > 0}<span class="unread">{chatUnread}</span>{/if}
+    </button>
+  {/if}
 </section>
 
 <svelte:window onresize={measure} onkeydown={(e) => e.key === "Escape" && shown && backToGame()} />
@@ -868,11 +893,27 @@
     gap: var(--space-3);
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
+      "status status status"
       "top top waiting"
       "board board board"
-      "bottom bottom ."
+      "bottom bottom side"
       "panel panel panel";
     align-items: start;
+  }
+  /* Narrow screens place the middle of the card area straight into the table's grid. */
+  .middle,
+  .middle-row {
+    display: contents;
+  }
+  .table > .rail .status {
+    grid-area: status;
+  }
+  .side-info {
+    grid-area: side;
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    min-width: 0;
   }
   .board-area {
     grid-area: board;
@@ -881,40 +922,21 @@
     justify-content: center;
     min-width: 0;
   }
+  /* "Which card?" / "Which piece?": asked beside the cards, never over the board. */
   .chooser {
-    position: absolute;
-    bottom: var(--space-3);
-    left: 50%;
-    z-index: 3;
     display: grid;
-    justify-items: center;
-    gap: var(--space-2);
-    max-width: calc(100% - 2 * var(--space-3));
-    padding: var(--space-3);
-    border: var(--keyline) solid var(--ink);
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border: var(--keyline) solid var(--accent);
     border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-print);
-    text-align: center;
-    translate: -50% 0;
-  }
-  .chooser.top {
-    top: var(--space-3);
-    bottom: auto;
+    background: var(--highlight);
   }
   .chooser strong {
     font-size: var(--text-status);
   }
   .chooser-hint {
-    max-width: 22rem;
     font-size: var(--text-small);
     color: var(--muted);
-  }
-  .chooser-cards {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-3);
   }
   .rail {
     display: contents;
@@ -1167,23 +1189,63 @@
     min-width: 0;
   }
 
+  /* The drawer's handle while it is closed: a tall tab on the right edge. */
+  .drawer-tab {
+    grid-area: panel;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--tap-size);
+    border: var(--keyline) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-print);
+    font-weight: 700;
+  }
+  .drawer-tab svg {
+    width: 1.2em;
+    height: 1.2em;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    rotate: 90deg;
+  }
+  .drawer-tab .unread {
+    position: absolute;
+    top: calc(-1 * var(--space-2));
+    right: calc(-1 * var(--space-2));
+  }
+  .drawer-head {
+    display: none;
+  }
+
   @media (min-width: 60rem) and (min-aspect-ratio: 5/4) {
+    /*
+     * Board | cards | drawer. Each player's cards sit side by side in their own
+     * band (theirs on top, yours below) with the waiting card, the status and
+     * any question between them. The drawer (History, Rules, Game) opens and
+     * closes; closed, the board takes its room.
+     */
     .table {
-      grid-template-columns: auto var(--rail-width) minmax(var(--panel-min-width), 1fr);
+      grid-template-columns: auto var(--hands-width) minmax(var(--drawer-tab-width), 1fr);
       grid-template-areas: "board rail panel";
       column-gap: var(--space-5);
       --card-grid-size: var(--card-grid-size-wide);
       --board-max-h: var(--table-room);
-      --board-max-w: calc(100vw - var(--rail-width) - var(--panel-min-width) - 4 * var(--space-5));
+      --board-max-w: calc(100vw - var(--hands-width) - var(--drawer-tab-width) - 4 * var(--space-5));
+    }
+    .table.drawer-open {
+      grid-template-columns: auto var(--hands-width) minmax(var(--drawer-width), 1fr);
+      --board-max-w: calc(100vw - var(--hands-width) - var(--drawer-width) - 4 * var(--space-5));
     }
     .board-area {
       justify-content: flex-start;
     }
-    /*
-     * The rail is exactly as tall as the board's room, and the cards share that
-     * height: their move grids shrink so every card stays in view, whatever the
-     * window height or the system's text size.
-     */
+    /* The card area is exactly as tall as the board's room; the cards' move grids shrink to fit. */
     .rail {
       grid-area: rail;
       display: flex;
@@ -1191,24 +1253,43 @@
       gap: var(--space-3);
       height: var(--board-max-h);
       min-height: 0;
-      padding: 0 var(--space-2) var(--space-2) 0;
-      box-sizing: border-box;
     }
     .hand {
+      display: flex;
+      flex-direction: row;
+      gap: var(--space-2);
+      flex: 2 1 0;
+      min-height: 0;
+    }
+    .middle {
       display: flex;
       flex-direction: column;
       gap: var(--space-2);
       flex: 2 1 0;
       min-height: 0;
     }
+    .middle-row {
+      display: flex;
+      gap: var(--space-2);
+      flex: 1 1 0;
+      min-height: 0;
+    }
     .waiting {
+      display: flex;
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+    }
+    .side-info {
       display: flex;
       flex-direction: column;
       flex: 1 1 0;
       min-height: 0;
+      overflow: hidden;
     }
     .rail .card-slot {
       flex: 1 1 0;
+      min-width: 0;
       min-height: 0;
       display: flex;
     }
@@ -1241,6 +1322,32 @@
     .panel {
       align-self: stretch;
       max-height: var(--board-max-h);
+    }
+    .panel.drawer {
+      position: relative;
+    }
+    /* The close button sits at the right end of the tab strip. */
+    .drawer-head {
+      display: flex;
+      position: absolute;
+      top: var(--space-2);
+      right: var(--space-2);
+      z-index: 1;
+    }
+    .drawer-tab {
+      justify-self: end;
+      width: var(--drawer-tab-width);
+      align-self: stretch;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding: var(--space-3) 0;
+      max-height: var(--board-max-h);
+    }
+    .drawer-tab svg {
+      rotate: none;
+    }
+    .drawer-tab-words {
+      writing-mode: vertical-rl;
     }
   }
 

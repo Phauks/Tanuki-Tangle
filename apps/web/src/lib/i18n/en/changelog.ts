@@ -7,6 +7,10 @@ export default {
     title: "Changelog",
     intro: "What's new in the game, newest first.",
     items: {
+      playDrawer:
+        'A new play screen: each player\'s cards sit side by side in their own band, with the waiting card and the status between them. History, Rules and Game are in a drawer on the right that you can close. Resign is in the Menu, and "Which card?" is asked beside the cards instead of over the board.',
+      hoverPieces:
+        "Pick a card, then point at a square to see which pieces could move there. Clicking one of your pieces while a card is picked picks that piece. Card grids show your square in your color and the moves in ink, and the Rules tab says Your and Opponent's.",
       yourGames:
         "Keep several online games going at once. Your games on the main menu lists each one with whose turn it is, and the in-game Menu switches between them. A refresh keeps your seat.",
       assist:

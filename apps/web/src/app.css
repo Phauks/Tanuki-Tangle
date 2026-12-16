@@ -66,7 +66,10 @@
   --measure-setup: 40rem;
   /* The narrowest a choice tile gets before tiles wrap to fewer columns. */
   --tile-min: 15rem;
+  --hint-lines: 2;
   --measure-narrow: 18rem;
+  /* The narrowest a column of settings gets before Settings goes to one column. */
+  --settings-column: 15rem;
   /* Switches, sliders and dropdowns (lib/ui). */
   --switch-size: 1.5rem;
   --slider-width: 11rem;
@@ -140,7 +143,10 @@
   --text-glyph: 1.5rem;
   --text-glyph-compact: 1.1rem;
   /* The play screen's card rail and panel. */
-  --rail-width: 10.5rem;
+  /* The play screen: each player's cards two to a row, and the drawer beside them. */
+  --hands-width: 25rem;
+  --drawer-width: 21rem;
+  --drawer-tab-width: var(--tap-size);
   --panel-min-width: 17rem;
   color-scheme: light;
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
