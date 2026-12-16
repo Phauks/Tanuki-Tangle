@@ -1,11 +1,12 @@
 <script lang="ts">
   /**
-   * The settings: who you are (name and picture), sound, the animated scene,
+   * The settings: who you are (name and picture), sound, Assist, the animated scene,
    * the computer's pace and the language. The main menu shows all of it; the
    * in-game menu leaves out the player section.
    */
   import { MAX_NAME_LENGTH } from "@game/protocol";
   import { LANGUAGES, languageCode, setLanguage, t } from "./i18n/index.svelte";
+  import { assist, setAssist } from "./assist.svelte";
   import { PAUSE_MAX, PAUSE_MIN, computerPace, setComputerPause } from "./opponent/pace.svelte";
   import { clearPicture, profile, setPictureFromFile } from "./profile.svelte";
   import { PRINT_STYLE_IDS, type PrintStyleId } from "./scene/print";
@@ -64,6 +65,10 @@
     <Range label={t("sound.effects")} bind:value={levels.effects} disabled={levels.muted} />
   </div>
   <div class="section">
+    <span class="heading">{t("assist.heading")}</span>
+    <Toggle label={t("assist.toggle")} hint={t("assist.hint")} checked={assist.on} onchange={setAssist} />
+  </div>
+  <div class="section">
     <span class="heading">{t("scene.label")}</span>
     <Toggle label={t("settings.sceneOn")} checked={sceneSettings.enabled} onchange={setSceneEnabled} />
     <Dropdown
@@ -107,13 +112,16 @@
 </div>
 
 <style>
+  /* One column in the narrow in-game Menu, two side by side where there is room (the main menu). */
   .settings {
-    display: grid;
-    gap: var(--space-3);
+    columns: 2 var(--settings-column);
+    column-gap: var(--space-5);
   }
   .section {
     display: grid;
     gap: var(--space-1);
+    break-inside: avoid;
+    margin-bottom: var(--space-3);
   }
   .section + .section {
     border-top: var(--keyline) solid var(--line);

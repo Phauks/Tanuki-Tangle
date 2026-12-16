@@ -67,6 +67,8 @@
   /* The narrowest a choice tile gets before tiles wrap to fewer columns. */
   --tile-min: 15rem;
   --measure-narrow: 18rem;
+  /* The narrowest a column of settings gets before Settings goes to one column. */
+  --settings-column: 15rem;
   /* Switches, sliders and dropdowns (lib/ui). */
   --switch-size: 1.5rem;
   --slider-width: 11rem;
@@ -117,6 +119,9 @@
   --review-miss: #a3485f;
   --review-blunder: var(--red);
   --review-badge: 1.5rem;
+  /* Assist marks on the board: a move that wins now, and one that lets the other side win next. */
+  --assist-wins: var(--accent);
+  --assist-loses: #b23a28;
   --review-arrow: var(--review-best);
   --player-wave-height: 3.4rem;
   --player-play-size: 3.2rem;

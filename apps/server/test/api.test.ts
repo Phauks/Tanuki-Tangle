@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { appConfig } from "@game/config";
-import { ROOM_CODE_LENGTH } from "@game/protocol";
-import { api, createMatch } from "./helpers";
+import { ROOM_CODE_LENGTH, type MatchSummary } from "@game/protocol";
+import { api, createMatch, startMatch } from "./helpers";
 
 describe("HTTP API", () => {
   it("reports the display name from the one config file", async () => {
@@ -31,6 +31,20 @@ describe("HTTP API", () => {
         blue: { claimed: false, connected: false, name: null },
       },
     });
+  });
+
+  it("says whose turn it is and how many moves were played", async () => {
+    const { code, first } = await startMatch();
+    const before = (await (await api(`/api/matches/${code}`)).json()) as MatchSummary;
+    expect(before.moveNumber).toBe(0);
+    expect(before.status).toMatchObject({ kind: "playing" });
+    const firstSeat = before.status.kind === "playing" ? before.status.toMove : null;
+
+    first.send({ type: "action", action: { type: "step" }, moveNumber: 0 });
+    await first.next("state", (m) => m.moveNumber === 1);
+    const after = (await (await api(`/api/matches/${code}`)).json()) as MatchSummary;
+    expect(after.moveNumber).toBe(1);
+    expect(after.status).toEqual({ kind: "playing", toMove: firstSeat === "red" ? "blue" : "red" });
   });
 
   it("accepts a custom config and refuses an invalid one", async () => {

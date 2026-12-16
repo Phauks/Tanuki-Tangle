@@ -5,6 +5,9 @@ export const CHANGELOG: { date: string; ids: string[] }[] = [
     ids: [
       "playDrawer",
       "hoverPieces",
+      "garden3d",
+      "yourGames",
+      "assist",
       "setupLeft",
       "animals",
       "menuSides",

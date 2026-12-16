@@ -9,8 +9,9 @@
   import Toggle from "./ui/Toggle.svelte";
   import IconButton from "./ui/IconButton.svelte";
   import { terrainMarks } from "./terrain-marks";
-  import { hillsOf, legalActions, takeChoices, templesOf } from "@game/rules";
-  import type { Action, CardId, CellId, GameState, Seat } from "@game/rules";
+  import { assistMoves, hillsOf, legalActions, takeChoices, templesOf, viewFor } from "@game/rules";
+  import type { Action, AssistOutcome, CardId, CellId, GameState, Seat } from "@game/rules";
+  import { assist } from "./assist.svelte";
   import { Tabs } from "bits-ui";
   import { SvelteSet } from "svelte/reactivity";
   import { fly } from "svelte/transition";
@@ -312,6 +313,65 @@
       ? new Set(movesForSelection.filter((m) => m.to === hoverCell).map((m) => m.from))
       : null,
   );
+  /*
+   * Assist: with it on, every move the player could make now is tried, with
+   * every reply, on what the player may see. Target squares are marked where
+   * the move wins at once, or where every way of getting there lets the other
+   * side win next turn; with nothing picked, pieces that can win are marked.
+   */
+  const assistMarks = $derived(
+    assist.on && actor && canAct && game.status.kind === "playing" ? assistMoves(viewFor(game, actor), actor) : [],
+  );
+  function moveKey(m: Action): string {
+    return m.type === "move" ? `${m.card}|${m.from}|${m.to}|${m.spiritTo ?? ""}|${m.take ?? ""}|${m.reveal ? 1 : 0}` : "";
+  }
+  const outcomeOf = $derived(new Map(assistMarks.map((mark) => [moveKey(mark.action), mark.outcome])));
+  function warningWords(outcome: AssistOutcome): string {
+    if (outcome.kind === "wins") {
+      const seat = seatName(actor === bottomSeat ? topSeat : bottomSeat);
+      switch (outcome.reason) {
+        case "captured-master":
+          return t("assist.wins.captured-master", { seat });
+        case "reached-temple":
+          return t("assist.wins.reached-temple", { seat });
+        case "held-hill":
+          return t("assist.wins.held-hill");
+        default:
+          return t("assist.wins.any");
+      }
+    }
+    const seat = seatName(outcome.by);
+    switch (outcome.reason) {
+      case "captured-master":
+        return t("assist.loses.captured-master", { seat });
+      case "reached-temple":
+        return t("assist.loses.reached-temple", { seat });
+      case "held-hill":
+        return t("assist.loses.held-hill", { seat });
+      default:
+        return t("assist.loses.any", { seat });
+    }
+  }
+  const warnings = $derived.by(() => {
+    const map = new Map<CellId, { kind: "wins" | "loses"; label: string }>();
+    if (outcomeOf.size === 0) return map;
+    const picked = pendingPieces ?? (selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom) : selectedCard ? movesForSelection : null);
+    if (!picked) {
+      // Nothing picked yet: mark each piece that has a winning move.
+      for (const m of movesForSelection)
+        if (outcomeOf.get(moveKey(m))?.kind === "wins") map.set(m.from, { kind: "wins", label: t("assist.pieceWins") });
+      return map;
+    }
+    const byCell = new Map<CellId, MoveAction[]>();
+    for (const m of picked) byCell.set(m.to, [...(byCell.get(m.to) ?? []), m]);
+    for (const [cell, ways] of byCell) {
+      const outcomes = ways.map((m) => outcomeOf.get(moveKey(m)));
+      const win = outcomes.find((o) => o?.kind === "wins");
+      if (win) map.set(cell, { kind: "wins", label: warningWords(win) });
+      else if (outcomes.every((o) => o?.kind === "loses")) map.set(cell, { kind: "loses", label: warningWords(outcomes[0]!) });
+    }
+    return map;
+  });
   const revealTargets = $derived(
     new Set(revealMode && selectedFrom ? movesForSelection.filter((m) => m.from === selectedFrom && m.reveal).map((m) => m.to) : []),
   );
@@ -620,6 +680,7 @@
       hills={hills}
       {marks}
       {spotlight}
+      {warnings}
       oncell={onCell}
       onhover={(cell) => (hoverCell = cell)}
     />

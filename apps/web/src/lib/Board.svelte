@@ -47,9 +47,14 @@
     arrows?: { from: CellId; to: CellId }[];
     /** A small round mark on a cell's corner, such as a move's review label. */
     badge?: { cell: CellId; mark: string; color: string; label: string } | null;
+    /**
+     * Assist: target squares where the move wins at once ("wins"), or where every
+     * move there lets the other side win next turn ("loses"), with words saying why.
+     */
+    warnings?: Map<CellId, { kind: "wins" | "loses"; label: string }>;
   }
 
-  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, spotlight = null, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, onhover, overlay = false, element = $bindable(null), arrows = [], badge = null }: Props = $props();
+  let { board, pieces, selected, targets, revealTargets, spiritTargets, clickable, upsideDown = false, choices, spotlight = null, ninja, lastMove, hills = [], marks = NO_TERRAIN_MARKS, oncell, onhover, overlay = false, element = $bindable(null), arrows = [], badge = null, warnings }: Props = $props();
 
   const layout = $derived(boardLayout(board, upsideDown));
 
@@ -90,6 +95,10 @@
   const spotlit = $derived(spotlight && spotlight.size > 0 ? board.cells.filter((c) => spotlight.has(c.id)) : []);
 
   function cellLabel(cell: CellId, temple: "red" | "blue" | null): string {
+    const warning = warnings?.get(cell);
+    return warning ? `${baseLabel(cell, temple)}. ${warning.label}` : baseLabel(cell, temple);
+  }
+  function baseLabel(cell: CellId, temple: "red" | "blue" | null): string {
     const closed = marks.closed.get(cell);
     if (closed !== undefined) return t("board.cellClosed", { cell, count: closed });
     if (temple) return t("board.cellTemple", { cell, seat: seatName(temple) });
@@ -205,6 +214,29 @@
         <text text-anchor="middle" dominant-baseline="central">{badge.mark}</text>
       </g>
     {/if}
+  {/if}
+
+  {#if warnings && warnings.size > 0}
+    <g class="assist" pointer-events="none">
+      {#each board.cells.filter((c) => warnings.has(c.id)) as cell (cell.id)}
+        {@const w = warnings.get(cell.id)!}
+        {@const p = layout.pos(cell)}
+        {@const corner = board.topology === "square" ? SQUARE / 2 - 12 : HEX * 0.62}
+        <g class="assist-mark {w.kind}">
+          <title>{w.label}</title>
+          <path class="assist-ring" d={cellOutline(cell)} transform="translate({p.x}, {p.y}) scale(0.86) translate({-p.x}, {-p.y})" />
+          <g transform="translate({p.x - corner}, {p.y - corner})">
+            {#if w.kind === "loses"}
+              <path class="assist-sign" d="M0 -15 L14 11 L-14 11 Z" />
+              <path class="assist-glyph" d="M0 -6 V3 M0 6.5 V7" />
+            {:else}
+              <circle class="assist-sign" r="14" />
+              <path class="assist-glyph" d="M0 -8 L2.4 -2.6 L8 -2.4 L3.6 1.2 L5 7 L0 3.8 L-5 7 L-3.6 1.2 L-8 -2.4 L-2.4 -2.6 Z" />
+            {/if}
+          </g>
+        </g>
+      {/each}
+    </g>
   {/if}
 
   {#if spotlit.length > 0}
@@ -441,6 +473,37 @@
     fill: var(--paper-light);
     font-size: 15px;
     font-weight: 700;
+  }
+  .assist-ring {
+    fill: none;
+    stroke-width: 4;
+  }
+  .assist-mark.loses .assist-ring {
+    stroke: var(--assist-loses);
+    stroke-dasharray: 8 6;
+  }
+  .assist-mark.wins .assist-ring {
+    stroke: var(--assist-wins);
+  }
+  .assist-mark.loses .assist-sign {
+    fill: var(--assist-loses);
+  }
+  .assist-mark.wins .assist-sign {
+    fill: var(--assist-wins);
+  }
+  .assist-sign {
+    stroke: var(--paper-light);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+  .assist-mark.loses .assist-glyph {
+    fill: none;
+    stroke: var(--paper-light);
+    stroke-width: 3.2;
+    stroke-linecap: round;
+  }
+  .assist-mark.wins .assist-glyph {
+    fill: var(--paper-light);
   }
   .ninja {
     fill: var(--ink);
